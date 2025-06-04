@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React from 'react'
 import {
   Map,
   Cpu,
@@ -30,7 +30,7 @@ const TopNavigationBar: React.FC<TopNavigationBarProps> = ({
     { id: 5, number: 5, label: 'Financial', icon: <Calculator size={16} /> },
   ]
 
-  const [projectName, setProjectName] = useState('My Project') // Example project name
+  const projectName = 'My Project'
 
   return (
     <nav className="bg-white p-4 shadow-md">
