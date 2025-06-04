@@ -1,12 +1,20 @@
-import React, { useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import {
-  Edit,
-  Circle,
-  Square,
   Layers,
   Upload,
   Download,
 } from 'lucide-react'
+import {
+  MapContainer,
+  TileLayer,
+  FeatureGroup,
+  useMap,
+} from 'react-leaflet'
+import { EditControl } from 'react-leaflet-draw'
+import L from 'leaflet'
+import 'leaflet-draw'
+import 'leaflet-control-geocoder'
+import type { MarkGeocodeEvent } from 'leaflet-control-geocoder/dist/control'
 
 interface MainContentAreaProps {
   currentStep: number
@@ -20,6 +28,8 @@ interface MapViewProps {
 const MapView: React.FC<MapViewProps> = ({ onCompleteStep }) => {
   const [measurementsVisible, setMeasurementsVisible] = useState(false)
   const [areaType, setAreaType] = useState<'usable' | 'not-usable'>('usable')
+  const mapRef = useRef<L.Map | null>(null)
+  const featureGroupRef = useRef<L.FeatureGroup>(null)
 
   const toggleMeasurements = () => {
     setMeasurementsVisible(!measurementsVisible)
@@ -29,32 +39,44 @@ const MapView: React.FC<MapViewProps> = ({ onCompleteStep }) => {
     setAreaType(areaType === 'usable' ? 'not-usable' : 'usable')
   }
 
+  const SearchControl = () => {
+    const map = useMap()
+    useEffect(() => {
+      // eslint-disable-next-line @typescript-eslint/ban-ts-comment
+      // @ts-ignore - missing types from library
+      const geocoder = L.Control.geocoder({ defaultMarkGeocode: true })
+        .on('markgeocode', function (e: MarkGeocodeEvent) {
+          const bbox = e.geocode.bbox
+          const bounds = L.latLngBounds(bbox)
+          map.fitBounds(bounds)
+        })
+        .addTo(map)
+      return () => {
+        map.removeControl(geocoder)
+      }
+    }, [map])
+    return null
+  }
+
   return (
     <div className="relative h-full w-full">
-      <img
-        src="https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?q=80&w=2864&auto=format&fit=crop&ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8A%3D%3D"
-        alt="Placeholder Map"
-        className="object-cover w-full h-full"
-      />
-      <div className="absolute top-4 left-4 z-10">
-        <input
-          type="text"
-          placeholder="Search location..."
-          className="px-4 py-2 rounded-md shadow-md"
+      <MapContainer
+        center={[51.505, -0.09]}
+        zoom={13}
+        style={{ height: '100%', width: '100%' }}
+        whenCreated={(map) => {
+          mapRef.current = map
+        }}
+      >
+        <TileLayer
+          attribution="&copy; <a href='https://www.openstreetmap.org/copyright'>OpenStreetMap</a> contributors"
+          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
-      </div>
-      {/* Drawing Tools */}
-      <div className="absolute top-4 right-4 z-10 space-x-2">
-        <button className="bg-white p-2 rounded-full shadow-md">
-          <Edit size={20} />
-        </button>
-        <button className="bg-white p-2 rounded-full shadow-md">
-          <Circle size={20} />
-        </button>
-        <button className="bg-white p-2 rounded-full shadow-md">
-          <Square size={20} />
-        </button>
-      </div>
+        <FeatureGroup ref={featureGroupRef}>
+          <EditControl position="topright" draw={{ rectangle: false, circle: false, marker: false, circlemarker: false }} />
+        </FeatureGroup>
+        <SearchControl />
+      </MapContainer>
 
       {/* New Functionality Buttons */}
       <div className="absolute bottom-4 left-4 z-10 space-x-2 flex items-center">
@@ -97,20 +119,6 @@ const MapView: React.FC<MapViewProps> = ({ onCompleteStep }) => {
         </button>
       </div>
 
-      {/* Sample Polygon */}
-      <div
-        className="absolute z-0"
-        style={{
-          top: '30%',
-          left: '30%',
-          width: '40%',
-          height: '40%',
-          clipPath:
-            'polygon(20% 0%, 80% 10%, 100% 60%, 70% 90%, 10% 70%)',
-          backgroundColor: 'rgba(255, 0, 0, 0.3)', // Semi-transparent red
-          border: '2px solid red',
-        }}
-      ></div>
       <div className="absolute bottom-4 right-4 z-10">
         <button
           className="bg-green-500 hover:bg-green-700 text-white font-bold py-2 px-4 rounded"
