@@ -780,7 +780,12 @@ dt{color:var(--muted)}dd{margin:0;text-align:right;font-variant-numeric:tabular-
 .bcmenu button{border:0;border-radius:0;border-bottom:1px solid rgba(255,255,255,.14);background:transparent;color:#fff;font:600 14px var(--font);padding:12px 14px;text-align:left;cursor:pointer}
 .bcmenu button:last-child{border-bottom:0}
 .bcmenu button::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;border:2px solid #9fb0c8;margin-right:10px;vertical-align:-1px}
-.bcmenu button[data-b=cad]::before{border-radius:3px}
+.bcmenu button[data-b=cad]::before,.bcmenu button[data-b=terr]::before{border-radius:3px}
+#map.terronly canvas.pvobj{display:none}
+.tlegend{background:rgba(9,14,27,.9);color:#fff;border:1px solid rgba(255,255,255,.3);border-radius:10px;padding:8px 10px;font:12px var(--font);line-height:1.6}
+.tlegend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-2px}
+html.light .tlegend{background:rgba(255,255,255,.95);color:#0b2a5b;border-color:#c5d0de}
+.clab{color:#fff;font:600 10px var(--font);text-shadow:0 0 3px #000,0 0 2px #000;white-space:nowrap;transform:translate(-50%,-50%);pointer-events:none}
 .bcmenu button.on{color:#27e6ff}
 .bcmenu button.on::before{background:#27e6ff;border-color:#27e6ff}
 html.light .basectl .bctog,html.light .bcmenu{background:#fff;color:#0b2a5b;border-color:#c5d0de}
@@ -1048,8 +1053,8 @@ table.rt td:first-child{width:38%;color:#445}
       <dl>
         <dt>Стъпка между редовете</dt><dd id="dPitch">—</dd>
         <dt>Ъгъл на редовете</dt><dd id="dAngle">—</dd>
-        <dt class="only" data-m="track">Загуба от бактракинг</dt><dd class="only" data-m="track" id="dBT">—</dd>
-        <dt class="only" data-m="track">Ефект от наклона на терена</dt><dd class="only" data-m="track" id="dTE">—</dd>
+        <dt class="only" data-m="fixed ew track" id="lBT">Загуба от бактракинг</dt><dd class="only" data-m="fixed ew track" id="dBT">—</dd>
+        <dt class="only" data-m="fixed ew track">Ефект от наклона на терена</dt><dd class="only" data-m="fixed ew track" id="dTE">—</dd>
       </dl>
       <button id="btnFull" type="button" hidden style="width:100%;margin-top:8px">Пълно изчисление: оптимален ъгъл и сравнение</button>
       <p class="note" id="msg"></p>
@@ -2408,7 +2413,7 @@ S.roads={perim:true,width:4,spacing:150,manual:{},gates:0,dir:"edge"};
 S.cons={m:[1500,1400,1300,1200,1200,1300,1500,1500,1200,1200,1400,1600],pDay:0.15,pNight:0.09,pExp:0.05,profile:"day",nf:22,nt:6};
 S.bat={on:false,cap:200,pwr:100,eta:90,life:12,cost:300,mode:"both",buy:50,sell:120,cyc:1};
 S.fin={ssEurMVA:45000,pvEurWp:0.65,adTrk:0.08,adEw:0.03,invEurKW:55,tpEurKVA:45,roadEurM:30,mvEurM:60,otherPct:8,opexKwp:12,landHa:0,batOpexPct:2,deg:0.5,esc:2,infl:2,disc:6,life:25,sellP:70};
-S.terr={show:false,max:15,excl:false,on3d:true,exag:1,yld:true};S.ss={on:true,hv:110,mv:20,mva:0,nTr:0,w:60,l:45};S.tpPos=[];S.tpExtra=[];S.gatePos=[];S.poi=null;S.plots=[];S.plotInfo=[];S.zones=[];S.pname="";
+S.terr={show:false,max:15,excl:false,on3d:true,exag:1,yld:true,view:false,cont:true,vslope:true,ci:0};S.ss={on:true,hv:110,mv:20,mva:0,nTr:0,w:60,l:45};S.tpPos=[];S.tpExtra=[];S.gatePos=[];S.poi=null;S.plots=[];S.plotInfo=[];S.zones=[];S.pname="";
 try{
   var raw=JSON.parse(localStorage.getItem(KEY)||"null");
   if(raw){
@@ -2495,6 +2500,9 @@ function prepWeather(j,nYears,latDeg,lonDeg){
 function surfSeries(W,surf,loss,alb,clip){
   var out=new Float32Array(W.n),raw=0,cl=0,ps=0,rm=new Float64Array(12),b0=0.05,gam=-0.0035,fx,fy,sb,cb,px,py,mx;
   if(surf.type==="fixed"){fx=surf.f[0];fy=surf.f[1];sb=Math.sin(surf.tilt);cb=Math.cos(surf.tilt)}
+  /* засенчване между редовете (безкрайни редове, 2D): sh={r:стъпка/ширина на масата, k:наклон на терена към лицето, fx,fy:лице, b:наклон} */
+  var sh=surf.sh,shr=0,shk=0,shf0=0,shf1=0,shsb=0,shcb=1;if(sh){shr=sh.r;shk=sh.k||0;shf0=sh.fx;shf1=sh.fy;shsb=Math.sin(sh.b);shcb=Math.cos(sh.b)}
+  var nfix=surf.n;
   var gcr=0,n0x=0,n0y=0,n0z=1,tc0=1,ct=0;
   if(surf.type==="track"){px=-Math.sin(surf.theta);py=Math.cos(surf.theta);mx=surf.max;gcr=surf.gcr||0;
     /* наклонена ос: d=(-py,px) по оста, at = наклон на оста, ct = страничен наклон на терена (pvlib) */
@@ -2502,7 +2510,7 @@ function surfSeries(W,surf,loss,alb,clip){
   for(var i=0;i<W.n;i++){
     var sz=W.sz[i];if(sz<=0.0)continue;
     var sx=W.sx[i],sy=W.sy[i],nx,ny,nz,c;
-    if(surf.type==="fixed"){nx=fx*sb;ny=fy*sb;nz=cb;c=cb}
+    if(surf.type==="fixed"){if(nfix){nx=nfix[0];ny=nfix[1];nz=nfix[2]}else{nx=fx*sb;ny=fy*sb;nz=cb}c=nz}
     else{
       var al=Math.atan2(sx*px+sy*py,sx*n0x+sy*n0y+sz*n0z);
       /* бактракинг (Anderson & Mikofski 2020, със страничен наклон): завърта масите назад, за да не се засенчват */
@@ -2515,6 +2523,7 @@ function surfSeries(W,surf,loss,alb,clip){
       var iam=ca>0.02?Math.max(0,1-b0*(1/ca-1)):0;
       b0r=W.dni[i]*ca;beam=b0r*iam;
       circ=W.dhi[i]*W.ai[i]*ca/Math.max(sz,0.087);
+      if(sh){var sf0=sx*shf0+sy*shf1;if(sf0>0){var hy=Math.sqrt(sz*sz+sf0*sf0),sa1=sz/hy,ca1=sf0/hy,fs=1-shr*(sa1-shk*ca1)/(sa1*shcb+ca1*shsb);if(fs>0){if(fs>1)fs=1;beam*=1-fs;circ*=1-fs}}}
     }
     var poa=beam+circ+W.dhi[i]*(1-W.ai[i])*(1+c)/2+W.ghi[i]*alb*(1-c)/2;
     if(poa<=0)continue;
@@ -2594,17 +2603,18 @@ var CadLayer=L.TileLayer.extend({getTileUrl:function(c){
 var cad=new CadLayer("",{minZoom:15,maxZoom:22,className:"cadtiles",attribution:"Кадастър: АГКК (INSPIRE)"});
 var BaseCtl=L.Control.extend({options:{position:"topleft"},onAdd:function(){
   var d=L.DomUtil.create("div","basectl");
-  d.innerHTML='<button type="button" class="bctog" aria-label="Слоеве на картата" title="Слоеве на картата"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3 2 8l10 5 10-5z"/><path d="m2 13 10 5 10-5"/></svg></button><div class="bcmenu"><button type="button" data-b="sat">Сателит</button><button type="button" data-b="osm">Карта</button><button type="button" data-b="cad">Кадастър</button></div>';
+  d.innerHTML='<button type="button" class="bctog" aria-label="Слоеве на картата" title="Слоеве на картата"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3 2 8l10 5 10-5z"/><path d="m2 13 10 5 10-5"/></svg></button><div class="bcmenu"><button type="button" data-b="sat">Сателит</button><button type="button" data-b="osm">Карта</button><button type="button" data-b="cad">Кадастър</button><button type="button" data-b="terr">Само терен</button></div>';
   d.querySelector(".bctog").onclick=function(e){e.stopPropagation();d.classList.toggle("open")};
   document.addEventListener("click",function(e){if(!d.contains(e.target))d.classList.remove("open")});
   L.DomEvent.disableClickPropagation(d);L.DomEvent.disableScrollPropagation(d);
   d.onclick=function(e){var k=e.target.getAttribute("data-b");if(!k)return;
+    if(k==="terr"){S.terr.view=!S.terr.view;save();setTerrView();buildForm("fTerr",SPEC_TERR);applyVis();baseSync();return}
     if(k==="cad"){if(map.hasLayer(cad))map.removeLayer(cad);else{cad.addTo(map);if(map.getZoom()<15)toast("Имотите се виждат при по-голямо приближение.",3000)}}
     else{var on=k==="sat"?sat:osm,off=k==="sat"?osm:sat;if(!map.hasLayer(on)){map.removeLayer(off);on.addTo(map);on.bringToBack()}try{localStorage.setItem("pvplaner.base",k)}catch(_){}}
     baseSync()};
   return d}});
 new BaseCtl().addTo(map);
-function baseSync(){document.querySelectorAll(".bcmenu button").forEach(function(b){var k=b.getAttribute("data-b");b.classList.toggle("on",map.hasLayer(k==="sat"?sat:k==="osm"?osm:cad))})}
+function baseSync(){document.querySelectorAll(".bcmenu button").forEach(function(b){var k=b.getAttribute("data-b");b.classList.toggle("on",k==="terr"?!!(S.terr&&S.terr.view):map.hasLayer(k==="sat"?sat:k==="osm"?osm:cad))})}
 map.on("layeradd layerremove",function(e){if(e.layer===cad||e.layer===sat||e.layer===osm)baseSync()});
 try{if(localStorage.getItem("pvplaner.base")==="osm"){map.removeLayer(sat);osm.addTo(map)}}catch(_){}
 baseSync();
@@ -2639,7 +2649,7 @@ var RectLayer=L.Layer.extend({
   initialize:function(rings,o){this._r=rings;this._o=o},
   onAdd:function(m){
     this._m=m;var c=this._c=document.createElement("canvas");
-    c.style.position="absolute";c.style.pointerEvents="none";c.className="leaflet-zoom-hide";
+    c.style.position="absolute";c.style.pointerEvents="none";c.className="leaflet-zoom-hide pvobj";
     m.getPanes().overlayPane.appendChild(c);
     m.on("moveend zoomend resize",this._redraw,this);this._redraw();
   },
@@ -3242,7 +3252,7 @@ function calc(final){
   drawPlan(cur,ctx);drawInfra(cur,ctx);
   last={plan:cur,ctx:ctx};
   $("btn3d").disabled=false;
-  setStats(cur,ctx);renderElec();if(final&&(S.terr.show||S.terr.excl||S.tab==="terrain"))setTimeout(renderSlope,0);else if(!S.terr.show&&slopeLayer){map.removeLayer(slopeLayer);slopeLayer=null}
+  setStats(cur,ctx);renderElec();if(final&&S.terr.view)setTimeout(renderTerrView,0);if(final&&(S.terr.show||S.terr.excl||S.tab==="terrain"))setTimeout(renderSlope,0);else if(!S.terr.show&&slopeLayer){map.removeLayer(slopeLayer);slopeLayer=null}
   if(final){
     plans={};plans[prm.mode]=cur;
     if(full)MODES.forEach(function(m){if(m!==prm.mode)plans[m]=planMode(m,ctx,true)});
@@ -3432,21 +3442,40 @@ $("btnFull").onclick=function(){$("btnFull").textContent="Смятам…";setTi
 $("yRetry").onclick=function(){if(last){W.key=null;ensureWeather(last.ctx)}};
 var yMemo={};
 var demWait=0;
-/* наклон на оста и страничен наклон под масите: хистограма през 2°, най-много 12 случая */
+/* наклон по реда и напречен наклон под масите: хистограма през 2°, най-много 12 случая */
+function refQ(p){var th=p.angle*PI/180;return p.mode==="track"?[-Math.sin(th),Math.cos(th)]:[Math.sin(th),-Math.cos(th)]}
 function trackBins(p,ctx){
   if(p._tb)return p._tb;
-  var c=p.c,s=p.s,th=p.angle*PI/180,px=-Math.sin(th),py=Math.cos(th),dx=-py,dy=px,h=demStep(ctx),M={},rs=p.rects,st=Math.max(1,Math.floor(rs.length/4000));
+  var c=p.c,s=p.s,q=refQ(p),px=q[0],py=q[1],dx=-py,dy=px,h=demStep(ctx),M={},rs=p.rects,st=Math.max(1,Math.floor(rs.length/4000));
   for(var i=0;i<rs.length;i+=st){
     var r=rs[i],u=r[0]+p.du/2,v=r[1]+p.fp/2,x=u*c-v*s,y=u*s+v*c;
     var gx=(elevXY(ctx,x+h,y)-elevXY(ctx,x-h,y))/(2*h),gy=(elevXY(ctx,x,y+h)-elevXY(ctx,x,y-h))/(2*h);
-    var at=Math.atan(gx*dx+gy*dy),cs=-(gx*px+gy*py)*Math.cos(at),ct=Math.atan(cs);
-    if(!isFinite(at)||!isFinite(ct))continue;var cl=function(v){return Math.max(-20,Math.min(20,2*Math.round(v*90/PI)))},ka=cl(at),kc=cl(ct),k=ka+"|"+kc;
+    var at=Math.atan(gx*dx+gy*dy),cr=Math.atan(gx*px+gy*py);
+    if(!isFinite(at)||!isFinite(cr))continue;
+    var cl=function(v){return Math.max(-20,Math.min(20,2*Math.round(v*90/PI)))},k=cl(at)+"|"+cl(cr);
     M[k]=(M[k]||0)+1;
   }
   var bins=Object.keys(M).map(function(k){var q=k.split("|");return{a:+q[0]*PI/180,c:+q[1]*PI/180,w:M[k]}}).sort(function(a,b){return b.w-a.w});
   if(bins.length>12){var rest=bins.slice(12);bins=bins.slice(0,12);rest.forEach(function(b){var best=bins[0],bd=1e9;bins.forEach(function(x){var d=Math.abs(x.a-b.a)+Math.abs(x.c-b.c);if(d<bd){bd=d;best=x}});best.w+=b.w})}
   p._tb={bins:bins,sig:bins.map(function(b){return Math.round(b.a*180/PI)+","+Math.round(b.c*180/PI)+","+b.w}).join(";")};
   return p._tb;
+}
+/* повърхности с бактракинг/засенчване и (по избор) наклон на терена bn={a:по реда,c:напречно, нагоре към q} */
+function surfVar(p,bn){
+  var sf=surfacesFor(p),q=refQ(p);
+  if(p.mode==="track"){sf[0].gcr=trackGCR(p);if(bn){sf[0].at=bn.a;sf[0].ct=Math.atan(-Math.tan(bn.c)*Math.cos(bn.a))}return sf}
+  var r=p.Ltab>0&&p.pitch>0?p.pitch/p.Ltab:0;
+  sf.forEach(function(f){
+    var fx=f.f[0],fy=f.f[1],sg=fx*q[0]+fy*q[1],k=bn?Math.tan(bn.c)*sg:0;
+    if(r>0)f.sh={r:r,k:k,fx:fx,fy:fy,b:f.tilt};
+    if(bn&&bn.a){
+      var dx=-q[1],dy=q[0],ta=Math.tan(bn.a),cb=Math.cos(f.tilt),sb=Math.sin(f.tilt);
+      var ex=dx,ey=dy,ez=ta,vx=-fx*cb,vy=-fy*cb,vz=sb;
+      var nx=ey*vz-ez*vy,ny=ez*vx-ex*vz,nz=ex*vy-ey*vx;if(nz<0){nx=-nx;ny=-ny;nz=-nz}
+      var L2=Math.hypot(nx,ny,nz);f.n=[nx/L2,ny/L2,nz/L2];
+    }
+  });
+  return sf;
 }
 function trackGCR(p){return p.Ltab>0&&p.pitch>0?Math.min(0.95,p.Ltab/p.pitch):S.prm.gcr}
 function surfacesFor(p){
@@ -3620,17 +3649,17 @@ function refreshYield(){
     if(!y){y=yieldSpec(W.data,surfacesFor(p),loss,0.2,clip);yMemo[key]=y}
     y=srcY(y,surfacesFor(p),loss);
     p.btLoss=null;
-    if(m==="track"){
-      var gcr=trackGCR(p),kb=key+"|bt"+gcr.toFixed(3),yb=yMemo[kb];
-      if(!yb){var sb=surfacesFor(p);sb[0].gcr=gcr;yb=yieldSpec(W.data,sb,loss,0.2,clip);yMemo[kb]=yb}
+    p.terrEff=null;
+    (function(){
+      var sig=p.mode==="track"?"bt"+trackGCR(p).toFixed(3):"sh"+(p.Ltab>0&&p.pitch>0?p.pitch/p.Ltab:0).toFixed(3),kb=key+"|"+sig,yb=yMemo[kb];
+      if(!yb){yb=yieldSpec(W.data,surfVar(p,null),loss,0.2,clip);yMemo[kb]=yb}
       var y0=yMemo[key],fm=[],N=y.series.length,s2=new Float32Array(N),mo=W.data.mon,sp=0,yt=null;
-      p.terrEff=null;
       if(S.terr.yld!==false&&last&&last.ctx){
         if(demReady(last.ctx)){
           var tbn=trackBins(p,last.ctx),kt=kb+"|t"+tbn.sig;yt=yMemo[kt];
           if(!yt&&tbn.bins.length){
             var mt=[0,0,0,0,0,0,0,0,0,0,0,0],pt=0,wt=0;
-            tbn.bins.forEach(function(bn){var sf=surfacesFor(p);sf[0].gcr=gcr;sf[0].at=bn.a;sf[0].ct=bn.c;var yy=yieldSpec(W.data,sf,loss,0.2,clip);
+            tbn.bins.forEach(function(bn){var yy=yieldSpec(W.data,surfVar(p,bn),loss,0.2,clip);
               for(var q3=0;q3<12;q3++)mt[q3]+=yy.monthly[q3]*bn.w;pt+=yy.poa*bn.w;wt+=bn.w});
             yt={monthly:mt.map(function(v){return v/wt}),poa:pt/wt};yMemo[kt]=yt;
           }
@@ -3640,9 +3669,9 @@ function refreshYield(){
       for(var q=0;q<12;q++)fm[q]=y0.monthly[q]>0?yb.monthly[q]/y0.monthly[q]:1;
       for(var i2=0;i2<N;i2++)s2[i2]=y.series[i2]*fm[mo[i2]];
       var mo2=y.monthly.map(function(v,j){var r=v*fm[j];sp+=r;return r});
-      p.btLoss=y.spec>0?1-(sp/(1+(p.terrEff||0)))/y.spec:0;p.gcrBT=gcr;
+      p.btLoss=y.spec>0?1-(sp/(1+(p.terrEff||0)))/y.spec:0;p.gcrBT=p.mode==="track"?trackGCR(p):(p.pitch>0?(p.mode==="ew"?2*p.half:p.Ltab*Math.cos(p.beta))/p.pitch:0);
       y={spec:sp,monthly:mo2,series:s2,clipLoss:y.clipLoss,poa:y.poa*(y0.poa>0?yb.poa/y0.poa:1),ghi:y.ghi};
-    }
+    })();
     p.spec=y.spec*corr;p.monthly=y.monthly.map(function(v){return v*corr});p.series=y.series;p.clipLoss=y.clipLoss;p.poa=y.poa;p.ghi=y.ghi;
   });
   var cur=plans[prm.mode];
@@ -3651,6 +3680,7 @@ function refreshYield(){
   if(W.state==="ok")$("yStatus").textContent=srcStatus()+(S.src==="pvgis"&&cur.mode==="track"&&Math.abs(((cur.angle%180)+180)%180-90)>20?" Внимание: PVGIS смята тракера с ос север–юг, а твоите редове са завъртени.":"");
   renderBars(ov>0?null:cur.monthly);
   if($("dTE"))$("dTE").textContent=cur.terrEff!=null?(cur.terrEff>=0?"+":"")+nf(cur.terrEff*100,1)+" %":(S.terr.yld===false?"изключен":"—");
+  if($("lBT"))$("lBT").textContent=cur.mode==="track"?"Загуба от бактракинг":"Засенчване между редовете";
   if($("dBT"))$("dBT").textContent=cur.btLoss!=null?nf(cur.btLoss*100,1)+" % (GCR "+nf(cur.gcrBT,2)+")":"—";
   renderCompare();renderElec();recalcFin();
 }
@@ -4325,7 +4355,7 @@ var SPEC_CONS=[
   {p:"cons.nt",l:"Нощна тарифа до (час)",min:0}
 ];
 var SPEC_SRC=[{p:"prm.prOn",t:"check",l:"Добив по зададен performance ratio",full:true},{p:"prm.bif",t:"check",l:"Двулицеви панели (PR 88%)",full:true,s:"ground utility"},{p:"prm.prT",l:"PR (%)",min:50,step:0.5},{p:"src",t:"select",l:"Източник на радиацията",full:true,o:[["pvgis","PVGIS-SARAH3 (JRC), сателитни данни 2005–2023"],["nasa","NASA POWER (CERES/MERRA-2), 2005–2023"],["om","Open-Meteo (ERA5), последните 5 години"]]}];
-var SPEC_TERR=[{p:"terr.show",t:"check",l:"Покажи наклона на картата",full:true},{p:"terr.exag",t:"select",num:1,l:"Преувеличение на релефа в 3D",full:true,o:[[1,"1× (реален)"],[1.5,"1,5×"],[2,"2×"],[2.5,"2,5×"],[3,"3×"]]},{p:"terr.excl",t:"check",l:"Без панели над максималния наклон",full:true},{p:"terr.max",l:"Максимален наклон (%)",min:1,step:0.5},{p:"terr.on3d",t:"check",l:"Релеф в 3D",full:true},{p:"terr.yld",t:"check",l:"Отчитай наклона в добива (тракер)",full:true}];
+var SPEC_TERR=[{p:"terr.view",t:"check",l:"Само терен: без панели и обекти",full:true},{p:"terr.vslope",t:"check",l:"Цветове по наклон",full:true},{p:"terr.cont",t:"check",l:"Хоризонтали",full:true},{p:"terr.ci",t:"select",num:1,l:"Хоризонтали през",full:true,o:[[0,"Автоматично"],[0.5,"0,5 m"],[1,"1 m"],[2,"2 m"],[5,"5 m"],[10,"10 m"],[20,"20 m"]]},{p:"terr.show",t:"check",l:"Покажи наклона на картата",full:true},{p:"terr.exag",t:"select",num:1,l:"Преувеличение на релефа в 3D",full:true,o:[[1,"1× (реален)"],[1.5,"1,5×"],[2,"2×"],[2.5,"2,5×"],[3,"3×"]]},{p:"terr.excl",t:"check",l:"Без панели над максималния наклон",full:true},{p:"terr.max",l:"Максимален наклон (%)",min:1,step:0.5},{p:"terr.on3d",t:"check",l:"Релеф в 3D",full:true},{p:"terr.yld",t:"check",l:"Отчитай наклона на терена в добива",full:true}];
 var SPEC_SS=[{p:"ss.hv",t:"select",num:1,l:"ВН (kV)",o:[[110,"110"],[220,"220"],[400,"400"]]},{p:"ss.mv",t:"select",num:1,l:"СН (kV)",o:[[10,"10"],[20,"20"],[35,"35"]]},{p:"ss.mva",l:"Трансформатор (MVA), 0 = авто",min:0},{p:"ss.nTr",t:"select",num:1,l:"Брой трансформатори",o:[[0,"Авто"],[1,"1"],[2,"2"],[3,"3"]]},{p:"ss.w",l:"Двор ширина (m)",min:10},{p:"ss.l",l:"Двор дължина (m)",min:10}];
 var SPEC_SELL=[{p:"fin.sellP",l:"Цена на продадената енергия (EUR/MWh)",min:0,full:true}];
 var SPEC_BAT=[
@@ -4395,6 +4425,7 @@ function buildForms(){
   buildForm("fSrc",SPEC_SRC);buildForm("fSS",SPEC_SS);buildForm("fTerr",SPEC_TERR);buildForm("fInv",SPEC_INV);buildForm("fRoad",SPEC_ROAD);buildForm("fCons",SPEC_CONS);buildForm("fSell",SPEC_SELL);
   buildForm("fBat",SPEC_BAT);buildForm("fFin",SPEC_FIN);buildMonths();renderInvInfo();applyVis();
 }
+setTimeout(function(){if(S.terr.view)setTerrView()},800);
 document.addEventListener("input",onPathEvent);
 document.addEventListener("change",onPathEvent);
 function onPathEvent(e){
@@ -4405,7 +4436,7 @@ function onPathEvent(e){
   else if(el.tagName==="SELECT")v=el.getAttribute("data-num")?parseFloat(el.value):el.value;
   else{v=parseFloat(el.value);if(isNaN(v))v=0}
   setP(path,v);save();
-  if(path.indexOf("terr.")===0){if(path==="terr.on3d")return;if(path==="terr.yld"){refreshYield();return}renderSlope();if(path!=="terr.show"&&S.terr.excl||path==="terr.excl")schedule(true);return}
+  if(path.indexOf("terr.")===0){if(path==="terr.on3d")return;if(path==="terr.yld"){refreshYield();return}if(/^terr\.(view|cont|vslope|ci)$/.test(path)){setTerrView();return}renderSlope();if(path!=="terr.show"&&S.terr.excl||path==="terr.excl")schedule(true);return}
   if(path==="prm.bif"){S.prm.prT=S.prm.bif?88:85;buildForm("fSrc",SPEC_SRC);applyVis();save();refreshYield();return}
   if(path==="src"||path.indexOf("prm.pr")===0){refreshYield();return}
   if(path==="roads.dir")S.roads.manual={};
@@ -4703,7 +4734,7 @@ function drawInfra(plan,ctx){
   if(infraGroup){map.removeLayer(infraGroup);infraGroup=null}
   var f=plan&&plan.infra;
   if(!f)return;
-  infraGroup=L.layerGroup().addTo(map);
+  infraGroup=L.layerGroup();if(!S.terr.view)infraGroup.addTo(map);
   function ll(p){return[ctx.lat0+p.y/ctx.mLat,ctx.lng0+p.x/ctx.mLng]}
   var R=S.roads;
   function line(a,b){
@@ -5158,7 +5189,7 @@ function reportHTML(mapOk,imgs){
     var M=last.plan,gcr=M.mode==="track"?trackGCR(M):(M.pitch>0?(M.mode==="ew"?2*M.half:M.Ltab*Math.cos(M.beta))/M.pitch:null);
     lay.push(["Монтаж",mount],["Наклон на панелите",M.mode==="track"?"тракер ±60°":nf(M.tiltDeg,0)+"°"],["Ъгъл на редовете",nf(M.angle,1)+"°"],
       ["Маси",nf(M.rects.length)+" бр. по "+M.perRect+" панела ("+M.n+" "+(S.prm.orient==="landscape"?"пейзаж":"портрет")+" по височина на масата)"],
-      ["Стъпка между редовете",nf(M.pitch,2)+" m"+(gcr?" · GCR "+nf(gcr,2):"")],M.btLoss!=null?["Загуба от бактракинг",nf(M.btLoss*100,1)+" % (включена в добива)"]:null,M.terrEff!=null?["Ефект от наклона на терена",(M.terrEff>=0?"+":"")+nf(M.terrEff*100,1)+" % (включен в добива)"]:null,["Отстъп от границата",nf(S.prm.margin,1)+" m"],
+      ["Стъпка между редовете",nf(M.pitch,2)+" m"+(gcr?" · GCR "+nf(gcr,2):"")],M.btLoss!=null?[M.mode==="track"?"Загуба от бактракинг":"Засенчване между редовете",nf(M.btLoss*100,1)+" % (включена в добива)"]:null,M.terrEff!=null?["Ефект от наклона на терена",(M.terrEff>=0?"+":"")+nf(M.terrEff*100,1)+" % (включен в добива)"]:null,["Отстъп от границата",nf(S.prm.margin,1)+" m"],
       ["Заетост с модули",nf(M.modArea/area*100,1)+" % от площта"],["Плътност",nf(kwp/(area/10000),0)+" kWp/ха"]);
   }
   h+=tbl(lay);
@@ -5467,7 +5498,7 @@ function renderSlope(){
     var k=(j*nx+i)*4;img.data[k]=col[0];img.data[k+1]=col[1];img.data[k+2]=col[2];img.data[k+3]=S.terr.show?120:0;
   }
   g.putImageData(img,0,0);
-  if(S.terr.show){
+  if(S.terr.show&&!S.terr.view){
     var b=[[ctx.lat0+(mxy-ny*cell)/ctx.mLat,ctx.lng0+mnx/ctx.mLng],[ctx.lat0+mxy/ctx.mLat,ctx.lng0+(mnx+nx*cell)/ctx.mLng]];
     slopeLayer=L.imageOverlay(cv.toDataURL(),b,{opacity:1,interactive:false,className:"slopeimg"}).addTo(map);
   }
@@ -5491,6 +5522,89 @@ function histHTML(hb,ab,flat,cnt,ca,mx){
     h+='</div>';
   }
   return h;
+}
+/* ---------- „Само терен“: цветове по наклон и хоризонтали ---------- */
+var tvLayer=null,tvCont=null,tvLeg=null,tvT=null;
+function tvCtx(){
+  if(last&&last.ctx&&S.plots.length&&S.prm.mode!=="roof")return{ctx:last.ctx,pad:0.6};
+  var b=map.getBounds(),la=(b.getNorth()+b.getSouth())/2,lo=(b.getEast()+b.getWest())/2,mLat=111194.9,mLng=mLat*Math.cos(la*PI/180);
+  var w=(b.getEast()-b.getWest())*mLng,h=(b.getNorth()-b.getSouth())*mLat;
+  if(Math.max(w,h)>6000)return{far:true};
+  var pts=[{x:-w/2*0.55,y:-h/2*0.55},{x:w/2*0.55,y:h/2*0.55}];
+  return{ctx:{lat0:la,lng0:lo,mLat:mLat,mLng:mLng,pts:pts,plots:[],zones:[]},pad:0.8,free:true};
+}
+function tvClear(){
+  if(tvLayer){map.removeLayer(tvLayer);tvLayer=null}
+  if(tvCont){map.removeLayer(tvCont);tvCont=null}
+  if(tvLeg){map.removeControl(tvLeg);tvLeg=null}
+}
+function setTerrView(){
+  var on=!!S.terr.view;
+  $("map").classList.toggle("terronly",on);
+  if(infraGroup){if(on)map.removeLayer(infraGroup);else if(!map.hasLayer(infraGroup))infraGroup.addTo(map)}
+  baseSync();
+  if(!on){tvClear();renderSlope();return}
+  if(slopeLayer){map.removeLayer(slopeLayer);slopeLayer=null}
+  renderTerrView();
+}
+map.on("moveend",function(){if(S.terr&&S.terr.view&&!(last&&last.ctx&&S.plots.length)){clearTimeout(tvT);tvT=setTimeout(renderTerrView,400)}});
+function niceCI(range){var c=[0.5,1,2,5,10,20,50];for(var i=0;i<c.length;i++)if(range/c[i]<=25)return c[i];return 50}
+function renderTerrView(){
+  if(!S.terr.view)return;
+  var T=tvCtx();
+  if(T.far){tvClear();toast("Приближи картата, за да видиш терена (до около 6 km).",3500);return}
+  var ctx=T.ctx;
+  if(!demReady(ctx)){demLoad(ctx,function(ok){if(ok)renderTerrView();else toast("Релефът не се зареди.",3000)});return}
+  var mnx=1e18,mxx=-1e18,mny=1e18,mxy=-1e18;
+  ctx.pts.forEach(function(p){mnx=Math.min(mnx,p.x);mxx=Math.max(mxx,p.x);mny=Math.min(mny,p.y);mxy=Math.max(mxy,p.y)});
+  var pw=Math.max(mxx-mnx,mxy-mny)*T.pad+30;mnx-=pw;mxx+=pw;mny-=pw;mxy+=pw;
+  var cell=Math.max(demStep(ctx)/2,Math.max(mxx-mnx,mxy-mny)/320),nx=Math.ceil((mxx-mnx)/cell)+1,ny=Math.ceil((mxy-mny)/cell)+1;
+  var E=new Float32Array(nx*ny),emin=1e9,emax=-1e9;
+  for(var j=0;j<ny;j++)for(var i=0;i<nx;i++){var e=elevXY(ctx,mnx+i*cell,mxy-j*cell);E[j*nx+i]=e;if(e<emin)emin=e;if(e>emax)emax=e}
+  tvClear();
+  function LL(x,y){return[ctx.lat0+y/ctx.mLat,ctx.lng0+x/ctx.mLng]}
+  var mx=S.terr.max;
+  if(S.terr.vslope){
+    var cv=document.createElement("canvas");cv.width=nx;cv.height=ny;var g=cv.getContext("2d"),img=g.createImageData(nx,ny);
+    for(j=0;j<ny;j++)for(i=0;i<nx;i++){
+      var i0=Math.max(0,i-1),i1=Math.min(nx-1,i+1),j0=Math.max(0,j-1),j1=Math.min(ny-1,j+1);
+      var dx=(E[j*nx+i1]-E[j*nx+i0])/((i1-i0)*cell),dy=(E[j0*nx+i]-E[j1*nx+i])/((j1-j0)*cell),sl=Math.hypot(dx,dy)*100;
+      var col=sl>mx?[230,30,30]:(sl>mx*0.66?[255,140,0]:(sl>mx*0.33?[255,225,0]:[30,200,80]));
+      var k=(j*nx+i)*4;img.data[k]=col[0];img.data[k+1]=col[1];img.data[k+2]=col[2];img.data[k+3]=150;
+    }
+    g.putImageData(img,0,0);
+    tvLayer=L.imageOverlay(cv.toDataURL(),[LL(mnx-cell/2,mxy-(ny-0.5)*cell),LL(mnx+(nx-0.5)*cell,mxy+cell/2)],{interactive:false,className:"slopeimg"}).addTo(map);
+  }
+  var ci=+S.terr.ci||niceCI(emax-emin),nL=0;
+  if(S.terr.cont&&emax-emin>=ci*0.5){
+    var ren=L.canvas({padding:0.3});tvCont=L.layerGroup().addTo(map);
+    var segN=[],segI=[],chains={},l0=Math.ceil(emin/ci),l1=Math.floor(emax/ci);
+    if(l1-l0>200){l0=l1-200}
+    for(var lv=l0;lv<=l1;lv++){
+      var z=lv*ci,idx=lv%5===0,out=idx?segI:segN,lab=idx?[]:null;
+      for(j=0;j<ny-1;j++)for(i=0;i<nx-1;i++){
+        var a=E[j*nx+i],b=E[j*nx+i+1],c=E[(j+1)*nx+i+1],d=E[(j+1)*nx+i];
+        var m=(a>=z?8:0)|(b>=z?4:0)|(c>=z?2:0)|(d>=z?1:0);if(m===0||m===15)continue;
+        var x0=mnx+i*cell,y0=mxy-j*cell;
+        var T0=[x0+cell*(z-a)/(b-a),y0],R0=[x0+cell,y0-cell*(z-b)/(c-b)],B0=[x0+cell*(z-d)/(c-d),y0-cell],L0=[x0,y0-cell*(z-a)/(d-a)];
+        var pr;
+        switch(m){case 1:case 14:pr=[[L0,B0]];break;case 2:case 13:pr=[[B0,R0]];break;case 3:case 12:pr=[[L0,R0]];break;case 4:case 11:pr=[[T0,R0]];break;
+          case 6:case 9:pr=[[T0,B0]];break;case 7:case 8:pr=[[L0,T0]];break;case 5:pr=[[L0,T0],[B0,R0]];break;case 10:pr=[[T0,R0],[L0,B0]];break}
+        pr.forEach(function(sg){out.push([LL(sg[0][0],sg[0][1]),LL(sg[1][0],sg[1][1])]);if(lab)lab.push(sg)});
+      }
+      if(lab&&lab.length>6){
+        var step=Math.max(1,Math.floor(lab.length/3));
+        for(var q=Math.floor(step/2);q<lab.length&&nL<60;q+=step){var sg=lab[q];
+          L.marker(LL((sg[0][0]+sg[1][0])/2,(sg[0][1]+sg[1][1])/2),{interactive:false,icon:L.divIcon({className:"",html:'<div class="clab">'+nf(z,ci<1?1:0)+'</div>',iconSize:[0,0]})}).addTo(tvCont);nL++}
+      }
+    }
+    if(segN.length)L.polyline(segN,{renderer:ren,color:"#fff",weight:1,opacity:.75,interactive:false}).addTo(tvCont);
+    if(segI.length)L.polyline(segI,{renderer:ren,color:"#fff",weight:2.2,opacity:.95,interactive:false}).addTo(tvCont);
+  }
+  var Leg=L.Control.extend({options:{position:"bottomleft"},onAdd:function(){var d=L.DomUtil.create("div","tlegend");
+    d.innerHTML="<b>Терен</b> · "+nf(emin,0)+"–"+nf(emax,0)+" m"+(S.terr.vslope?'<br><i style="background:#1ec850"></i>до '+nf(mx/3,0)+'%<br><i style="background:#ffe100"></i>до '+nf(mx*2/3,0)+'%<br><i style="background:#ff8c00"></i>до '+nf(mx,0)+'%<br><i style="background:#e61e1e"></i>над '+nf(mx,0)+'%':"")+(S.terr.cont?"<br>Хоризонтали през "+nf(ci,ci<1?1:0)+" m, удебелени през "+nf(ci*5,ci*5<1?1:0)+" m":"");
+    L.DomEvent.disableClickPropagation(d);return d}});
+  tvLeg=new Leg().addTo(map);
 }
 /* маха масите върху прекалено стръмни места */
 function slopeFilter(ctx,rects,o){
