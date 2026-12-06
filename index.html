@@ -1077,7 +1077,7 @@ table.rt td:first-child{width:38%;color:#445}
       <button id="yRetry" type="button" hidden style="margin-top:8px">Опитай пак</button>
       <div class="tiles" id="radOut" style="margin-top:10px"></div>
       <div class="bars" id="bars" aria-label="Добив по месеци"></div>
-      <p class="note">GHI е слънчевата радиация върху хоризонтална повърхност. POA е радиацията в равнината на панелите, като при тракера е по завъртането му, а при изток–запад е средно за двете страни. PR (performance ratio) е специфичният добив, разделен на POA: каква част от падналата енергия става електричество спрямо STC. Включва системните загуби, температурата, отражението и клипинга, но не и засенчването между редовете. Методът: почасови данни от Open-Meteo (ERA5) за последните 5 пълни години, модел на наклонена повърхност (Hay-Davies), температура на модулите, отражение при голям ъгъл. Тракерът е без междуредово засенчване (идеален backtracking). За изток–запад междуредовото засенчване също не е смятано. По подразбиране месечните стойности на радиацията и добива са от PVGIS-SARAH3 (JRC, 2005–2023, с хоризонта от релефа). Почасовият профил за клипинга, батерията и консумацията е от Open-Meteo, мащабиран по месеците на PVGIS. С „Open-Meteo“ стойностите за Варна са около 2% по-високи за GHI и около 7% за добива при 30° на юг. PVGIS не смята завъртян тракер: оста е винаги север–юг, без ограничение на ъгъла и без засенчване. Безплатният API на Open-Meteo е за некомерсиално ползване.</p>
+      <p class="note">„Добив по зададен PR“: годишният и месечният добив са радиацията в равнината (POA) × PR. Системните загуби тогава не влияят на добива. По подразбиране е 85% за наземни системи и централи без двулицеви панели и 83% за покриви на къщи. При смяна на типа система стойността се връща към тази по подразбиране. Без отметката добивът е по модела със системните загуби. GHI е слънчевата радиация върху хоризонтална повърхност. POA е радиацията в равнината на панелите, като при тракера е по завъртането му, а при изток–запад е средно за двете страни. PR (performance ratio) е специфичният добив, разделен на POA: каква част от падналата енергия става електричество спрямо STC. Включва системните загуби, температурата, отражението и клипинга, но не и засенчването между редовете. Методът: почасови данни от Open-Meteo (ERA5) за последните 5 пълни години, модел на наклонена повърхност (Hay-Davies), температура на модулите, отражение при голям ъгъл. Тракерът е без междуредово засенчване (идеален backtracking). За изток–запад междуредовото засенчване също не е смятано. По подразбиране месечните стойности на радиацията и добива са от PVGIS-SARAH3 (JRC, 2005–2023, с хоризонта от релефа). Почасовият профил за клипинга, батерията и консумацията е от Open-Meteo, мащабиран по месеците на PVGIS. С „Open-Meteo“ стойностите за Варна са около 2% по-високи за GHI и около 7% за добива при 30° на юг. С „NASA POWER“ GHI е около 2–3% под PVGIS, но мрежата на NASA е груба (около 50 km). Там се взима само месечната GHI, а моделът се мащабира по нея. PVGIS не смята завъртян тракер: оста е винаги север–юг, без ограничение на ъгъла и без засенчване. Безплатният API на Open-Meteo е за некомерсиално ползване.</p>
     </section>
 
 
@@ -2343,6 +2343,8 @@ try{
   }
 }catch(e){}
 delete S.poly;
+if(S.prm.prOn===undefined)S.prm.prOn=true;
+if(!(S.prm.prT>0))S.prm.prT=S.sys==="roof"?83:85;
 while(S.plotInfo.length<S.plots.length)S.plotInfo.push(null);S.plotInfo.length=S.plots.length;
 var H={st:[],i:-1,lock:false,t:null};
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(!H.lock){clearTimeout(H.t);H.t=setTimeout(histPush,350)}}
@@ -3368,8 +3370,58 @@ function applyPG(y,surfs,loss){
   var monthly=y.monthly.map(function(v,j){return v*f[j]}),spec=0;monthly.forEach(function(v){spec+=v});
   return{spec:spec,monthly:monthly,series:s,clipLoss:y.clipLoss,poa:Hy,ghi:g.Hy,db:g.db};
 }
+/* ---------- NASA POWER: месечна GHI, мащабира модела по месеци ---------- */
+var NS={},NSp={},NSfail={};
+function nasaGet(){
+  var c=last&&last.ctx;if(!c)return null;
+  var k=c.lat0.toFixed(2)+","+c.lng0.toFixed(2);
+  if(NS[k])return NS[k];if(NSp[k]||NSfail[k])return null;
+  NSp[k]=1;
+  idbGet("wx","nasa|"+k).then(function(v){
+    if(v)return v;
+    return fetch("https://power.larc.nasa.gov/api/temporal/monthly/point?parameters=ALLSKY_SFC_SW_DWN&community=RE&longitude="+c.lng0.toFixed(2)+"&latitude="+c.lat0.toFixed(2)+"&start=2005&end=2023&format=JSON")
+      .then(function(r){if(!r.ok)throw new Error("http "+r.status);return r.json()}).then(function(j){
+        var p=j.properties.parameter.ALLSKY_SFC_SW_DWN,s=[0,0,0,0,0,0,0,0,0,0,0,0],n=[0,0,0,0,0,0,0,0,0,0,0,0];
+        Object.keys(p).forEach(function(key){
+          var y=+key.slice(0,4),m=+key.slice(4,6),v=p[key];
+          if(m<1||m>12||v<0)return;
+          s[m-1]+=v*new Date(Date.UTC(y,m,0)).getUTCDate();n[m-1]++;
+        });
+        var res={Gm:s.map(function(v,i){return n[i]?v/n[i]:0})};
+        if(res.Gm.some(function(v){return!(v>0)}))throw new Error("no data");
+        idbPut("wx","nasa|"+k,res);return res;
+      });
+  }).then(function(v){NS[k]=v;delete NSp[k];refreshYieldSoon()},function(){delete NSp[k];NSfail[k]=1;setTimeout(function(){delete NSfail[k]},30000);refreshYieldSoon()});
+  return null;
+}
+function applyNasa(y){
+  var c=last&&last.ctx,k=c?c.lat0.toFixed(2)+","+c.lng0.toFixed(2):"";
+  var ns=nasaGet();
+  if(!ns)return NSfail[k]?{fail:true}:{wait:true};
+  var D=W.data,N=D.n,om=[0,0,0,0,0,0,0,0,0,0,0,0],i,m;
+  for(i=0;i<N;i++)om[D.mon[i]]+=D.ghi[i];
+  var f=[],gh=0;
+  for(m=0;m<12;m++){om[m]=om[m]/1000/D.years;f[m]=om[m]>0?ns.Gm[m]/om[m]:1;gh+=ns.Gm[m]}
+  var s=new Float32Array(N);for(i=0;i<N;i++)s[i]=y.series[i]*f[D.mon[i]];
+  var monthly=y.monthly.map(function(v,j){return v*f[j]}),spec=0;monthly.forEach(function(v){spec+=v});
+  var fy=y.ghi>0?gh/y.ghi:1;
+  return{spec:spec,monthly:monthly,series:s,clipLoss:y.clipLoss,poa:y.poa*fy,ghi:gh};
+}
 var srcNote="";
-function srcY(y,surfs,loss){
+function prY(y){
+  if(!S.prm.prOn||!(y.poa>0)||!(y.spec>0))return y;
+  var f=y.poa*S.prm.prT/100/y.spec,N=y.series.length,s=new Float32Array(N);
+  for(var i=0;i<N;i++)s[i]=y.series[i]*f;
+  return{spec:y.spec*f,monthly:y.monthly.map(function(v){return v*f}),series:s,clipLoss:y.clipLoss,poa:y.poa,ghi:y.ghi,db:y.db};
+}
+function srcY(y,surfs,loss){return prY(srcY0(y,surfs,loss))}
+function srcY0(y,surfs,loss){
+  if(S.src==="nasa"){
+    var rn=applyNasa(y);
+    if(rn.fail){srcNote="nfail";return y}
+    if(rn.wait){srcNote="nwait";return y}
+    srcNote="nasa";return rn;
+  }
   if(S.src!=="pvgis"){srcNote="om";return y}
   var r=applyPG(y,surfs,loss);
   if(r.fail){srcNote="fail";return y}
@@ -3378,6 +3430,11 @@ function srcY(y,surfs,loss){
 }
 function srcStatus(){
   var om="Почасов профил: "+W.label;
+  if(S.src==="nasa"){
+    if(srcNote==="nwait")return"Зареждам NASA POWER… Междувременно е показан Open-Meteo.";
+    if(srcNote==="nfail")return"NASA POWER не отговаря (няма интернет?). Показан е Open-Meteo. "+om;
+    return"Радиация по месеци: NASA POWER 2005–2023. Моделът (Open-Meteo, Hay-Davies) е мащабиран по месечната GHI на NASA. "+om;
+  }
   if(S.src!=="pvgis")return"Данни: "+W.label;
   if(srcNote==="wait")return"Зареждам PVGIS… Междувременно е показан Open-Meteo.";
   if(srcNote==="fail")return"PVGIS не отговаря (няма интернет?). Показан е Open-Meteo. "+om;
@@ -3966,7 +4023,7 @@ function syncSysUI(){
 function setSys(sys,init){
   S.sys=sys;
   if(sys==="roof")S.prm.mode="roof";else if(S.prm.mode==="roof"){S.prm.mode="fixed";S.prm.angle=0}
-  if(!init)Object.assign(S.fin,FIN_DEF[sys]);
+  if(!init){Object.assign(S.fin,FIN_DEF[sys]);S.prm.prOn=true;S.prm.prT=sys==="roof"?83:85}
   syncSysUI();
 }
 function onSysChange(sys){
@@ -4006,7 +4063,7 @@ var SPEC_CONS=[
   {p:"cons.nf",l:"Нощна тарифа от (час)",min:0},
   {p:"cons.nt",l:"Нощна тарифа до (час)",min:0}
 ];
-var SPEC_SRC=[{p:"src",t:"select",l:"Източник на радиацията",full:true,o:[["pvgis","PVGIS-SARAH3 (JRC), сателитни данни 2005–2023"],["om","Open-Meteo (ERA5), последните 5 години"]]}];
+var SPEC_SRC=[{p:"prm.prOn",t:"check",l:"Добив по зададен performance ratio",full:true},{p:"prm.prT",l:"PR (%)",min:50,step:0.5},{p:"src",t:"select",l:"Източник на радиацията",full:true,o:[["pvgis","PVGIS-SARAH3 (JRC), сателитни данни 2005–2023"],["nasa","NASA POWER (CERES/MERRA-2), 2005–2023"],["om","Open-Meteo (ERA5), последните 5 години"]]}];
 var SPEC_SELL=[{p:"fin.sellP",l:"Цена на продадената енергия (EUR/MWh)",min:0,full:true}];
 var SPEC_BAT=[
   {p:"bat.on",t:"check",l:"Добави батерия",full:true},
@@ -4084,7 +4141,7 @@ function onPathEvent(e){
   else if(el.tagName==="SELECT")v=el.getAttribute("data-num")?parseFloat(el.value):el.value;
   else{v=parseFloat(el.value);if(isNaN(v))v=0}
   setP(path,v);save();
-  if(path==="src"){refreshYield();return}
+  if(path==="src"||path.indexOf("prm.pr")===0){refreshYield();return}
   if(path.indexOf("elec.")===0||path.indexOf("roads.")===0){renderInvInfo();schedule(true)}
   else finSoon();
 }
