@@ -3900,6 +3900,15 @@ function build3D(){
           else{cur={u0:r.u0,u1:r.u1,v0:r.v0};st.push(cur)}
         });
       });
+      if(TER){
+        /* на релеф лентите се режат на парчета до ~25 m, за да следват терена */
+        var st2=[],step=M.du+M.gu,nmax=Math.max(1,Math.floor(25/step));
+        st.forEach(function(s){
+          var nT=Math.round((s.u1-s.u0+M.gu)/step);
+          for(var q=0;q<nT;q+=nmax){var k2=Math.min(nmax,nT-q);st2.push({u0:s.u0+q*step,u1:s.u0+(q+k2)*step-M.gu,v0:s.v0})}
+        });
+        st=st2;
+      }
       RR=st;cnt=RR.length;
     }
     var nr=Math.min(cnt,Math.floor((tm?TCAP:PCAP)/per)),total=nr*per,VS=new THREE.Vector3();
@@ -3911,7 +3920,16 @@ function build3D(){
     var put=function(i,u,v,ht,N,Z,sx){
       var x=u*c2-v*s2,y=u*s2+v*c2;
       VS.copy(U2).multiplyScalar(sx||1);
-      if(hc[i]!==hc[i])hc[i]=H(x,y);
+      if(hc[i]!==hc[i]){
+        if(TER){
+          /* най-високата точка под масата, за да не потъва в склона */
+          var hu=M.du*(sx||1)/2,hv=(tm?M.Ltab:M.dv)/2,nu=Math.max(1,Math.ceil(hu/5)),mxh=-1e9;
+          for(var a3=-nu;a3<=nu;a3++)for(var b3=-1;b3<=1;b3++){
+            var uu=u+hu*a3/nu,vv=v+hv*b3;mxh=Math.max(mxh,H(uu*c2-vv*s2,uu*s2+vv*c2));
+          }
+          hc[i]=mxh;
+        }else hc[i]=0;
+      }
       mtx.makeBasis(VS,N,Z);mtx.setPosition(x-ox,ht+hc[i],-(y-oy));mesh.setMatrixAt(i,mtx);
     };
     if(M.mode!=="track"){
