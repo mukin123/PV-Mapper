@@ -1090,6 +1090,12 @@ table.rt td:first-child{width:38%;color:#445}
       <p class="note">„Добив по зададен PR“: годишният и месечният добив са радиацията в равнината (POA) × PR. Системните загуби тогава не влияят на добива. По подразбиране е 85% за наземни системи и централи без двулицеви панели, 88% с двулицеви панели и 83% за покриви на къщи. При смяна на типа система стойността се връща към тази по подразбиране. Без отметката добивът е по модела със системните загуби. GHI е слънчевата радиация върху хоризонтална повърхност. POA е радиацията в равнината на панелите, като при тракера е по завъртането му, а при изток–запад е средно за двете страни. PR (performance ratio) е специфичният добив, разделен на POA: каква част от падналата енергия става електричество спрямо STC. Включва системните загуби, температурата, отражението и клипинга, но не и засенчването между редовете. Методът: почасови данни от Open-Meteo (ERA5) за последните 5 пълни години, модел на наклонена повърхност (Hay-Davies), температура на модулите, отражение при голям ъгъл. Тракерът е без междуредово засенчване (идеален backtracking). За изток–запад междуредовото засенчване също не е смятано. По подразбиране месечните стойности на радиацията и добива са от PVGIS-SARAH3 (JRC, 2005–2023, с хоризонта от релефа). Почасовият профил за клипинга, батерията и консумацията е от Open-Meteo, мащабиран по месеците на PVGIS. С „Open-Meteo“ стойностите за Варна са около 2% по-високи за GHI и около 7% за добива при 30° на юг. С „NASA POWER“ GHI е около 2–3% под PVGIS, но мрежата на NASA е груба (около 50 km). Там се взима само месечната GHI, а моделът се мащабира по нея. PVGIS не смята завъртян тракер: оста е винаги север–юг, без ограничение на ъгъла и без засенчване. Безплатният API на Open-Meteo е за некомерсиално ползване.</p>
     </section>
 
+    <section class="card" data-tab="yield">
+      <h2>Хоризонт</h2>
+      <div id="hzOut"><p class="note">Начертай площ, за да се покаже хоризонтът.</p></div>
+      <p class="note">Профилът на хоризонта е от PVGIS: изчислен от модела на релефа, с околните хълмове и планини, без сгради и дървета. Сивото е закритото небе. Оранжевото е пътят на слънцето на 21 юни, синьото на 21 декември. Където пътят на слънцето е в сивото, слънцето е зад хоризонта. Добивът по PVGIS вече отчита това.</p>
+    </section>
+
 
     <section class="card" data-tab="elec">
       <h2>Инвертор и електрическа част</h2>
@@ -3461,6 +3467,7 @@ function srcStatus(){
   return"Радиация и добив по месеци: "+srcNote.slice(3)+" (JRC). "+om;
 }
 function refreshYield(){
+  setTimeout(renderHorizon,0);
   var prm=S.prm,loss=prm.loss/100,corr=1+prm.corr/100,ov=parseFloat(prm.yover),clip=1/Math.max(0.5,S.elec.ratio);
   if(prm.mode==="roof"){
     if(!last||!last.roof)return;
@@ -4111,7 +4118,7 @@ function onSysChange(sys){
   writePrm();buildForms();renderPoly();renderFacetUI();save();
   calc(true);recalcFin();
 }
-function setTab(t){S.tab=t;syncSysUI();save();if(t==="fin")recalcFin();$("side").scrollTop=0}
+function setTab(t){S.tab=t;syncSysUI();save();if(t==="fin")recalcFin();if(t==="yield")renderHorizon();$("side").scrollTop=0}
 Array.prototype.forEach.call(document.querySelectorAll("#sysSeg button"),function(b){b.onclick=function(){onSysChange(b.getAttribute("data-sys"))}});
 Array.prototype.forEach.call(document.querySelectorAll("#tabs button,#bnav button[data-go]"),function(b){b.onclick=function(){
   setTab(b.getAttribute("data-go"));
@@ -4925,6 +4932,7 @@ function reportHTML(mapOk){
     mon.forEach(function(v,i){var bh=v/mx*85,x=i*30+4;svg+='<rect x="'+x+'" y="'+(100-bh)+'" width="22" height="'+bh+'" fill="#2f6bff"/><text x="'+(x+11)+'" y="'+(96-bh)+'" font-size="7.5" text-anchor="middle" fill="#222">'+nf(v,v<100?1:0)+'</text><text x="'+(x+11)+'" y="115" font-size="8" text-anchor="middle" fill="#555">'+names[i]+'</text>'});
     h+=svg+'</svg><p class="rn">MWh на месец, DC, средно за последните 5 пълни години.</p>';
   }else h+='<p class="rn">Няма месечни данни (метеоданните не са заредени или е въведен собствен специфичен добив).</p>';
+  if(HZ.d)h+='<h2>Профил на хоризонта</h2><div style="max-width:520px">'+hzSVG(HZ.d,true)+'</div><p class="rn">PVGIS, хоризонт от модела на релефа. Оранжево: слънцето на 21 юни, синьо: на 21 декември.</p>';
   h+='<h2>Финансов анализ</h2>'+(lastFinHtml?'<div class="rfin">'+lastFinHtml+'</div>':'<p class="rn">Няма изчислен финансов анализ. Заредете метеоданните и въведете консумацията.</p>');
   h+='<h2>Допускания и бележки</h2><ul class="rn">';
   var nt=[
@@ -5001,6 +5009,7 @@ function setFull(on){
 }
 $("btnFull2").onclick=function(){setFull(!S.ui.full)};
 function setTheme(t){S.ui.theme=t;document.documentElement.classList.toggle("light",t==="light");$("btnTheme").textContent=t==="light"?"☾":"☀";
+  if(HZ&&HZ.d)setTimeout(renderHorizon,0);
   var mt=document.querySelector('meta[name="theme-color"]');if(mt)mt.content=t==="light"?"#eef2f7":"#090e1b";save()}
 $("btnTheme").onclick=function(){setTheme(S.ui.theme==="light"?"dark":"light")};
 setTheme(S.ui.theme==="light"?"light":"dark");
@@ -5162,6 +5171,43 @@ function slopeFilter(ctx,rects,o){
   });
 }
 
+/* ---------- профил на хоризонта (PVGIS printhorizon) ---------- */
+var HZ={key:null,d:null,p:null};
+function hzSVG(d,light){
+  var W2=340,H2=170,L0=26,B0=22,pw=W2-L0-6,ph=H2-B0-8;
+  var mx=Math.max(70,Math.ceil(Math.max.apply(null,d.sum.map(function(p){return p[1]}).concat(d.hor.map(function(p){return p[1]})))/10)*10);
+  function X(a){return L0+(a+180)/360*pw}function Y(h){return 8+ph-h/mx*ph}
+  var ink=light?"#333":"#9fb3d1",grid=light?"#ccd":"rgba(140,170,220,.25)";
+  var s='<svg viewBox="0 0 '+W2+' '+H2+'" style="width:100%" role="img" aria-label="Профил на хоризонта">';
+  for(var h=0;h<=mx;h+=15)s+='<line x1="'+L0+'" x2="'+(L0+pw)+'" y1="'+Y(h)+'" y2="'+Y(h)+'" stroke="'+grid+'" stroke-width=".6"/><text x="'+(L0-4)+'" y="'+(Y(h)+3)+'" font-size="8" text-anchor="end" fill="'+ink+'">'+h+'°</text>';
+  [["С",-180],["И",-90],["Ю",0],["З",90],["С",180]].forEach(function(t){s+='<line x1="'+X(t[1])+'" x2="'+X(t[1])+'" y1="8" y2="'+(8+ph)+'" stroke="'+grid+'" stroke-width=".6"/><text x="'+X(t[1])+'" y="'+(H2-8)+'" font-size="9" text-anchor="middle" fill="'+ink+'">'+t[0]+'</text>'});
+  var poly=d.hor.map(function(p){return X(p[0]).toFixed(1)+","+Y(p[1]).toFixed(1)}).join(" ");
+  s+='<polygon points="'+X(-180)+','+Y(0)+' '+poly+' '+X(180)+','+Y(0)+'" fill="'+(light?"#9aa3ad":"#56637a")+'" fill-opacity=".85" stroke="'+(light?"#555":"#8fa0bd")+'" stroke-width=".8"/>';
+  function path(arr,col){var q=arr.filter(function(p){return p[1]>0});if(q.length<2)return"";return'<polyline fill="none" stroke="'+col+'" stroke-width="1.8" points="'+q.map(function(p){return X(p[0]).toFixed(1)+","+Y(p[1]).toFixed(1)}).join(" ")+'"/>'}
+  s+=path(d.sum,"#ff9f1c")+path(d.win,"#27a0ff");
+  return s+'</svg>';
+}
+function renderHorizon(){
+  var box=$("hzOut");if(!box||!last||!last.ctx)return;
+  var c=last.ctx,key=c.lat0.toFixed(3)+","+c.lng0.toFixed(3);
+  function show(){
+    var d=HZ.d,maxH=0,az=0;d.hor.forEach(function(p){if(p[1]>maxH){maxH=p[1];az=p[0]}});
+    var dir=["Ю","ЮЗ","З","СЗ","С","СИ","И","ЮИ"][Math.round(((az%360)+360)%360/45)%8];
+    box.innerHTML=hzSVG(d,document.documentElement.classList.contains("light"))+'<p class="note" style="margin-top:4px">Най-висок хоризонт: '+nf(maxH,1)+'° на '+dir+'. Точка '+c.lat0.toFixed(3)+', '+c.lng0.toFixed(3)+', надморска височина по PVGIS '+nf(d.elev,0)+' m.</p>';
+  }
+  if(HZ.key===key&&HZ.d){show();return}
+  if(HZ.p===key)return;HZ.p=key;
+  box.innerHTML='<p class="note">Зареждам хоризонта…</p>';
+  idbGet("wx","hz|"+key).then(function(v){
+    if(v)return v;
+    return fetch(PGURL+"?tool=horizon&lat="+c.lat0.toFixed(3)+"&lon="+c.lng0.toFixed(3)).then(function(r){if(!r.ok)throw new Error("http "+r.status);return r.json()}).then(function(j){
+      var o=j.outputs,v2={hor:o.horizon_profile.map(function(p){return[p.A,p.H_hor]}),
+        sum:o.summer_solstice.map(function(p){return[p["A_sun(s)"],p["H_sun(s)"]]}),win:o.winter_solstice.map(function(p){return[p["A_sun(w)"],p["H_sun(w)"]]}),
+        elev:j.inputs.location.elevation};
+      idbPut("wx","hz|"+key,v2);return v2;
+    });
+  }).then(function(v){HZ.p=null;HZ.key=key;HZ.d=v;show()},function(){HZ.p=null;box.innerHTML='<p class="note">Хоризонтът не се зареди (няма интернет?).</p>'});
+}
 /* ---------- имоти от кадастъра ---------- */
 var parcelMode=false;
 function setParcelMode(on){
