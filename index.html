@@ -900,7 +900,9 @@ html.nlb #bnav{background:rgba(9,14,27,.97)}
   #toolbar{gap:6px}
   #grip{display:block;width:100%;height:18px;cursor:grab;position:relative}
   #grip::before{content:"";position:absolute;left:50%;top:7px;width:44px;height:5px;margin-left:-22px;border-radius:3px;background:rgba(39,230,255,.6);box-shadow:0 0 8px rgba(39,230,255,.6)}
-  #sumline{display:block;width:100%;font:600 14px var(--display);color:#39ff88;text-shadow:0 0 8px rgba(57,255,136,.6)}
+  #modechip{bottom:calc(var(--sh,140px) + var(--nav,56px) + var(--nb,0px) + 14px)!important;top:auto!important}
+  #modechip.drw{display:none}
+  #sumline{display:block;width:100%;font:700 15px var(--display);color:#39ff88;text-shadow:0 0 8px rgba(57,255,136,.6)}
   #toolbar,#mapwrap.open #toolbar{right:10px}
   #btnShow{top:auto;bottom:14px}
   #mapwrap.open .leaflet-bottom.leaflet-right{right:0;bottom:calc(var(--sh) + var(--nav) + var(--nb))}
@@ -921,6 +923,10 @@ body.sh-full .touchdraw #xhair{display:none}
 .seg button{padding:8px 4px;font-size:12px;line-height:1.25}
 .seg button.on{border-color:var(--accent);color:var(--accent);box-shadow:0 0 12px rgba(39,230,255,.35);background:rgba(39,230,255,.08)}
 #tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0}
+#modechip{position:fixed;z-index:1500;left:50%;transform:translateX(-50%);bottom:28px;display:flex;align-items:center;gap:10px;padding:6px 6px 6px 14px;border-radius:999px;background:#ff9f1c;color:#1b1200;font:700 13px var(--font);box-shadow:0 6px 18px rgba(0,0,0,.45);max-width:calc(100% - 20px)}
+#modechip[hidden]{display:none}
+#modechip button{border:0;border-radius:999px;background:#1b1200;color:#fff;padding:6px 12px;font:600 12px var(--font);min-height:0}
+#sumline{cursor:pointer}
 #tabs button i,#tabs button i{font-style:normal;font-size:10px;opacity:.6;margin-right:4px}
 #stepnav{display:flex;gap:8px;margin:4px 0 6px}#stepnav button{flex:1;min-height:44px}#stepnav[hidden]{display:none}
 #app:not(.st-site).hasplots #btnDraw,#app:not(.st-site).hasplots #btnParcel,#app:not(.st-site).hasplots #btnZone,#app:not(.st-site).hasplots #btnEdit,#app:not(.st-site).hasplots #btnClear{display:none}
@@ -1337,6 +1343,7 @@ table.rt td:first-child{width:38%;color:#445}
   <button type="button" id="bn3d">3D</button>
 </nav>
 <div id="toast" hidden></div>
+<div id="modechip" hidden><span id="modeTxt"></span><button type="button" id="modeX">Отказ</button></div>
 
 <div id="sldv" hidden>
   <div class="rbar"><b>Еднолинейна схема</b><span><button id="sldvPrint" class="primary" type="button">Печат / PDF</button> <button id="sldvClose" type="button">Затвори</button></span></div>
@@ -4377,6 +4384,7 @@ function applyVis(){
 function syncSysUI(){
   Array.prototype.forEach.call(document.querySelectorAll("#sysSeg button"),function(b){b.classList.toggle("on",b.getAttribute("data-sys")===S.sys)});
   Array.prototype.forEach.call(document.querySelectorAll("#tabs button,#bnav button[data-go]"),function(b){b.classList.toggle("on",b.getAttribute("data-go")===S.tab)});
+  var ab=document.querySelector("#bnav button.on"),nv=$("bnav");if(ab&&nv&&getComputedStyle(nv).display!=="none"){var x=ab.offsetLeft-(nv.clientWidth-ab.offsetWidth)/2;try{nv.scrollTo({left:x,behavior:"smooth"})}catch(e){nv.scrollLeft=x}}
   var roof=S.sys==="roof";
   Array.prototype.forEach.call($("mode").options,function(o){var bad=roof?o.value!=="roof":o.value==="roof";o.hidden=bad;o.disabled=bad});
   $("mode").value=S.prm.mode;
@@ -4522,11 +4530,29 @@ setTimeout(function(){if(S.terr.view)setTerrView()},800);
 function kpiUpdate(){
   var g=function(id){var e=$(id);return e?e.textContent.trim():"—"},pw=g("sPower"),y=g("sYield"),sp=g("sSpec");
   $("kpiTxt").textContent=pw==="—"?"Начертай терен, за да видиш резултата":pw+" · "+y+" · "+sp;
+  if($("sumline"))$("sumline").textContent=pw==="—"?"Начертай терен ›":pw+" · "+y+" · "+sp+" ›";
 }
 $("kpi").onclick=function(){setTab("res")};
 ["sPower","sYield","sSpec"].forEach(function(id){var e=$(id);if(e)new MutationObserver(kpiUpdate).observe(e,{childList:true,characterData:true,subtree:true})});
 kpiUpdate();$("kpi").classList.toggle("on",S.tab==="res");
 function shh(){var h=$("sidehead");if(h)document.documentElement.style.setProperty("--shh",(h.offsetHeight-2)+"px")}shh();window.addEventListener("resize",shh);
+function modeState(){
+  if(drawing){var k=drawKind==="zone"?"забранена зона":drawKind==="facet"?"скат":drawKind==="tpl"?"покрив по 4 ъгъла":"площ за строене";return{t:"Чертаеш "+k+" · "+draft.length+" т.",x:function(){cancelDraw()}}}
+  if(pick!=null)return{t:"Посочи стрехата на ската",x:function(){cancelPick()}};
+  if(parcelMode)return{t:"Избираш имоти от кадастъра",x:function(){setParcelMode(false)},lbl:"Готово"};
+  if(tpAddMode)return{t:"Кликни, където да е новият ТП",x:function(){$("btnTpAdd").click()}};
+  if(gateMode)return{t:"Кликни, където да е входът",x:function(){$("btnGateAdd").click()}};
+  if(S.ui&&S.ui.edit)return{t:"Редакция на точките",x:function(){setEdit(false)},lbl:"Готово"};
+  return null;
+}
+var modeCur=null;
+setInterval(function(){
+  var m=modeState(),c=$("modechip");
+  if(!m){if(!c.hidden)c.hidden=true;modeCur=null;return}
+  if($("modeTxt").textContent!==m.t)$("modeTxt").textContent=m.t;
+  $("modeX").textContent=m.lbl||"Отказ";modeCur=m;c.hidden=false;c.classList.toggle("drw",!!drawing);
+},250);
+$("modeX").onclick=function(){if(modeCur)modeCur.x()};
 document.addEventListener("input",onPathEvent);
 document.addEventListener("change",onPathEvent);
 function onPathEvent(e){
@@ -5564,8 +5590,7 @@ function setSheet(s){
   g.addEventListener("mousedown",function(e){if(Date.now()-lastT<800)return;start(e.clientY);
     function mm(ev){move(ev.clientY)}function mu(ev){end(ev.clientY);document.removeEventListener("mousemove",mm);document.removeEventListener("mouseup",mu)}
     document.addEventListener("mousemove",mm);document.addEventListener("mouseup",mu)});
-  new MutationObserver(function(){$("sumline").textContent=$("hud").textContent}).observe($("hud"),{childList:true,characterData:true,subtree:true});
-  $("sumline").textContent=$("hud").textContent;
+  $("sumline").onclick=function(){setTab("res")};
   setSheet(S.ui.sheet||"half");
 })();
 /* ---------- релеф (DEM: AWS Terrain Tiles / terrarium) ---------- */
