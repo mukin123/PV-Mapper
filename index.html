@@ -881,6 +881,7 @@ html.nlb #bnav{background:rgba(9,14,27,.97)}
   #bnav button{font-size:13px;min-height:44px;padding:4px 12px;flex:none}
   #bnav button.on{border-color:var(--accent2);color:var(--accent2);box-shadow:0 0 12px rgba(255,61,245,.3)}
   #tabs{display:none!important}
+  #tabbar{display:none}
   input,select{min-height:44px}
   #side{top:auto;left:6px;right:6px;bottom:calc(var(--nav) + 4px + var(--nb));width:auto;max-width:none;height:calc(100vh - 20px - var(--nav) - var(--nb));height:calc(100dvh - 20px - var(--nav) - var(--nb));padding-bottom:calc(100dvh - 20px - var(--nav) - var(--nb) - var(--sh) + 24px);transform:translateY(calc(100% - var(--sh)));transition:transform .28s ease,opacity .28s ease;padding-top:0}
   #side.full{left:6px;columns:auto;display:flex}
@@ -914,6 +915,11 @@ body.sh-full .touchdraw #xhair{display:none}
 .seg button{padding:8px 4px;font-size:12px;line-height:1.25}
 .seg button.on{border-color:var(--accent);color:var(--accent);box-shadow:0 0 12px rgba(39,230,255,.35);background:rgba(39,230,255,.08)}
 #tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0}
+#tabbar{position:sticky;top:var(--shh,60px);z-index:4;margin:0 0 10px;padding:8px;border:1px solid var(--line);border-radius:14px;background:var(--panel-solid);box-shadow:0 6px 16px rgba(0,0,0,.35)}
+#kpi{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;margin:0 0 8px;padding:7px 10px;border-radius:10px;font:600 13px var(--font);text-align:left;color:var(--good);border:1px solid var(--line);background:transparent}
+#kpi i{font-style:normal;color:var(--muted);font-size:16px}
+#kpi.on{display:none}
+html.light #tabbar{box-shadow:0 4px 12px rgba(0,0,0,.08)}
 #tabs button{font-size:12px;padding:6px 10px;flex:1 0 auto}
 #tabs button.on{border-color:var(--accent2);color:var(--accent2);box-shadow:0 0 12px rgba(255,61,245,.3)}
 .mon{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0}
@@ -1029,7 +1035,13 @@ table.rt td:first-child{width:38%;color:#445}
             <option value="roof">Покрив със скатове</option>
           </select>
         </label>
-      <div id="tabs" style="margin-top:10px">
+
+    </section>
+
+    <div id="tabbar">
+      <button type="button" id="kpi" title="Към пълните резултати"><span id="kpiTxt">Начертай терен, за да видиш резултата</span><i>›</i></button>
+      <div id="tabs">
+        <button type="button" data-go="res">Резултат</button>
         <button type="button" data-go="terrain">Терен</button>
         <button type="button" data-go="mount">Панели</button>
         <button type="button" data-go="elec">Ел. част</button>
@@ -1038,9 +1050,8 @@ table.rt td:first-child{width:38%;color:#445}
         <button type="button" data-go="fin">Финанси</button>
         <button type="button" data-go="file">Файл</button>
       </div>
-    </section>
-
-    <section class="card" aria-live="polite">
+    </div>
+    <section class="card" aria-live="polite" data-tab="res">
       <h2>Резултат</h2>
       <div class="tiles">
         <div class="tile"><span>Панели</span><b id="sCount">—</b><small id="sTables">&nbsp;</small></div>
@@ -1065,7 +1076,7 @@ table.rt td:first-child{width:38%;color:#445}
       </ol>
     </section>
 
-    <section class="card" data-tab="yield">
+    <section class="card" data-tab="yield res">
       <h2 id="cmpTitle">Сравнение на монтажите</h2>
       <table class="cmp" id="cmp"><thead><tr><th>Монтаж</th><th>Панели</th><th>MWp</th><th>kWh/kWp</th><th>MWh/год</th></tr></thead><tbody><tr><td colspan="5" style="text-align:left;color:var(--muted)">Начертай полигон.</td></tr></tbody></table>
       <p class="note" id="cmpNote">Всеки монтаж е разположен със същия панел, отстъп и междини. Най-доброто е в зелено.</p>
@@ -1258,6 +1269,7 @@ table.rt td:first-child{width:38%;color:#445}
 </div>
 
 <nav id="bnav" aria-label="Раздели">
+  <button type="button" data-go="res">Резултат</button>
   <button type="button" data-go="terrain">Терен</button>
   <button type="button" data-go="mount">Панели</button>
   <button type="button" data-go="elec">Ел. част</button>
@@ -2406,7 +2418,7 @@ var DEF_INV=[
   {id:"s320",name:"Примерен стринг 320 kW (централа)",kw:320,kind:"string"},
   {id:"c3150",name:"Примерна централна станция 3150 kW",kw:3150,kind:"central"}
 ];
-S.sys="ground";S.tab="terrain";S.src="pvgis";
+S.sys="ground";S.tab="res";S.src="pvgis";
 S.invLib=DEF_INV.map(function(x){return Object.assign({},x)});
 S.elec={invId:"s100",ratio:1.2,tpKVA:2500,tpW:3.5,tpL:9};
 S.roads={perim:true,width:4,spacing:150,manual:{},gates:0,dir:"edge"};
@@ -4323,7 +4335,7 @@ function onSysChange(sys){
   writePrm();buildForms();renderPoly();renderFacetUI();save();
   calc(true);recalcFin();
 }
-function setTab(t){S.tab=t;syncSysUI();save();if(t==="fin")recalcFin();if(t==="yield")renderHorizon();if(t==="terrain")setTimeout(renderSlope,0);$("side").scrollTop=0}
+function setTab(t){S.tab=t;syncSysUI();save();$("kpi").classList.toggle("on",t==="res");if(t==="fin")recalcFin();if(t==="yield")renderHorizon();if(t==="terrain")setTimeout(renderSlope,0);$("side").scrollTop=0}
 Array.prototype.forEach.call(document.querySelectorAll("#sysSeg button"),function(b){b.onclick=function(){onSysChange(b.getAttribute("data-sys"))}});
 Array.prototype.forEach.call(document.querySelectorAll("#tabs button,#bnav button[data-go]"),function(b){b.onclick=function(){
   setTab(b.getAttribute("data-go"));
@@ -4426,6 +4438,14 @@ function buildForms(){
   buildForm("fBat",SPEC_BAT);buildForm("fFin",SPEC_FIN);buildMonths();renderInvInfo();applyVis();
 }
 setTimeout(function(){if(S.terr.view)setTerrView()},800);
+function kpiUpdate(){
+  var g=function(id){var e=$(id);return e?e.textContent.trim():"—"},pw=g("sPower"),y=g("sYield"),sp=g("sSpec");
+  $("kpiTxt").textContent=pw==="—"?"Начертай терен, за да видиш резултата":pw+" · "+y+" · "+sp;
+}
+$("kpi").onclick=function(){setTab("res")};
+["sPower","sYield","sSpec"].forEach(function(id){var e=$(id);if(e)new MutationObserver(kpiUpdate).observe(e,{childList:true,characterData:true,subtree:true})});
+kpiUpdate();$("kpi").classList.toggle("on",S.tab==="res");
+function shh(){var h=$("sidehead");if(h)document.documentElement.style.setProperty("--shh",(h.offsetHeight-2)+"px")}shh();window.addEventListener("resize",shh);
 document.addEventListener("input",onPathEvent);
 document.addEventListener("change",onPathEvent);
 function onPathEvent(e){
