@@ -950,6 +950,30 @@ html.light #tabbar{box-shadow:0 4px 12px rgba(0,0,0,.08)}
 #sldv{position:fixed;inset:0;z-index:5000;background:#fff;color:#111;overflow:auto}
 #sldv .rbar{position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;padding:10px 20px;background:#162033;color:#fff}
 #sldvBody{padding:16px;max-width:1400px;margin:0 auto}
+#finv{position:fixed;inset:0;z-index:5000;background:#f4f6fa;color:#111;overflow:auto;font:14px/1.45 system-ui,sans-serif}
+#finv .rbar{position:sticky;top:0;z-index:2;display:flex;justify-content:space-between;align-items:center;padding:10px 20px;background:#162033;color:#fff}
+#finvBody{max-width:1200px;margin:0 auto;padding:18px}
+.fk{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:14px}
+.fk div{background:#fff;border:1px solid #d9e0ea;border-radius:10px;padding:10px 12px}
+.fk span{display:block;font-size:11px;color:#5b6b86;text-transform:uppercase;letter-spacing:.06em}
+.fk b{display:block;font:700 22px system-ui,sans-serif;color:#0b2a5b;margin-top:2px}
+.fk small{color:#5b6b86}
+.fgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media (max-width:860px){.fgrid{grid-template-columns:1fr}}
+.fbox{background:#fff;border:1px solid #d9e0ea;border-radius:10px;padding:12px 14px;break-inside:avoid}
+.fbox h3{margin:0 0 8px;font-size:13px;color:#0b2a5b;text-transform:uppercase;letter-spacing:.06em}
+.fbar{display:grid;grid-template-columns:minmax(0,38%) minmax(0,1fr) auto;gap:8px;align-items:center;font-size:13px;margin:5px 0}
+.fbox{min-width:0;overflow-x:auto}
+@media (max-width:600px){.fbar{grid-template-columns:1fr auto;row-gap:3px}.fbar i{grid-column:1/-1;order:3}#finvBody{padding:10px}#finv .rbar{padding:8px 10px}}
+.fbar i{display:block;height:12px;border-radius:3px;background:#0a6fc2}
+table.ft{width:100%;border-collapse:collapse;font-size:12.5px}
+table.ft th{position:sticky;top:44px;background:#eef2f7;text-align:right;padding:5px 8px;border-bottom:2px solid #0b5cad;color:#0b2a5b}
+table.ft td{text-align:right;padding:4px 8px;border-bottom:1px solid #e3e8ef}
+table.ft td:first-child,table.ft th:first-child{text-align:left}
+table.ft tr.neg td{color:#b42318}
+table.fs td,table.fs th{text-align:center;padding:6px 8px;border:1px solid #e3e8ef;font-size:13px}
+table.fs th{background:#eef2f7;color:#0b2a5b}
+table.fs td.c{background:#e8f1fb;font-weight:700}
 #report{position:fixed;inset:0;z-index:5000;background:#fff;color:#111;overflow:auto;font:14px/1.45 system-ui,sans-serif}
 #report .rbar{position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;padding:10px 20px;background:#111a;backdrop-filter:blur(6px);background:#162033;color:#fff;gap:10px}
 #rbody{max-width:820px;margin:0 auto;padding:20px}
@@ -987,10 +1011,14 @@ table.rt td:first-child{width:38%;color:#445}
 #report .rfin svg polyline{stroke:#0b5cad}
 @media print{
   html,body{background:#fff!important}
+  body.finp>*:not(#finv){display:none!important}
+  body.finp #finv{position:static!important;overflow:visible!important;background:#fff}
+  body.finp #finv .rbar{display:none}
+  body.finp table.ft th{position:static}
   body.sldp>*:not(#sldv){display:none!important}
   body.sldp #sldv{position:static!important;overflow:visible!important}
   body.sldp #sldv .rbar{display:none}
-  body:not(.sldp)>*:not(#report){display:none!important}
+  body:not(.sldp):not(.finp)>*:not(#report){display:none!important}
   #report{position:static!important;overflow:visible!important;inset:auto}
   #report .rbar{display:none}
   @page{size:A4;margin:12mm}
@@ -1062,6 +1090,7 @@ table.rt td:first-child{width:38%;color:#445}
         <dt class="only" data-m="fixed ew track">Ефект от наклона на терена</dt><dd class="only" data-m="fixed ew track" id="dTE">—</dd>
       </dl>
       <button id="btnFull" type="button" hidden style="width:100%;margin-top:8px">Пълно изчисление: оптимален ъгъл и сравнение</button>
+      <div class="row" id="resLinks" style="margin-top:8px"><button type="button" id="rlFin">⛶ Финанси</button><button type="button" id="rlSld" data-s="utility">⛶ Схема</button><button type="button" id="rlPdf">PDF отчет</button></div>
       <p class="note" id="msg"></p>
       <ol class="steps" id="steps">
         <li>Намери мястото (търсене или мащабиране).</li>
@@ -1259,6 +1288,7 @@ table.rt td:first-child{width:38%;color:#445}
     <section class="card" data-tab="fin">
       <h2>Възвращаемост</h2>
       <div id="finOut"></div>
+      <button id="btnFinFull" type="button" style="width:100%;margin-top:10px">⛶ Финансов анализ на цял екран</button>
     </section>
 
     <section class="card" data-tab="fin">
@@ -1311,6 +1341,10 @@ table.rt td:first-child{width:38%;color:#445}
 <div id="sldv" hidden>
   <div class="rbar"><b>Еднолинейна схема</b><span><button id="sldvPrint" class="primary" type="button">Печат / PDF</button> <button id="sldvClose" type="button">Затвори</button></span></div>
   <div id="sldvBody"></div>
+</div>
+<div id="finv" hidden>
+  <div class="rbar"><b>Финансов анализ</b><span><button id="finvPrint" class="primary" type="button">Печат / PDF</button> <button id="finvClose" type="button">Затвори</button></span></div>
+  <div id="finvBody"></div>
 </div>
 <div id="report" hidden>
   <div class="rbar"><b>Отчет</b><span><button id="rPrint" class="primary" type="button">Печат / Запази като PDF</button> <button id="rClose" type="button">Затвори</button></span></div>
@@ -4988,7 +5022,7 @@ function recalcFin(){
     stat.push(["Сметка с PV",eur(withPv.bill)]);
     if(withBat)stat.push(["Сметка с PV и батерия",eur(withBat.bill)]);
   }
-  var life=Math.max(1,Math.round(F.life)),cf=[-capex],cum=[-capex],npv=-capex,d=F.disc/100,pay=null;
+  var life=Math.max(1,Math.round(F.life)),cf=[-capex],cum=[-capex],npv=-capex,d=F.disc/100,pay=null,revA=[0],opA=[0];
   var costsPv=capexPv,eDisc=0,dc=1;
   for(var t=1;t<=life;t++){
     var dg=Math.pow(1-F.deg/100,t-1),es=Math.pow(1+F.esc/100,t-1),inf=Math.pow(1+F.infl/100,t-1);
@@ -4998,7 +5032,7 @@ function recalcFin(){
     var land=util?last.ctx.area/10000*F.landHa*inf:0;
     var opexB=bOn?batCapex*F.batOpexPct/100*inf:0;
     var c=pvB+bB-opexPv-land-opexB;
-    cf.push(c);cum.push(cum[t-1]+c);
+    cf.push(c);cum.push(cum[t-1]+c);revA.push(pvB+bB);opA.push(opexPv+land+opexB);
     npv+=c/Math.pow(1+d,t);
     if(pay==null&&cum[t]>=0)pay=t-1+(-cum[t-1])/(cum[t]-cum[t-1]);
     costsPv+=(opexPv+land)/Math.pow(1+d,t);
@@ -5006,7 +5040,7 @@ function recalcFin(){
   }
   var r=irr(cf),lcoe=eDisc>0?costsPv/eDisc*1000:null;
   var yr1=cf[1];
-  lastFin={capex:capex,items:items,cf:cf,cum:cum,npv:npv,irr:r,pay:pay,lcoe:lcoe,stat:stat,life:life,y1:pvB1+batB1};
+  lastFin={capex:capex,items:items,cf:cf,cum:cum,npv:npv,irr:r,pay:pay,lcoe:lcoe,stat:stat,life:life,y1:pvB1+batB1,rev:revA,op:opA,disc:d,util:util,kwp:E.kwp,annual:E.annual};
   var h='<div class="tiles">';
   function tile(l,v,s){h+='<div class="tile"><span>'+l+'</span><b>'+v+'</b><small>'+(s||"&nbsp;")+'</small></div>'}
   tile("CAPEX",eur(capex),nf(capex/(E.kwp*1000),2)+" €/Wp");
@@ -5403,6 +5437,56 @@ function openReport(){
   });
 }
 $("btnPdf").onclick=openReport;
+/* ---------- финансов анализ на цял екран ---------- */
+function finFullHTML(){
+  var L=lastFin;if(!L)return'<p>Няма данни. Начертай площ и изчакай метеоданните.</p>';
+  var h='<div class="fk">';
+  function k(l,v,sm){h+='<div><span>'+l+'</span><b>'+v+'</b><small>'+(sm||"&nbsp;")+'</small></div>'}
+  k("CAPEX",eur(L.capex),nf(L.capex/(L.kwp*1000),2)+" €/Wp");
+  k(L.util?"Приход, г. 1":"Спестяване, г. 1",eur(L.y1));
+  k("Откупуване",L.pay==null?"над "+L.life+" г.":nf(L.pay,1)+" г.","прост");
+  k("NPV",eur(L.npv),"дисконт "+nf(L.disc*100,1)+" %");
+  k("IRR",L.irr==null?"—":nf(L.irr*100,1)+" %","за "+L.life+" г.");
+  k("LCOE на PV",L.lcoe==null?"—":nf(L.lcoe,0)+" €/MWh");
+  h+='</div><div class="fgrid">';
+  // capex bars
+  var mx=0;L.items.forEach(function(x){mx=Math.max(mx,x[1])});
+  h+='<div class="fbox"><h3>Структура на CAPEX</h3>';
+  L.items.forEach(function(x){h+='<div class="fbar"><span>'+esc(x[0])+'</span><i style="width:'+(mx>0?x[1]/mx*100:0).toFixed(1)+'%"></i><span>'+eur(x[1])+' · '+nf(x[1]/L.capex*100,1)+'%</span></div>'});
+  h+='<div class="fbar" style="font-weight:700;border-top:1px solid #e3e8ef;padding-top:6px"><span>Общо</span><span></span><span>'+eur(L.capex)+'</span></div>';
+  if(L.stat.length){h+='<table class="ft" style="margin-top:10px">';L.stat.forEach(function(x){h+='<tr><td>'+esc(x[0])+'</td><td>'+esc(x[1])+'</td></tr>'});h+='</table>'}
+  h+='</div>';
+  // cum chart
+  var cum=L.cum,n=cum.length,W2=520,H2=230,l0=70,b0=24,pw=W2-l0-10,ph=H2-b0-10,mn=Math.min(0,Math.min.apply(null,cum)),mxv=Math.max(0,Math.max.apply(null,cum)),rg=mxv-mn||1;
+  function X(i){return l0+i/(n-1)*pw}function Y(v){return 10+(mxv-v)/rg*ph}
+  var sv='<svg viewBox="0 0 '+W2+' '+H2+'" style="width:100%">';
+  for(var g=0;g<=4;g++){var v=mn+rg*g/4,yy=Y(v);sv+='<line x1="'+l0+'" x2="'+(W2-10)+'" y1="'+yy+'" y2="'+yy+'" stroke="#e3e8ef"/><text x="'+(l0-6)+'" y="'+(yy+4)+'" font-size="10" text-anchor="end" fill="#5b6b86">'+nf(v/1e6,Math.abs(rg)<5e6?2:1)+' M€</text>'}
+  sv+='<line x1="'+l0+'" x2="'+(W2-10)+'" y1="'+Y(0)+'" y2="'+Y(0)+'" stroke="#5b6b86" stroke-dasharray="4 3"/>';
+  var bw=pw/(n-1)*0.6;
+  for(var i=1;i<n;i++){var c=L.cf[i],y1=Y(Math.max(0,c)),y2=Y(Math.min(0,c));sv+='<rect x="'+(X(i)-bw/2)+'" y="'+y1+'" width="'+bw+'" height="'+Math.max(0.5,y2-y1)+'" fill="'+(c>=0?"#9ec5ea":"#f4a7a0")+'"/>'}
+  sv+='<polyline fill="none" stroke="#0a6fc2" stroke-width="2.5" points="'+cum.map(function(v,i){return X(i).toFixed(1)+","+Y(v).toFixed(1)}).join(" ")+'"/>';
+  for(i=0;i<n;i+=Math.max(1,Math.round((n-1)/10)))sv+='<text x="'+X(i)+'" y="'+(H2-6)+'" font-size="10" text-anchor="middle" fill="#5b6b86">'+i+'</text>';
+  if(L.pay!=null)sv+='<line x1="'+X(L.pay)+'" x2="'+X(L.pay)+'" y1="10" y2="'+(10+ph)+'" stroke="#12813b" stroke-dasharray="3 3"/><text x="'+(X(L.pay)+4)+'" y="22" font-size="10" fill="#12813b">откупуване '+nf(L.pay,1)+' г.</text>';
+  sv+='</svg>';
+  h+='<div class="fbox"><h3>Паричен поток</h3>'+sv+'<p style="font-size:12px;color:#5b6b86;margin:4px 0 0">Стълбове: годишен нетен поток. Линия: кумулативен.</p></div>';
+  // sensitivity
+  function irrK(kc,kp){var c=[-L.capex*kc];for(var t=1;t<n;t++)c.push(L.rev[t]*kp-L.op[t]);return irr(c)}
+  var ks=[0.9,1,1.1];
+  h+='<div class="fbox"><h3>Чувствителност на IRR</h3><table class="fs"><tr><th>CAPEX ↓ / '+(L.util?"цена":"спестяване")+' →</th>'+ks.map(function(k){return'<th>'+(k<1?"−10%":k>1?"+10%":"база")+'</th>'}).join("")+'</tr>';
+  ks.forEach(function(kc){h+='<tr><th>'+(kc<1?"−10%":kc>1?"+10%":"база")+'</th>'+ks.map(function(kp){var r=irrK(kc,kp);return'<td'+(kc===1&&kp===1?' class="c"':'')+'>'+(r==null?"—":nf(r*100,1)+" %")+'</td>'}).join("")+'</tr>'});
+  h+='</table></div>';
+  // yearly table
+  h+='<div class="fbox" style="grid-column:1/-1"><h3>По години</h3><table class="ft"><tr><th>Година</th><th>'+(L.util?"Приход":"Спестяване")+'</th><th>Разходи (OPEX, аренда)</th><th>Нетен поток</th><th>Кумулативно</th><th>Дисконтирано кумулативно</th></tr>';
+  var dc=-L.capex;
+  h+='<tr class="neg"><td>0</td><td></td><td>'+eur(L.capex)+' (CAPEX)</td><td>'+eur(-L.capex)+'</td><td>'+eur(-L.capex)+'</td><td>'+eur(-L.capex)+'</td></tr>';
+  for(i=1;i<n;i++){dc+=L.cf[i]/Math.pow(1+L.disc,i);h+='<tr'+(L.cum[i]<0?' class="neg"':'')+'><td>'+i+'</td><td>'+eur(L.rev[i])+'</td><td>'+eur(L.op[i])+'</td><td>'+eur(L.cf[i])+'</td><td>'+eur(L.cum[i])+'</td><td>'+eur(dc)+'</td></tr>'}
+  h+='</table></div></div><p style="font-size:12px;color:#5b6b86">Стойностите са примерни и без данъци и финансиране. Червено: кумулативният поток е още отрицателен.</p>';
+  return h;
+}
+$("btnFinFull").onclick=function(){recalcFin();$("finvBody").innerHTML=finFullHTML();$("finv").hidden=false};
+$("rlFin").onclick=function(){$("btnFinFull").click()};$("rlSld").onclick=function(){$("btnSldFull").click()};$("rlPdf").onclick=function(){openReport()};
+$("finvClose").onclick=function(){$("finv").hidden=true};
+$("finvPrint").onclick=function(){document.body.classList.add("finp");window.print();setTimeout(function(){document.body.classList.remove("finp")},500)};
 $("rClose").onclick=function(){$("report").hidden=true};
 $("rPrint").onclick=function(){window.print()};
 
