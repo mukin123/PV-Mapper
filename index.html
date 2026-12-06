@@ -1234,6 +1234,7 @@ table.rt td:first-child{width:38%;color:#445}
     </div>
     <label class="check"><input id="v3auto" type="checkbox"> Въртене на камерата</label>
     <label class="check"><input id="v3sat" type="checkbox" checked> Сателитна основа</label>
+    <label id="v3exL">Релеф ×<select id="v3ex"><option value="1">1 (реален)</option><option value="1.5">1,5</option><option value="2">2</option><option value="2.5">2,5</option><option value="3">3</option></select></label>
     <div id="v3info"></div>
     <div id="v3note" class="note" style="grid-column:1/-1;margin:0"></div>
   </div>
@@ -2356,7 +2357,7 @@ S.roads={perim:true,width:4,spacing:150,manual:{},gates:0,dir:"edge"};
 S.cons={m:[1500,1400,1300,1200,1200,1300,1500,1500,1200,1200,1400,1600],pDay:0.15,pNight:0.09,pExp:0.05,profile:"day",nf:22,nt:6};
 S.bat={on:false,cap:200,pwr:100,eta:90,life:12,cost:300,mode:"both",buy:50,sell:120,cyc:1};
 S.fin={pvEurWp:0.65,adTrk:0.08,adEw:0.03,invEurKW:55,tpEurKVA:45,roadEurM:30,mvEurM:60,otherPct:8,opexKwp:12,landHa:0,batOpexPct:2,deg:0.5,esc:2,infl:2,disc:6,life:25,sellP:70};
-S.terr={show:false,max:15,excl:false,on3d:true};S.tpPos=[];S.tpExtra=[];S.gatePos=[];S.poi=null;S.plots=[];S.plotInfo=[];S.zones=[];S.pname="";
+S.terr={show:false,max:15,excl:false,on3d:true,exag:1};S.tpPos=[];S.tpExtra=[];S.gatePos=[];S.poi=null;S.plots=[];S.plotInfo=[];S.zones=[];S.pname="";
 try{
   var raw=JSON.parse(localStorage.getItem(KEY)||"null");
   if(raw){
@@ -2496,7 +2497,7 @@ function db(){
   });
   return DBP;
 }
-function idbGet(s,k){return db().then(function(d){return new Promise(function(res){try{var q=d.transaction(s).objectStore(s).get(k);q.onsuccess=function(){res(q.result)};q.onerror=function(){res(undefined)}}catch(e){res(undefined)}})}).catch(function(){return undefined})}
+function idbGet(s,k){return Promise.race([db().then(function(d){return new Promise(function(res){try{var q=d.transaction(s).objectStore(s).get(k);q.onsuccess=function(){res(q.result)};q.onerror=function(){res(undefined)}}catch(e){res(undefined)}})}).catch(function(){return undefined}),new Promise(function(res){setTimeout(function(){res(undefined)},2500)})])}
 function idbPut(s,k,v){return db().then(function(d){return new Promise(function(res){try{var t=d.transaction(s,"readwrite");t.objectStore(s).put(v,k);t.oncomplete=res;t.onerror=res;t.onabort=res}catch(e){res()}})}).catch(function(){})}
 function idbCount(s){return db().then(function(d){return new Promise(function(res){var q=d.transaction(s).objectStore(s).count();q.onsuccess=function(){res(q.result)};q.onerror=function(){res(0)}})}).catch(function(){return 0})}
 function idbClear(s){return db().then(function(d){return new Promise(function(res){var t=d.transaction(s,"readwrite");t.objectStore(s).clear();t.oncomplete=res;t.onerror=res})}).catch(function(){})}
@@ -3814,7 +3815,9 @@ function build3D(){
     base=1e9;var hb=R*1.7+10;
     for(var bi=0;bi<=24;bi++)for(var bj=0;bj<=24;bj++)base=Math.min(base,elevXY(ctx,ox-hb+2*hb*bi/24,oy-hb+2*hb*bj/24));
   }
-  var H=TER?function(x,y){return elevXY(ctx,x,y)-base}:function(){return 0};
+  var EX=TER?Math.max(1,Math.min(3,+S.terr.exag||1)):1;
+  var H=TER?function(x,y){return(elevXY(ctx,x,y)-base)*EX}:function(){return 0};
+  $("v3ex").value=String(EX);$("v3exL").hidden=!TER;
   var renderer=new THREE.WebGLRenderer({antialias:!LITE,logarithmicDepthBuffer:true,powerPreference:LITE?"low-power":"default"});
   renderer.outputEncoding=THREE.sRGBEncoding;
   renderer.setPixelRatio(LITE?1:Math.min(window.devicePixelRatio||1,2));renderer.setSize(w,h);
@@ -4065,7 +4068,7 @@ function build3D(){
     for(var k=0;k<p.count;k++){var x=p.getX(k)+cx,y=p.getY(k)+cy;p.setXYZ(k,x,y,H(x+ox,y+oy))}
     p.needsUpdate=true;gg.computeVertexNormals();return gg;
   }
-  if(TER)note+="Релеф: модел на терена около 30 m. ";
+  if(TER)note+="Релеф: модел на терена около 30 m"+(EX>1?", височините са преувеличени "+String(EX).replace(".",",")+" пъти":"")+". ";
   loadSatellite(ctx,ox,oy,R*1.7+10,function(res){
     if(V3!==me)return;
     if(!res){
@@ -4101,6 +4104,7 @@ $("v3close").onclick=close3D;
 $("v3day").addEventListener("input",function(){if(V3){V3.day=+$("v3day").value;V3.applySun()}});
 $("v3hr").addEventListener("input",function(){if(V3){V3.hr=+$("v3hr").value;V3.applySun()}});
 $("v3play").onclick=function(){if(V3)setPlay(!V3.play)};
+$("v3ex").addEventListener("change",function(){S.terr.exag=+this.value;save();if(V3)build3D()});
 $("v3sat").addEventListener("change",function(){
   if(!V3||!V3.sat)return;
   var on=$("v3sat").checked;V3.sat.visible=on;if(V3.site)V3.site.visible=!on;
@@ -4181,7 +4185,7 @@ var SPEC_CONS=[
   {p:"cons.nt",l:"Нощна тарифа до (час)",min:0}
 ];
 var SPEC_SRC=[{p:"prm.prOn",t:"check",l:"Добив по зададен performance ratio",full:true},{p:"prm.bif",t:"check",l:"Двулицеви панели (PR 88%)",full:true,s:"ground utility"},{p:"prm.prT",l:"PR (%)",min:50,step:0.5},{p:"src",t:"select",l:"Източник на радиацията",full:true,o:[["pvgis","PVGIS-SARAH3 (JRC), сателитни данни 2005–2023"],["nasa","NASA POWER (CERES/MERRA-2), 2005–2023"],["om","Open-Meteo (ERA5), последните 5 години"]]}];
-var SPEC_TERR=[{p:"terr.show",t:"check",l:"Покажи наклона на картата",full:true},{p:"terr.excl",t:"check",l:"Без панели над максималния наклон",full:true},{p:"terr.max",l:"Максимален наклон (%)",min:1,step:0.5},{p:"terr.on3d",t:"check",l:"Релеф в 3D",full:true}];
+var SPEC_TERR=[{p:"terr.show",t:"check",l:"Покажи наклона на картата",full:true},{p:"terr.exag",t:"select",num:1,l:"Преувеличение на релефа в 3D",full:true,o:[[1,"1× (реален)"],[1.5,"1,5×"],[2,"2×"],[2.5,"2,5×"],[3,"3×"]]},{p:"terr.excl",t:"check",l:"Без панели над максималния наклон",full:true},{p:"terr.max",l:"Максимален наклон (%)",min:1,step:0.5},{p:"terr.on3d",t:"check",l:"Релеф в 3D",full:true}];
 var SPEC_SELL=[{p:"fin.sellP",l:"Цена на продадената енергия (EUR/MWh)",min:0,full:true}];
 var SPEC_BAT=[
   {p:"bat.on",t:"check",l:"Добави батерия",full:true},
