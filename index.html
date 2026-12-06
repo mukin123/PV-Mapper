@@ -965,6 +965,7 @@ table.rt td:first-child{width:38%;color:#445}
       <button id="btnAddPt" class="tb primary" type="button">+ Точка</button>
       <button id="btnBack" class="tb" type="button">Назад</button>
       <button id="btnFinish" class="tb" type="button" style="display:none">Завърши</button>
+      <button id="btnEdit" class="tb" type="button" title="Редактирай точките на контура" aria-pressed="false">✎ Точки</button>
       <button id="btnClear" class="tb" type="button">Изтрий</button>
       <button id="btnUndo" class="tb" type="button" title="Отмени (Ctrl+Z)" aria-label="Отмени" disabled>↶</button>
       <button id="btnRedo" class="tb" type="button" title="Повтори (Ctrl+Y)" aria-label="Повтори" disabled>↷</button>
@@ -1059,7 +1060,7 @@ table.rt td:first-child{width:38%;color:#445}
         <label style="grid-column:1/3">Добави имот по идентификатор<input id="parcelId" type="text" inputmode="decimal" placeholder="напр. 10135.1504.5, 10135.1504.6"></label>
         <button id="btnParcelId" type="button" style="grid-column:1/3">Добави имотите</button>
       </div>
-      <p class="note">Имотите идват от кадастралната карта на АГКК (услуга INSPIRE). „Имот от кадастъра“: кликай върху имоти, за да ги добавиш; клик върху вече добавен имот го маха. Слоят „Кадастър (АГКК)“ в менюто на слоевете показва границите при приближение. Съседните имоти може да слееш в едно петно, иначе всеки има собствен отстъп от границата. Очертанието е информативно, не е официална скица. Можеш да добавиш няколко петна за строене. „Забранена зона“ е място, на което не се слагат панели (дере, дърво, сграда). Точки: влачи за преместване, кликни върху малкия кръг между две точки за нова, двоен или десен клик върху точка за изтриване.</p>
+      <p class="note">Имотите идват от кадастралната карта на АГКК (услуга INSPIRE). „Имот от кадастъра“: кликай върху имоти, за да ги добавиш; клик върху вече добавен имот го маха. Слоят „Кадастър (АГКК)“ в менюто на слоевете показва границите при приближение. Съседните имоти може да слееш в едно петно, иначе всеки има собствен отстъп от границата. Очертанието е информативно, не е официална скица. Можеш да добавиш няколко петна за строене. „Забранена зона“ е място, на което не се слагат панели (дере, дърво, сграда). Точки: натисни „✎ Точки“ горе, за да се покажат. Влачи за преместване, кликни върху малкия кръг между две точки за нова, двоен или десен клик върху точка за изтриване.</p>
     </section>
 
     <section class="card" data-tab="mount">
@@ -2700,7 +2701,7 @@ function setDrawing(on){
   drawing=on;
   $("btnDraw").textContent=on?"Отказ":drawLabel();
   $("btnFinish").style.display=on?"":"none";
-  $("btnZone").style.display=on?"none":"";$("btnParcel").style.display=on?"none":"";
+  $("btnZone").style.display=on?"none":"";$("btnParcel").style.display=on?"none":"";$("btnEdit").style.display=on?"none":"";
   map.getContainer().classList.toggle("drawing",on);
   $("mapwrap").classList.toggle("touchdraw",on&&(COARSE||window.innerWidth<=860));
   if(on&&(COARSE||window.innerWidth<=860))setTimeout(function(){$("drawhint").textContent="Премести картата под кръстчето и натисни „+ Точка“, или докосни картата. Накрая „Завърши“."},0);
@@ -2879,6 +2880,7 @@ function editShape(arr,o){
     if(arr.length<=3)return;
     arr.splice(i,1);redo();
   }
+  if(!S.ui.edit)return pl;
   arr.forEach(function(p,i){
     var m=L.marker(p,{draggable:true,icon:vtxIcon(),keyboard:false}).addTo(map);
     m.on("drag",function(){
@@ -5449,6 +5451,14 @@ function mergePlots(){
   angCache={};renderPoly();renderShapeList();save();calc(true);
   toast("От "+before+" петна станаха "+plots.length+(holes?", "+holes+" вътрешни празнини са забранени зони":"")+".",5000);
 }
+/* ---------- редакция на точките: големите точки се показват само тогава ---------- */
+function setEdit(on){
+  S.ui.edit=on;var b=$("btnEdit");b.classList.toggle("primary",on);b.setAttribute("aria-pressed",on?"true":"false");
+  renderPoly();save();
+  if(on)toast("Влачи точките. Малкият кръг между две точки добавя нова, двоен клик или задържане я трие. Натисни ✎ пак за край.",5000);
+}
+$("btnEdit").onclick=function(){setEdit(!S.ui.edit)};
+if(S.ui.edit)$("btnEdit").classList.add("primary");
 /* ---------- кратки надписи на телефон ---------- */
 function mobLabels(){
   var m=isMob();
@@ -5456,6 +5466,7 @@ function mobLabels(){
   if(!parcelMode)$("btnParcel").textContent=m?"Кадастър":"Имот от кадастъра";
   $("btnZone").textContent=m?"Зона":"Забранена зона";
   $("btnClear").textContent=m?"🗑":"Изтрий";$("btnClear").title="Изтрий";
+  $("btnEdit").textContent=m?"✎":"✎ Точки";
 }
 window.addEventListener("resize",mobLabels);mobLabels();
 /* ---------- помощните текстове се свиват под „ⓘ Как работи“ ---------- */
