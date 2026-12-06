@@ -1072,11 +1072,12 @@ table.rt td:first-child{width:38%;color:#445}
         <label>Корекция на добива (%)<input id="corr" type="number" step="any" min="-50" max="50"></label>
         <label style="grid-column:1/3">Собствен специфичен добив, kWh/kWp (празно = от метеоданните)<input id="yover" type="number" step="any" min="0" placeholder="авто"></label>
       </div>
+      <div class="grid2" id="fSrc" style="margin-top:8px"></div>
       <div class="bars-cap" id="yStatus">Метеоданните се зареждат след като начертаеш полигон.</div>
       <button id="yRetry" type="button" hidden style="margin-top:8px">Опитай пак</button>
       <div class="tiles" id="radOut" style="margin-top:10px"></div>
       <div class="bars" id="bars" aria-label="Добив по месеци"></div>
-      <p class="note">GHI е слънчевата радиация върху хоризонтална повърхност. POA е радиацията в равнината на панелите, като при тракера е по завъртането му, а при изток–запад е средно за двете страни. PR (performance ratio) е специфичният добив, разделен на POA: каква част от падналата енергия става електричество спрямо STC. Включва системните загуби, температурата, отражението и клипинга, но не и засенчването между редовете. Методът: почасови данни от Open-Meteo (ERA5) за последните 5 пълни години, модел на наклонена повърхност (Hay-Davies), температура на модулите, отражение при голям ъгъл. Тракерът е без междуредово засенчване (идеален backtracking). За изток–запад междуредовото засенчване също не е смятано. Сравнение за Варна: фиксирана 30° на юг дава 1431 kWh/kWp при 1328 по PVGIS (≈8% над него). Ако имаш PVGIS стойност, въведи я горе или смени корекцията. Безплатният API на Open-Meteo е за некомерсиално ползване.</p>
+      <p class="note">GHI е слънчевата радиация върху хоризонтална повърхност. POA е радиацията в равнината на панелите, като при тракера е по завъртането му, а при изток–запад е средно за двете страни. PR (performance ratio) е специфичният добив, разделен на POA: каква част от падналата енергия става електричество спрямо STC. Включва системните загуби, температурата, отражението и клипинга, но не и засенчването между редовете. Методът: почасови данни от Open-Meteo (ERA5) за последните 5 пълни години, модел на наклонена повърхност (Hay-Davies), температура на модулите, отражение при голям ъгъл. Тракерът е без междуредово засенчване (идеален backtracking). За изток–запад междуредовото засенчване също не е смятано. По подразбиране месечните стойности на радиацията и добива са от PVGIS-SARAH3 (JRC, 2005–2023, с хоризонта от релефа). Почасовият профил за клипинга, батерията и консумацията е от Open-Meteo, мащабиран по месеците на PVGIS. С „Open-Meteo“ стойностите за Варна са около 2% по-високи за GHI и около 7% за добива при 30° на юг. PVGIS не смята завъртян тракер: оста е винаги север–юг, без ограничение на ъгъла и без засенчване. Безплатният API на Open-Meteo е за некомерсиално ползване.</p>
     </section>
 
 
@@ -2303,7 +2304,7 @@ var DEF_INV=[
   {id:"s320",name:"Примерен стринг 320 kW (централа)",kw:320,kind:"string"},
   {id:"c3150",name:"Примерна централна станция 3150 kW",kw:3150,kind:"central"}
 ];
-S.sys="ground";S.tab="terrain";
+S.sys="ground";S.tab="terrain";S.src="pvgis";
 S.invLib=DEF_INV.map(function(x){return Object.assign({},x)});
 S.elec={invId:"s100",ratio:1.2,tpKVA:2500,tpW:3.5,tpL:9};
 S.roads={perim:true,width:4,spacing:150,manual:{}};
@@ -2315,6 +2316,7 @@ try{
   var raw=JSON.parse(localStorage.getItem(KEY)||"null");
   if(raw){
     if(raw.sys)S.sys=raw.sys;else if(raw.prm&&raw.prm.mode==="roof")S.sys="roof";
+    if(raw.src)S.src=raw.src;
     if(raw.tab)S.tab={proj:"terrain",elec:"energy"}[raw.tab]||raw.tab;
     if(Array.isArray(raw.invLib)&&raw.invLib.length)S.invLib=raw.invLib;
     ["elec","cons","bat","fin"].forEach(function(k){if(raw[k])S[k]=Object.assign({},S[k],raw[k])});
@@ -2391,7 +2393,7 @@ function prepWeather(j,nYears,latDeg,lonDeg){
 }
 /* surf: {type:"fixed",f:[fx,fy],tilt}|{type:"track",theta,max}; loss в дял; clip = kW AC на kWp DC (0 = без) */
 function surfSeries(W,surf,loss,alb,clip){
-  var out=new Float32Array(W.n),raw=0,cl=0,ps=0,b0=0.05,gam=-0.0035,fx,fy,sb,cb,px,py,mx;
+  var out=new Float32Array(W.n),raw=0,cl=0,ps=0,rm=new Float64Array(12),b0=0.05,gam=-0.0035,fx,fy,sb,cb,px,py,mx;
   if(surf.type==="fixed"){fx=surf.f[0];fy=surf.f[1];sb=Math.sin(surf.tilt);cb=Math.cos(surf.tilt)}
   if(surf.type==="track"){px=-Math.sin(surf.theta);py=Math.cos(surf.theta);mx=surf.max}
   for(var i=0;i<W.n;i++){
@@ -2414,23 +2416,23 @@ function surfSeries(W,surf,loss,alb,clip){
     ps+=poa-beam+b0r;
     var tc=W.tmp[i]+poa*0.03125;
     var p=poa/1000*(1+gam*(tc-25))*(1-loss);
-    if(p>0){raw+=p;if(clip>0&&p>clip)p=clip;out[i]=p;cl+=p}
+    if(p>0){raw+=p;rm[W.mon[i]]+=p;if(clip>0&&p>clip)p=clip;out[i]=p;cl+=p}
   }
-  return{s:out,raw:raw,clip:cl,poa:ps};
+  return{s:out,raw:raw,clip:cl,poa:ps,rm:rm};
 }
 function yieldSpec(W,surfs,loss,alb,clip){
-  var N=W.n,ser=new Float32Array(N),raw=0,cl=0,poa=0,k=surfs.length,i;
+  var N=W.n,ser=new Float32Array(N),raw=0,cl=0,poa=0,k=surfs.length,i,mr=[0,0,0,0,0,0,0,0,0,0,0,0];
   surfs.forEach(function(sf){
     var r=surfSeries(W,sf,loss,alb,clip);
     for(i=0;i<N;i++)ser[i]+=r.s[i]/k;
-    raw+=r.raw/k;cl+=r.clip/k;poa+=r.poa/k;
+    raw+=r.raw/k;cl+=r.clip/k;poa+=r.poa/k;for(var q2=0;q2<12;q2++)mr[q2]+=r.rm[q2]/k/W.years;
   });
   var mon=new Float64Array(12);
   for(i=0;i<N;i++)mon[W.mon[i]]+=ser[i];
   var out=[],sum=0;
   for(var q=0;q<12;q++){var v=mon[q]/W.years;out.push(v);sum+=v}
   if(W.ghiY==null){var g=0;for(i=0;i<N;i++)g+=W.ghi[i];W.ghiY=g/1000/W.years}
-  return{spec:sum,monthly:out,series:ser,clipLoss:raw>0?1-cl/raw:0,poa:poa/1000/W.years,ghi:W.ghiY};
+  return{spec:sum,monthly:out,monthlyRaw:mr,series:ser,clipLoss:raw>0?1-cl/raw:0,poa:poa/1000/W.years,ghi:W.ghiY};
 }
 
 
@@ -3323,6 +3325,64 @@ function setYieldTiles(kwp,spec,isOv){
   $("sSpec").textContent=nf(spec,0)+" kWh/kWp";
   $("sSpecSub").textContent=isOv?"въведен ръчно":"на година, DC";
 }
+/* ---------- PVGIS (през прокси, защото PVGIS няма CORS) ---------- */
+var PGURL="https://pv-planer.netlify.app/api/pvgis",PG={},PGp={},PGfail={},PGtry={},pgT=null;
+function refreshYieldSoon(){clearTimeout(pgT);pgT=setTimeout(refreshYield,60)}
+function pgBase(loss){var c=last&&last.ctx;return"lat="+c.lat0.toFixed(2)+"&lon="+c.lng0.toFixed(2)+"&loss="+(loss*100).toFixed(1)}
+function pgQ(sf,loss){
+  var b=pgBase(loss);
+  if(sf.type==="track")return b+"&inclined_axis=1&inclinedaxisangle=0";
+  var az=Math.atan2(sf.f[0],sf.f[1])*180/PI,asp=((az-180)%360+540)%360-180;
+  return b+"&angle="+(sf.tilt*180/PI).toFixed(1)+"&aspect="+asp.toFixed(1);
+}
+function pgGet(q){
+  if(PG[q])return PG[q];
+  if(PGp[q]||PGfail[q])return null;
+  PGp[q]=1;
+  idbGet("wx","pvgis|"+q).then(function(c){
+    if(c)return c;
+    return fetch(PGURL+"?"+q).then(function(r){if(!r.ok)throw new Error("http "+r.status);return r.json()}).then(function(j){
+      var o=j.outputs,k=o.monthly.inclined_axis?"inclined_axis":"fixed",mm=o.monthly[k];
+      var res={Em:mm.map(function(x){return x.E_m}),Hy:o.totals[k]["H(i)_y"],Ey:o.totals[k].E_y,flat:k==="inclined_axis"?o.totals.fixed["H(i)_y"]:null,
+        db:j.inputs.meteo_data.radiation_db+" "+j.inputs.meteo_data.year_min+"–"+j.inputs.meteo_data.year_max};
+      idbPut("wx","pvgis|"+q,res);return res;
+    });
+  }).then(function(res){PG[q]=res;delete PGp[q];refreshYieldSoon()},function(){
+    delete PGp[q];PGtry[q]=(PGtry[q]||0)+1;
+    if(PGtry[q]<3)setTimeout(function(){pgGet(q)},1500*PGtry[q]);
+    else{PGfail[q]=1;setTimeout(function(){delete PGfail[q];PGtry[q]=0},30000)}
+    refreshYieldSoon();
+  });
+  return null;
+}
+/* мащабира почасовия модел по месечните стойности на PVGIS */
+function applyPG(y,surfs,loss){
+  var qs=surfs.map(function(sf){return pgQ(sf,loss)}),g=pgGet(pgBase(loss)+"&angle=0&aspect=0"),os=qs.map(pgGet);
+  if(qs.some(function(q){return PGfail[q]})||PGfail[pgBase(loss)+"&angle=0&aspect=0"])return{fail:true};
+  if(!g||os.some(function(o){return!o}))return{wait:true};
+  var k=os.length,Em=[0,0,0,0,0,0,0,0,0,0,0,0],Hy=0,f=[],m;
+  os.forEach(function(o){Hy+=o.Hy/k;for(m=0;m<12;m++)Em[m]+=o.Em[m]/k});
+  for(m=0;m<12;m++)f[m]=y.monthlyRaw[m]>0?Em[m]/y.monthlyRaw[m]:1;
+  var N=W.data.n,s=new Float32Array(N),mon=W.data.mon;
+  for(var i=0;i<N;i++)s[i]=y.series[i]*f[mon[i]];
+  var monthly=y.monthly.map(function(v,j){return v*f[j]}),spec=0;monthly.forEach(function(v){spec+=v});
+  return{spec:spec,monthly:monthly,series:s,clipLoss:y.clipLoss,poa:Hy,ghi:g.Hy,db:g.db};
+}
+var srcNote="";
+function srcY(y,surfs,loss){
+  if(S.src!=="pvgis"){srcNote="om";return y}
+  var r=applyPG(y,surfs,loss);
+  if(r.fail){srcNote="fail";return y}
+  if(r.wait){srcNote="wait";return y}
+  srcNote="ok:"+r.db;return r;
+}
+function srcStatus(){
+  var om="Почасов профил: "+W.label;
+  if(S.src!=="pvgis")return"Данни: "+W.label;
+  if(srcNote==="wait")return"Зареждам PVGIS… Междувременно е показан Open-Meteo.";
+  if(srcNote==="fail")return"PVGIS не отговаря (няма интернет?). Показан е Open-Meteo. "+om;
+  return"Радиация и добив по месеци: "+srcNote.slice(3)+" (JRC). "+om;
+}
 function refreshYield(){
   var prm=S.prm,loss=prm.loss/100,corr=1+prm.corr/100,ov=parseFloat(prm.yover),clip=1/Math.max(0.5,S.elec.ratio);
   if(prm.mode==="roof"){
@@ -3332,6 +3392,7 @@ function refreshYield(){
       if(!W.data){p.spec=null;p.monthly=null;return}
       var key=[W.key,"roof",p.az,p.tilt,loss,clip].join("|"),y=yMemo[key];
       if(!y){var a=p.az*PI/180;y=yieldSpec(W.data,[{type:"fixed",f:[Math.sin(a),Math.cos(a)],tilt:p.beta}],loss,0.2,clip);yMemo[key]=y}
+      y=srcY(y,[{type:"fixed",f:[Math.sin(p.az*PI/180),Math.cos(p.az*PI/180)],tilt:p.beta}],loss);
       p.spec=y.spec*corr;p.monthly=y.monthly.map(function(v){return v*corr});p.series=y.series;p.clipLoss=y.clipLoss;p.poa=y.poa;p.ghi=y.ghi;
       E+=p.kwp*p.spec;for(var k=0;k<12;k++)mon[k]+=p.kwp*p.monthly[k];
     });
@@ -3340,7 +3401,7 @@ function refreshYield(){
     setYieldTiles(R.kwp,ov>0?ov:(has?E/R.kwp:null),ov>0);
     var pw=0;R.facets.forEach(function(p){pw+=(p.poa||0)*p.kwp});R.poa=has?pw/R.kwp:null;R.ghi=has?R.facets[0].ghi:null;
     setRad(R.ghi,R.poa,ov>0?ov:(has?E/R.kwp:null));
-    if(W.state==="ok")$("yStatus").textContent="Данни: "+W.label;
+    if(W.state==="ok")$("yStatus").textContent=srcStatus();
     renderBars(ov>0||!has?null:mon.map(function(v){return v/R.kwp}));
     renderCompare();renderElec();recalcFin();return;
   }
@@ -3351,12 +3412,13 @@ function refreshYield(){
     var key=[W.key,m,p.angle.toFixed(2),p.tiltDeg,loss,clip].join("|");
     var y=yMemo[key];
     if(!y){y=yieldSpec(W.data,surfacesFor(p),loss,0.2,clip);yMemo[key]=y}
+    y=srcY(y,surfacesFor(p),loss);
     p.spec=y.spec*corr;p.monthly=y.monthly.map(function(v){return v*corr});p.series=y.series;p.clipLoss=y.clipLoss;p.poa=y.poa;p.ghi=y.ghi;
   });
   var cur=plans[prm.mode];
   setYieldTiles(cur.kwp,ov>0?ov:cur.spec,ov>0);
   setRad(W.data?cur.ghi:null,W.data?cur.poa:null,ov>0?ov:cur.spec);
-  if(W.state==="ok")$("yStatus").textContent="Данни: "+W.label;
+  if(W.state==="ok")$("yStatus").textContent=srcStatus()+(S.src==="pvgis"&&cur.mode==="track"&&Math.abs(((cur.angle%180)+180)%180-90)>20?" Внимание: PVGIS смята тракера с ос север–юг, а твоите редове са завъртени.":"");
   renderBars(ov>0?null:cur.monthly);
   renderCompare();renderElec();recalcFin();
 }
@@ -3944,6 +4006,7 @@ var SPEC_CONS=[
   {p:"cons.nf",l:"Нощна тарифа от (час)",min:0},
   {p:"cons.nt",l:"Нощна тарифа до (час)",min:0}
 ];
+var SPEC_SRC=[{p:"src",t:"select",l:"Източник на радиацията",full:true,o:[["pvgis","PVGIS-SARAH3 (JRC), сателитни данни 2005–2023"],["om","Open-Meteo (ERA5), последните 5 години"]]}];
 var SPEC_SELL=[{p:"fin.sellP",l:"Цена на продадената енергия (EUR/MWh)",min:0,full:true}];
 var SPEC_BAT=[
   {p:"bat.on",t:"check",l:"Добави батерия",full:true},
@@ -4008,7 +4071,7 @@ function buildMonths(){
   });
 }
 function buildForms(){
-  buildForm("fInv",SPEC_INV);buildForm("fRoad",SPEC_ROAD);buildForm("fCons",SPEC_CONS);buildForm("fSell",SPEC_SELL);
+  buildForm("fSrc",SPEC_SRC);buildForm("fInv",SPEC_INV);buildForm("fRoad",SPEC_ROAD);buildForm("fCons",SPEC_CONS);buildForm("fSell",SPEC_SELL);
   buildForm("fBat",SPEC_BAT);buildForm("fFin",SPEC_FIN);buildMonths();renderInvInfo();applyVis();
 }
 document.addEventListener("input",onPathEvent);
@@ -4021,6 +4084,7 @@ function onPathEvent(e){
   else if(el.tagName==="SELECT")v=el.getAttribute("data-num")?parseFloat(el.value):el.value;
   else{v=parseFloat(el.value);if(isNaN(v))v=0}
   setP(path,v);save();
+  if(path==="src"){refreshYield();return}
   if(path.indexOf("elec.")===0||path.indexOf("roads.")===0){renderInvInfo();schedule(true)}
   else finSoon();
 }
@@ -4639,7 +4703,7 @@ function reportHTML(mapOk){
   h+='<h2>Финансов анализ</h2>'+(lastFinHtml?'<div class="rfin">'+lastFinHtml+'</div>':'<p class="rn">Няма изчислен финансов анализ. Заредете метеоданните и въведете консумацията.</p>');
   h+='<h2>Допускания и бележки</h2><ul class="rn">';
   var nt=[
-    "Добивът е изчислен по почасови данни Open-Meteo (ERA5) за последните 5 пълни години, модел на наклонена повърхност Hay-Davies, температура на модулите, системни загуби "+S.prm.loss+"%, корекция "+S.prm.corr+"%, албедо 0,2. За Варна моделът е около 8% над PVGIS. Безплатният API на Open-Meteo е за некомерсиално ползване.",
+    (S.src==="pvgis"&&srcNote.indexOf("ok")===0?"Радиацията и месечният добив са от "+srcNote.slice(3)+" (JRC, PVcalc), системни загуби "+S.prm.loss+"%. Почасовият профил е от Open-Meteo (ERA5), мащабиран по месеците на PVGIS.":"Добивът е изчислен по почасови данни Open-Meteo (ERA5) за последните 5 пълни години, модел Hay-Davies, системни загуби "+S.prm.loss+"%, албедо 0,2.")+" Корекция "+S.prm.corr+"%. Безплатният API на Open-Meteo е за некомерсиално ползване.",
     "Тракерът е без междуредово засенчване, изток–запад също. Автоматичната стъпка при наклон е без засенчване на 21 декември в 12:00.",
     "Всички цени и финансови параметри са примерни стойности в EUR, не оферта. Анализът е без данъци, субсидии и финансиране. Нужни са реални оферти.",
     "Инверторите в списъка са обобщени примерни типове. Сверявай с datasheet на конкретен модел.",
