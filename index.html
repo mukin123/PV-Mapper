@@ -915,6 +915,10 @@ body.sh-full .touchdraw #xhair{display:none}
 .seg button{padding:8px 4px;font-size:12px;line-height:1.25}
 .seg button.on{border-color:var(--accent);color:var(--accent);box-shadow:0 0 12px rgba(39,230,255,.35);background:rgba(39,230,255,.08)}
 #tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0}
+#tabs button i,#tabs button i{font-style:normal;font-size:10px;opacity:.6;margin-right:4px}
+#stepnav{display:flex;gap:8px;margin:4px 0 6px}#stepnav button{flex:1;min-height:44px}#stepnav[hidden]{display:none}
+#app:not(.st-site).hasplots #btnDraw,#app:not(.st-site).hasplots #btnParcel,#app:not(.st-site).hasplots #btnZone,#app:not(.st-site).hasplots #btnEdit,#app:not(.st-site).hasplots #btnClear{display:none}
+#app:not(.st-elec) #btnTpMap,#app:not(.st-elec) #btnGateMap{display:none}
 #tabbar{position:sticky;top:var(--shh,60px);z-index:4;margin:0 0 10px;padding:8px;border:1px solid var(--line);border-radius:14px;background:var(--panel-solid);box-shadow:0 6px 16px rgba(0,0,0,.35)}
 #kpi{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;margin:0 0 8px;padding:7px 10px;border-radius:10px;font:600 13px var(--font);text-align:left;color:var(--good);border:1px solid var(--line);background:transparent}
 #kpi i{font-style:normal;color:var(--muted);font-size:16px}
@@ -1010,7 +1014,7 @@ table.rt td:first-child{width:38%;color:#445}
       <button id="btnClear" class="tb" type="button">Изтрий</button>
       <button id="btnUndo" class="tb" type="button" title="Отмени (Ctrl+Z)" aria-label="Отмени" disabled>↶</button>
       <button id="btnRedo" class="tb" type="button" title="Повтори (Ctrl+Y)" aria-label="Повтори" disabled>↷</button>
-      <button id="btn3d" class="tb" type="button" disabled>3D преглед</button>
+      <button id="btnTpMap" class="tb" type="button" data-s="utility">+ ТП</button><button id="btnGateMap" class="tb" type="button" data-s="utility">Вход</button><button id="btn3d" class="tb" type="button" disabled>3D преглед</button>
       <div id="drawhint">Клик = точка · двоен клик или Enter = край · Backspace = назад · Esc = отказ</div>
     </div>
     <div id="hud">— панела</div>
@@ -1020,35 +1024,19 @@ table.rt td:first-child{width:38%;color:#445}
 
   <aside id="side">
     <div id="sidehead"><div id="grip" role="button" aria-label="Размер на панела"></div><b>PV Планер</b><span><button id="btnTheme" type="button" title="Светла / тъмна тема" aria-label="Смени темата">☀</button> <button id="btnFull2" type="button" title="Цял екран">⛶ Цял екран</button> <button id="btnHide" type="button">Скрий ›</button></span><div id="sumline"></div></div>
-    <section class="card" style="padding-bottom:10px">
-      <h2>1 · Тип система</h2>
-      <div class="seg" id="sysSeg">
-        <button type="button" data-sys="roof">Покрив<br>собствено потребл.</button>
-        <button type="button" data-sys="ground">Земя<br>собствено потребл.</button>
-        <button type="button" data-sys="utility">Голяма централа<br>към мрежата</button>
-      </div>
-        <label style="margin-top:10px">2 · Тип монтаж
-          <select id="mode">
-            <option value="fixed">Фиксирана, наклон на юг</option>
-            <option value="ew">Фиксирана, изток–запад</option>
-            <option value="track">Еднооскен тракер (ос север–юг)</option>
-            <option value="roof">Покрив със скатове</option>
-          </select>
-        </label>
-
-    </section>
 
     <div id="tabbar">
       <button type="button" id="kpi" title="Към пълните резултати"><span id="kpiTxt">Начертай терен, за да видиш резултата</span><i>›</i></button>
       <div id="tabs">
         <button type="button" data-go="res">Резултат</button>
-        <button type="button" data-go="terrain">Терен</button>
-        <button type="button" data-go="mount">Панели</button>
-        <button type="button" data-go="elec">Ел. част</button>
-        <button type="button" data-go="yield">Добив</button>
-        <button type="button" data-go="energy">Енергия</button>
-        <button type="button" data-go="fin">Финанси</button>
-        <button type="button" data-go="file">Файл</button>
+        <button type="button" data-go="site"><i>1</i>Обект</button>
+        <button type="button" data-go="terrain"><i>2</i>Терен</button>
+        <button type="button" data-go="mount"><i>3</i>Панели</button>
+        <button type="button" data-go="elec"><i>4</i><span class="lElec">Ел. част</span></button>
+        <button type="button" data-go="yield"><i>5</i>Добив</button>
+        <button type="button" data-go="energy"><i>6</i><span class="lEnergy">Енергия</span></button>
+        <button type="button" data-go="fin"><i>7</i>Финанси</button>
+        <button type="button" data-go="file"><i>8</i>Отчет</button>
       </div>
     </div>
     <section class="card" aria-live="polite" data-tab="res">
@@ -1082,8 +1070,16 @@ table.rt td:first-child{width:38%;color:#445}
       <p class="note" id="cmpNote">Всеки монтаж е разположен със същия панел, отстъп и междини. Най-доброто е в зелено.</p>
     </section>
 
-    <section class="card only" data-tab="terrain" data-m="roof">
-      <h2>Скатове</h2>
+    <section class="card" data-tab="site">
+      <h2>Вид на системата</h2>
+      <div class="seg" id="sysSeg">
+        <button type="button" data-sys="roof">Покрив<br>собствено потребл.</button>
+        <button type="button" data-sys="ground">Земя<br>собствено потребл.</button>
+        <button type="button" data-sys="utility">Голяма централа<br>към мрежата</button>
+      </div>
+    </section>
+    <section class="card only" data-tab="site" data-m="roof">
+      <h2>Скатове на покрива</h2>
       <div class="grid2" style="margin-bottom:10px">
         <label>Шаблон<select id="tplType"><option value="hip">Четирискатен</option><option value="gable">Двускатен</option><option value="mono">Едноскатен</option></select></label>
         <label>Наклон (°)<input id="tplTilt" type="number" step="any" min="0" max="80" value="30"></label>
@@ -1095,14 +1091,20 @@ table.rt td:first-child{width:38%;color:#445}
     </section>
 
     <section class="card" data-tab="terrain" data-m="fixed ew track">
-      <h2>Релеф</h2>
+      <h2>Релеф и наклон</h2>
       <div class="grid2" id="fTerr"></div>
       <p class="note" id="terrInfo"></p>
       <p class="note">Релефът е от безплатен модел на терена (AWS Terrain Tiles: SRTM, Copernicus и EU-DEM), с разделителна способност около 30 m в България. Показва общите наклони, не и малки дерета или насипи. Наклонът е максималният във всяка посока. „Без панели над максималния наклон“ маха масите, чийто център или ъгъл попада на по-стръмно място. Ориентировъчни граници: тракер около 10–15%, фиксирана конструкция около 20–25%. Провери с производителя.</p>
     </section>
 
-    <section class="card" data-tab="terrain" data-m="fixed ew track">
-      <h2>Петна и забранени зони</h2>
+    <section class="card" data-tab="terrain">
+      <h2>Хоризонт и засенчване от околността</h2>
+      <div id="hzOut"><p class="note">Начертай площ, за да се покаже хоризонтът.</p></div>
+      <p class="note">Профилът на хоризонта е от PVGIS: изчислен от модела на релефа, с околните хълмове и планини, без сгради и дървета. Сивото е закритото небе. Оранжевото е пътят на слънцето на 21 юни, синьото на 21 декември. Където пътят на слънцето е в сивото, слънцето е зад хоризонта. Добивът по PVGIS вече отчита това.</p>
+    </section>
+
+    <section class="card" data-tab="site" data-m="fixed ew track">
+      <h2>Площи за строене и забранени зони</h2>
       <div id="shapeList"></div>
       <div class="grid2" style="margin-top:8px">
         <label style="grid-column:1/3">Добави имот по идентификатор<input id="parcelId" type="text" inputmode="decimal" placeholder="напр. 10135.1504.5, 10135.1504.6"></label>
@@ -1111,6 +1113,15 @@ table.rt td:first-child{width:38%;color:#445}
       <p class="note">Имотите идват от кадастралната карта на АГКК (услуга INSPIRE). „Имот от кадастъра“: кликай върху имоти, за да ги добавиш; клик върху вече добавен имот го маха. Слоят „Кадастър (АГКК)“ в менюто на слоевете показва границите при приближение. Съседните имоти може да слееш в едно петно, иначе всеки има собствен отстъп от границата. Очертанието е информативно, не е официална скица. Можеш да добавиш няколко петна за строене. „Забранена зона“ е място, на което не се слагат панели (дере, дърво, сграда). Точки: натисни „✎ Точки“ горе, за да се покажат. Влачи за преместване, кликни върху малкия кръг между две точки за нова, двоен или десен клик върху точка за изтриване.</p>
     </section>
 
+    <section class="card" data-tab="mount">
+      <h2>Тип монтаж</h2>
+      <select id="mode" aria-label="Тип монтаж">
+        <option value="fixed">Фиксирана, наклон на юг</option>
+        <option value="ew">Фиксирана, изток–запад</option>
+        <option value="track">Еднооскен тракер (ос север–юг)</option>
+        <option value="roof">Покрив със скатове</option>
+      </select>
+    </section>
     <section class="card" data-tab="mount">
       <h2>Панел</h2>
       <label>Модел от библиотеката<select id="panelSel"></select></label>
@@ -1134,7 +1145,7 @@ table.rt td:first-child{width:38%;color:#445}
     </section>
 
     <section class="card" data-tab="mount">
-      <h2>Монтаж и разполагане</h2>
+      <h2>Маси и разположение</h2>
       <div class="grid2">
         <label>Ориентация на панела<select id="orient"><option value="portrait">Портрет</option><option value="landscape">Пейзаж</option></select></label>
         <label class="only" data-m="fixed ew track">Панели по височина на маса<input id="nrows" type="number" step="1" min="1" max="8"></label>
@@ -1153,7 +1164,7 @@ table.rt td:first-child{width:38%;color:#445}
     </section>
 
     <section class="card" data-tab="yield">
-      <h2>Добив</h2>
+      <h2>Метеоданни, загуби и добив</h2>
       <div class="grid2">
         <label>Системни загуби (%)<input id="loss" type="number" step="any" min="0" max="60"></label>
         <label>Корекция на добива (%)<input id="corr" type="number" step="any" min="-50" max="50"></label>
@@ -1167,15 +1178,10 @@ table.rt td:first-child{width:38%;color:#445}
       <p class="note">„Добив по зададен PR“: годишният и месечният добив са радиацията в равнината (POA) × PR. Системните загуби тогава не влияят на добива. По подразбиране е 85% за наземни системи и централи без двулицеви панели, 88% с двулицеви панели и 83% за покриви на къщи. При смяна на типа система стойността се връща към тази по подразбиране. Без отметката добивът е по модела със системните загуби. GHI е слънчевата радиация върху хоризонтална повърхност. POA е радиацията в равнината на панелите, като при тракера е по завъртането му, а при изток–запад е средно за двете страни. PR (performance ratio) е специфичният добив, разделен на POA: каква част от падналата енергия става електричество спрямо STC. Включва системните загуби, температурата, отражението и клипинга, но не и засенчването между редовете. Методът: почасови данни от Open-Meteo (ERA5) за последните 5 пълни години, модел на наклонена повърхност (Hay-Davies), температура на модулите, отражение при голям ъгъл. Тракерът е без междуредово засенчване (идеален backtracking). За изток–запад междуредовото засенчване също не е смятано. По подразбиране месечните стойности на радиацията и добива са от PVGIS-SARAH3 (JRC, 2005–2023, с хоризонта от релефа). Почасовият профил за клипинга, батерията и консумацията е от Open-Meteo, мащабиран по месеците на PVGIS. С „Open-Meteo“ стойностите за Варна са около 2% по-високи за GHI и около 7% за добива при 30° на юг. С „NASA POWER“ GHI е около 2–3% под PVGIS, но мрежата на NASA е груба (около 50 km). Там се взима само месечната GHI, а моделът се мащабира по нея. PVGIS не смята завъртян тракер: оста е винаги север–юг, без ограничение на ъгъла и без засенчване. Безплатният API на Open-Meteo е за некомерсиално ползване.</p>
     </section>
 
-    <section class="card" data-tab="yield">
-      <h2>Хоризонт</h2>
-      <div id="hzOut"><p class="note">Начертай площ, за да се покаже хоризонтът.</p></div>
-      <p class="note">Профилът на хоризонта е от PVGIS: изчислен от модела на релефа, с околните хълмове и планини, без сгради и дървета. Сивото е закритото небе. Оранжевото е пътят на слънцето на 21 юни, синьото на 21 декември. Където пътят на слънцето е в сивото, слънцето е зад хоризонта. Добивът по PVGIS вече отчита това.</p>
-    </section>
 
 
     <section class="card" data-tab="elec">
-      <h2>Инвертор и електрическа част</h2>
+      <h2>Инвертори</h2>
       <div class="grid2" id="fInv"></div>
       <p class="note" id="invInfo"></p>
       <div class="tiles" id="elecOut" style="margin-top:8px"></div>
@@ -1191,14 +1197,14 @@ table.rt td:first-child{width:38%;color:#445}
     </section>
 
     <section class="card" data-tab="elec" data-s="utility">
-      <h2>Пътища и трафопостове</h2>
+      <h2>Пътища, входове и трафопостове</h2>
       <div class="grid2" id="fRoad"></div>
       <div class="row" style="margin-top:8px"><button id="btnTpAdd" class="primary" type="button">+ Добави ТП</button><button id="btnGateAdd" class="primary" type="button">Посочи вход</button><button id="btnInfraReset" type="button">Върни автоматичното разполагане</button></div>
       <p class="note">„+ Добави ТП“: кликни на картата, където да е новият трафопост. Той се брои към броя и цената на ТП. Клик върху добавен ТП го изтрива. Всеки ТП и ПС се свързват с път до входа. Където няма близък път, се прави отклонение и панелите под него се махат. Входът (зелен) по подразбиране е до ПС. При „Автоматично“ над 100 ха има втори вход в най-далечната страна. Входовете се влачат. „Посочи вход“: първият клик задава входа, следващите добавят нови. Клик върху вход го изтрива. Генерират се автоматично: периметърен път и вътрешни пътища, ТП в центровете на блокове, ПС (свързване към мрежата) в средата на най-дългата страна. Можеш да ги местиш: ⇆ мести вътрешен път, „ТП“ и „ПС“ се влачат. Панели, които попадат на път или ТП, се махат. Дължината на СН кабела е ориентировъчна (минимално покриващо дърво × 1,15).</p>
     </section>
 
     <section class="card" data-tab="elec" data-s="utility">
-      <h2>Подстанция</h2>
+      <h2>Подстанция СН/ВН</h2>
       <div class="grid2" id="fSS"></div>
       <p class="note" id="ssInfo"></p>
       <p class="note">Подстанцията (ПС) е собствена СН/ВН. Мощността на трансформатора се избира автоматично по AC мощността × 1,05, до стандартна стойност. Над 80 MVA се слагат 2 трансформатора. Дворът е правоъгълник с размерите отдолу. Влачи маркера „ПС“, за да го преместиш. Панелите в двора се махат. Цената е примерна, в EUR на MVA.</p>
@@ -1230,53 +1236,60 @@ table.rt td:first-child{width:38%;color:#445}
     </section>
 
     <section class="card" data-tab="energy">
-      <h2>Батерия</h2>
+      <h2>Батерия (BESS)</h2>
       <div class="grid2" id="fBat"></div>
       <p class="note" data-s="roof ground">Собствено потребление: зарежда от излишъка на PV и разрежда при нужда. Арбитраж: зарежда от мрежата на нощна цена и разрежда през деня, ако дневната цена е достатъчно по-висока. „И двата“ използва излишъка и допълва от мрежата само докъм остатъка.</p>
       <p class="note" data-s="utility">Арбитраж: приход = цикли × капацитет × (ефективност × цена на разреждане − цена на зареждане). Примерни цени, замени ги.</p>
     </section>
 
     <section class="card" data-tab="fin">
-      <h2>Финансов анализ</h2>
+      <h2>Възвращаемост</h2>
       <div id="finOut"></div>
     </section>
 
     <section class="card" data-tab="fin">
-      <h2>Параметри (примерни, в EUR)</h2>
+      <h2>Цени и финансиране (примерни, EUR)</h2>
       <div class="grid2" id="fFin"></div>
       <p class="note">Всички стойности са примерни и редактируеми, не са оферта. Заложи реалните цени от оферти. Анализът е без данъци и без финансиране. Приходът през годините расте с „Ръст на цената“ и спада с деградацията.</p>
     </section>
 
     <section class="card" data-tab="file">
-      <h2>Проект: запис, файлове, експорт</h2>
+      <h2>Отчет</h2>
+      <button id="btnPdf" class="primary" type="button" style="width:100%">PDF отчет</button>
+      <p class="note" style="margin-top:6px">Обект, терен, панели, добив, ел. част с еднолинейна схема, 3D, финанси и допускания.</p>
+      <div class="row" style="margin-top:8px"><button id="btnKmz" type="button">Експорт KMZ (Google Earth)</button></div>
+    </section>
+    <section class="card" data-tab="file">
+      <h2>Проект</h2>
       <label>Име на проекта<input id="pName" type="text" placeholder="напр. Варна 5 MW"></label>
       <div class="row" style="margin-top:8px"><button id="pSave" class="primary" type="button">Запази в браузъра</button><button id="pFile" type="button">Свали файл</button><button id="pOpenFile" type="button">Отвори файл</button></div>
       <input id="pFileIn" type="file" accept=".json,application/json" hidden>
       <label style="margin-top:10px">Запазени проекти<select id="pList"></select></label>
       <div class="row" style="margin-top:8px"><button id="pLoad" type="button">Отвори</button><button id="pDel" type="button">Изтрий</button></div>
-      <div class="row" style="margin-top:12px"><button id="btnKmz" type="button">Експорт KMZ</button><button id="btnPdf" type="button">PDF отчет</button></div>
       <div class="row" style="margin-top:12px"><button id="btnOff" type="button">Запази района за офлайн</button><button id="btnOffClr" type="button">Изчисти офлайн кеша</button></div>
       <p class="note" id="offInfo"></p>
       <p class="note">Офлайн: приложението работи без интернет (библиотеките са вътре във файла). Разгледаните карти и заредените метеоданни се пазят в браузъра. „Запази района за офлайн“ сваля сателитната снимка на видимата област с 2 нива приближение напред (до 800 плочки). Търсенето на адрес изисква интернет. Запазените в браузъра проекти са само на този компютър и браузър. За резервно копие или за друг компютър свали файл. KMZ се отваря в Google Earth. PDF отчетът отваря печат: избери „Запази като PDF“.</p>
     </section>
 
     <section class="card" data-tab="file">
-      <h2>Данни</h2>
+      <h2>Експорт на данни</h2>
       <div class="row"><button id="btnExport" type="button">Свали GeoJSON</button></div>
       <p class="note">Експортът съдържа полигона и контурите на панелите.</p>
     </section>
+    <div id="stepnav"><button type="button" id="stPrev">‹ Назад</button><button type="button" id="stNext" class="primary">Напред ›</button></div>
   </aside>
 </div>
 
 <nav id="bnav" aria-label="Раздели">
   <button type="button" data-go="res">Резултат</button>
-  <button type="button" data-go="terrain">Терен</button>
-  <button type="button" data-go="mount">Панели</button>
-  <button type="button" data-go="elec">Ел. част</button>
-  <button type="button" data-go="yield">Добив</button>
-  <button type="button" data-go="energy">Енергия</button>
-  <button type="button" data-go="fin">Финанси</button>
-  <button type="button" data-go="file">Файл</button>
+  <button type="button" data-go="site">1 Обект</button>
+  <button type="button" data-go="terrain">2 Терен</button>
+  <button type="button" data-go="mount">3 Панели</button>
+  <button type="button" data-go="elec">4 <span class="lElec">Ел. част</span></button>
+  <button type="button" data-go="yield">5 Добив</button>
+  <button type="button" data-go="energy">6 <span class="lEnergy">Енергия</span></button>
+  <button type="button" data-go="fin">7 Финанси</button>
+  <button type="button" data-go="file">8 Отчет</button>
   <button type="button" id="bn3d">3D</button>
 </nav>
 <div id="toast" hidden></div>
@@ -2418,7 +2431,7 @@ var DEF_INV=[
   {id:"s320",name:"Примерен стринг 320 kW (централа)",kw:320,kind:"string"},
   {id:"c3150",name:"Примерна централна станция 3150 kW",kw:3150,kind:"central"}
 ];
-S.sys="ground";S.tab="res";S.src="pvgis";
+S.sys="ground";S.tab="site";S.src="pvgis";
 S.invLib=DEF_INV.map(function(x){return Object.assign({},x)});
 S.elec={invId:"s100",ratio:1.2,tpKVA:2500,tpW:3.5,tpL:9};
 S.roads={perim:true,width:4,spacing:150,manual:{},gates:0,dir:"edge"};
@@ -2462,7 +2475,7 @@ if(S.prm.prOn===undefined)S.prm.prOn=true;
 if(!(S.prm.prT>0))S.prm.prT=S.sys==="roof"?83:85;
 while(S.plotInfo.length<S.plots.length)S.plotInfo.push(null);S.plotInfo.length=S.plots.length;
 var H={st:[],i:-1,lock:false,t:null};
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(!H.lock){clearTimeout(H.t);H.t=setTimeout(histPush,350)}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(typeof stepUI==="function"&&$("stepnav"))stepUI();if(!H.lock){clearTimeout(H.t);H.t=setTimeout(histPush,350)}}
 function snap(){var o=JSON.parse(JSON.stringify(S));delete o.view;delete o.ui;delete o.tab;return JSON.stringify(o)}
 function histPush(){
   if(H.lock)return;var s=snap();if(H.st[H.i]===s)return;
@@ -4319,7 +4332,11 @@ function syncSysUI(){
   var roof=S.sys==="roof";
   Array.prototype.forEach.call($("mode").options,function(o){var bad=roof?o.value!=="roof":o.value==="roof";o.hidden=bad;o.disabled=bad});
   $("mode").value=S.prm.mode;
+  var ut=S.sys==="utility";
+  document.querySelectorAll(".lElec").forEach(function(e){e.textContent=ut?"Мрежа и ПС":"Ел. част"});
+  document.querySelectorAll(".lEnergy").forEach(function(e){e.textContent=ut?"Продажба":"Потребление"});
   applyVis();
+  if(typeof stepUI==="function"&&$("stepnav"))stepUI();
 }
 function setSys(sys,init){
   S.sys=sys;
@@ -4335,7 +4352,13 @@ function onSysChange(sys){
   writePrm();buildForms();renderPoly();renderFacetUI();save();
   calc(true);recalcFin();
 }
-function setTab(t){S.tab=t;syncSysUI();save();$("kpi").classList.toggle("on",t==="res");if(t==="fin")recalcFin();if(t==="yield")renderHorizon();if(t==="terrain")setTimeout(renderSlope,0);$("side").scrollTop=0}
+var STEPS=["site","terrain","mount","elec","yield","energy","fin","file"];
+function stepUI(){var t=S.tab,a=$("app");STEPS.concat(["res"]).forEach(function(k){a.classList.toggle("st-"+k,k===t)});a.classList.toggle("hasplots",S.plots.length>0||S.facets.length>0);
+  var i=STEPS.indexOf(t),n=$("stepnav");n.hidden=i<0;if(i<0)return;var lb=function(k){var b=document.querySelector('#tabs [data-go="'+k+'"]');return b?b.textContent.replace(/^\d/,"").trim():k};
+  $("stPrev").hidden=i===0;$("stPrev").textContent="‹ "+(i>0?lb(STEPS[i-1]):"");$("stNext").hidden=i===STEPS.length-1;$("stNext").textContent=(i<STEPS.length-1?lb(STEPS[i+1]):"")+" ›"}
+$("stPrev").onclick=function(){var i=STEPS.indexOf(S.tab);if(i>0)setTab(STEPS[i-1])};$("stNext").onclick=function(){var i=STEPS.indexOf(S.tab);if(i<STEPS.length-1)setTab(STEPS[i+1])};
+$("btnTpMap").onclick=function(){$("btnTpAdd").click()};$("btnGateMap").onclick=function(){$("btnGateAdd").click()};
+function setTab(t){S.tab=t;syncSysUI();save();stepUI();$("kpi").classList.toggle("on",t==="res");if(t==="fin")recalcFin();if(t==="terrain")renderHorizon();if(t==="terrain")setTimeout(renderSlope,0);$("side").scrollTop=0}
 Array.prototype.forEach.call(document.querySelectorAll("#sysSeg button"),function(b){b.onclick=function(){onSysChange(b.getAttribute("data-sys"))}});
 Array.prototype.forEach.call(document.querySelectorAll("#tabs button,#bnav button[data-go]"),function(b){b.onclick=function(){
   setTab(b.getAttribute("data-go"));
@@ -4368,7 +4391,7 @@ var SPEC_CONS=[
 ];
 var SPEC_SRC=[{p:"prm.prOn",t:"check",l:"Добив по зададен performance ratio",full:true},{p:"prm.bif",t:"check",l:"Двулицеви панели (PR 88%)",full:true,s:"ground utility"},{p:"prm.prT",l:"PR (%)",min:50,step:0.5},{p:"src",t:"select",l:"Източник на радиацията",full:true,o:[["pvgis","PVGIS-SARAH3 (JRC), сателитни данни 2005–2023"],["nasa","NASA POWER (CERES/MERRA-2), 2005–2023"],["om","Open-Meteo (ERA5), последните 5 години"]]}];
 var SPEC_TERR=[{p:"terr.view",t:"check",l:"Само терен: без панели и обекти",full:true},{p:"terr.vslope",t:"check",l:"Цветове по наклон",full:true},{p:"terr.cont",t:"check",l:"Хоризонтали",full:true},{p:"terr.ci",t:"select",num:1,l:"Хоризонтали през",full:true,o:[[0,"Автоматично"],[0.5,"0,5 m"],[1,"1 m"],[2,"2 m"],[5,"5 m"],[10,"10 m"],[20,"20 m"]]},{p:"terr.show",t:"check",l:"Покажи наклона на картата",full:true},{p:"terr.exag",t:"select",num:1,l:"Преувеличение на релефа в 3D",full:true,o:[[1,"1× (реален)"],[1.5,"1,5×"],[2,"2×"],[2.5,"2,5×"],[3,"3×"]]},{p:"terr.excl",t:"check",l:"Без панели над максималния наклон",full:true},{p:"terr.max",l:"Максимален наклон (%)",min:1,step:0.5},{p:"terr.on3d",t:"check",l:"Релеф в 3D",full:true},{p:"terr.yld",t:"check",l:"Отчитай наклона на терена в добива",full:true}];
-var SPEC_SS=[{p:"ss.hv",t:"select",num:1,l:"ВН (kV)",o:[[110,"110"],[220,"220"],[400,"400"]]},{p:"ss.mv",t:"select",num:1,l:"СН (kV)",o:[[10,"10"],[20,"20"],[35,"35"]]},{p:"ss.mva",l:"Трансформатор (MVA), 0 = авто",min:0},{p:"ss.nTr",t:"select",num:1,l:"Брой трансформатори",o:[[0,"Авто"],[1,"1"],[2,"2"],[3,"3"]]},{p:"ss.w",l:"Двор ширина (m)",min:10},{p:"ss.l",l:"Двор дължина (m)",min:10}];
+var SPEC_SS=[{p:"ss.on",t:"check",l:"Собствена подстанция СН/ВН",full:true},{p:"ss.hv",when:function(){return S.ss.on},t:"select",num:1,l:"ВН (kV)",o:[[110,"110"],[220,"220"],[400,"400"]]},{p:"ss.mv",t:"select",num:1,l:"СН (kV)",o:[[10,"10"],[20,"20"],[35,"35"]]},{p:"ss.mva",when:function(){return S.ss.on},l:"Трансформатор (MVA), 0 = авто",min:0},{p:"ss.nTr",when:function(){return S.ss.on},t:"select",num:1,l:"Брой трансформатори",o:[[0,"Авто"],[1,"1"],[2,"2"],[3,"3"]]},{p:"ss.w",when:function(){return S.ss.on},l:"Двор ширина (m)",min:10},{p:"ss.l",when:function(){return S.ss.on},l:"Двор дължина (m)",min:10}];
 var SPEC_SELL=[{p:"fin.sellP",l:"Цена на продадената енергия (EUR/MWh)",min:0,full:true}];
 var SPEC_BAT=[
   {p:"bat.on",t:"check",l:"Добави батерия",full:true},
@@ -4407,6 +4430,7 @@ function buildForm(boxId,specs){
     var lab=document.createElement("label"),el,v=getP(sp.p);
     if(sp.full)lab.style.gridColumn="1/3";
     if(sp.s)lab.setAttribute("data-s",sp.s);
+    if(sp.when&&!sp.when())lab.style.display="none";
     var span=document.createElement("span");span.textContent=sp.l;
     if(sp.t==="check"){
       lab.className="check";el=document.createElement("input");el.type="checkbox";el.checked=!!v;
@@ -4460,7 +4484,7 @@ function onPathEvent(e){
   if(path==="prm.bif"){S.prm.prT=S.prm.bif?88:85;buildForm("fSrc",SPEC_SRC);applyVis();save();refreshYield();return}
   if(path==="src"||path.indexOf("prm.pr")===0){refreshYield();return}
   if(path==="roads.dir")S.roads.manual={};
-  if(path.indexOf("ss.")===0){schedule(true);return}
+  if(path.indexOf("ss.")===0){if(path==="ss.on")buildForm("fSS",SPEC_SS);schedule(true);return}
   if(path.indexOf("elec.")===0||path.indexOf("roads.")===0){renderInvInfo();schedule(true)}
   else finSoon();
 }
@@ -4801,7 +4825,7 @@ function drawInfra(plan,ctx){
     });
   });
   if(f.poi){
-    var pm=L.marker(ll(f.poi),{draggable:true,icon:L.divIcon({className:"poim",html:f.ss?"ПС "+S.ss.mv+"/"+S.ss.hv:"ПС",iconSize:f.ss?[70,22]:[30,22],iconAnchor:f.ss?[35,11]:[15,11]}),keyboard:false}).addTo(infraGroup);
+    var pm=L.marker(ll(f.poi),{draggable:true,icon:L.divIcon({className:"poim",html:f.ss?"ПС "+S.ss.mv+"/"+S.ss.hv:(S.sys==="utility"&&!S.ss.on?"Връзка "+S.ss.mv+" kV":"ПС"),iconSize:f.ss?[70,22]:(S.sys==="utility"&&!S.ss.on?[84,22]:[30,22]),iconAnchor:f.ss?[35,11]:(S.sys==="utility"&&!S.ss.on?[42,11]:[15,11])}),keyboard:false}).addTo(infraGroup);
     pm.on("dragend",function(){var q=pm.getLatLng();S.poi=[q.lat,q.lng];save();schedule(true)});
   }
 }
@@ -4809,7 +4833,7 @@ function drawInfra(plan,ctx){
 /* ---------- електрическа част ---------- */
 function renderElec(){
   setTimeout(renderSLD,0);
-  if($("ssInfo")){var ff=last&&!last.roof&&last.plan&&last.plan.infra;$("ssInfo").textContent=ff&&ff.ss?"Трансформатор: "+ff.ss.nTr+" × "+String(ff.ss.mva).replace(".",",")+" MVA, "+S.ss.mv+"/"+S.ss.hv+" kV, двор "+S.ss.w+" × "+S.ss.l+" m.":""}
+  if($("ssInfo")){var ff=last&&!last.roof&&last.plan&&last.plan.infra;$("ssInfo").textContent=!S.ss.on?"Без собствена ПС: централата се присъединява на "+S.ss.mv+" kV към съществуваща подстанция или линия. Точката на присъединяване е маркерът „Връзка“ на картата.":ff&&ff.ss?"Трансформатор: "+ff.ss.nTr+" × "+String(ff.ss.mva).replace(".",",")+" MVA, "+S.ss.mv+"/"+S.ss.hv+" kV, двор "+S.ss.w+" × "+S.ss.l+" m.":""}
   var box=$("elecOut");box.innerHTML="";
   renderInvInfo();
   if(!last){box.innerHTML='<p class="note" style="grid-column:1/-1">Начертай площ в „Проект“.</p>';return}
@@ -5248,6 +5272,7 @@ function reportHTML(mapOk,imgs){
       ["СН кабел (ориентировъчно)",nf(f.lenMV)+" m (от ТП до ПС)"]);
   }
   if(B.on)el.push(["Батерия",nf(B.cap)+" kWh / "+nf(B.pwr)+" kW, ефективност "+B.eta+"%"+(S.sys==="utility"?", "+nf(B.cyc,1)+" цикъла на ден":", режим: "+{self:"собствено потребление",arb:"арбитраж",both:"и двата"}[B.mode])]);
+  if(f&&S.sys==="utility"&&!S.ss.on)el.splice(4,0,["Присъединяване","на "+S.ss.mv+" kV, без собствена подстанция"]);
   if(f&&f.ss)el.splice(4,0,["Подстанция",S.ss.mv+"/"+S.ss.hv+" kV, "+f.ss.nTr+" × "+String(f.ss.mva).replace(".",",")+" MVA, двор "+S.ss.w+" × "+S.ss.l+" m"]);
   h+=tbl(el);
   h+='<h3>Еднолинейна схема (блокова)</h3><div class="rsld">'+sldSVG(true)+'</div>';
@@ -5701,6 +5726,13 @@ function sldSVG(light){
     var showMax=6,colW=120,x0=60;
     W2=Math.max(560,x0+nF*colW+40);
     var cx=W2/2,y=24;
+    var own=!!S.ss.on;
+    if(!own){
+      T(cx,y,"Мрежа "+S.ss.mv+" kV (ЕРП / ЕСО)",{b:1,s:12});y+=10;Ln(cx,y,cx,y+16);y+=16;
+      Br(cx,y+5);T(cx+12,y+9,"прекъсвач СН (точка на присъединяване)",{a:"start",s:8,c:mut});Ln(cx,y+10,cx,y+22);y+=22;
+      out.push('<circle cx="'+cx+'" cy="'+(y+8)+'" r="8" fill="none" stroke="'+acc+'" stroke-width="1.4"/>');T(cx,y+11,"kWh",{s:6,c:acc});T(cx+14,y+11,"търговско измерване СН",{a:"start",s:8,c:mut});y+=16;Ln(cx,y,cx,y+18);y+=18;
+      ss={hv:S.ss.mv,mv:S.ss.mv,nTr:0,mva:0};
+    }else{
     T(cx,y,"Преносна мрежа "+ss.hv+" kV (ЕСО)",{b:1,s:12});y+=10;Ln(cx,y,cx,y+16);y+=16;
     Br(cx,y+5);T(cx+12,y+9,"прекъсвач ВН",{a:"start",s:8,c:mut});Ln(cx,y+10,cx,y+22);y+=22;
     out.push('<circle cx="'+cx+'" cy="'+(y+8)+'" r="8" fill="none" stroke="'+acc+'" stroke-width="1.4"/>');T(cx,y+11,"kWh",{s:6,c:acc});T(cx+14,y+11,"търговско измерване",{a:"start",s:8,c:mut});y+=16;
@@ -5708,9 +5740,11 @@ function sldSVG(light){
     Ln(trX[0],y,trX[trX.length-1],y);Ln(cx,y-0,cx,y);
     trX.forEach(function(tx,k){Ln(tx,y,tx,y+14);Tr(tx,y+28,acc);T(tx+14,y+26,(ss.nTr>1?"T"+(k+1)+": ":"")+String(ss.mva).replace(".",",")+" MVA",{a:"start",s:9,b:1});T(tx+14,y+37,ss.hv+"/"+ss.mv+" kV",{a:"start",s:8,c:mut});Ln(tx,y+42,tx,y+56)});
     y+=56;
+    }
+    if(!own)trX=[cx];
     var bx0=x0+10,bx1=x0+nF*colW-10;Ln(Math.min(bx0,trX[0]-20),y,Math.max(bx1,trX[trX.length-1]+20),y,acc,3);
     T(Math.min(bx0,trX[0]-20)-4,y+4,"Шина "+ss.mv+" kV",{a:"end",s:9,c:acc});
-    T(W2-10,y-6,"ПС "+ss.mv+"/"+ss.hv+" kV",{a:"end",s:9,b:1,c:acc});
+    T(W2-10,y-6,own?"ПС "+ss.mv+"/"+ss.hv+" kV":"РУ "+ss.mv+" kV (на централата)",{a:"end",s:9,b:1,c:acc});
     var yF=y;
     feeders.forEach(function(fd,j){
       var fx=x0+j*colW+colW/2,yy=yF;
