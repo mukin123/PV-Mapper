@@ -3792,7 +3792,7 @@ function build3D(){
   if(!roof){
     function dens(pp,lift){
       var out=[];
-      for(var k=0;k<pp.length;k++){var a=pp[k],b=pp[(k+1)%pp.length],L0=Math.hypot(b.x-a.x,b.y-a.y),ns=TER?Math.max(1,Math.ceil(L0/8)):1;
+      for(var k=0;k<pp.length;k++){var a=pp[k],b=pp[(k+1)%pp.length],L0=Math.hypot(b.x-a.x,b.y-a.y),ns=TER?Math.max(1,Math.ceil(L0/4)):1;
         for(var q=0;q<ns;q++){var x=a.x+(b.x-a.x)*q/ns,y=a.y+(b.y-a.y)*q/ns;out.push(new THREE.Vector3(x-ox,H(x,y)+lift,-(y-oy)))}}
       return out;
     }
@@ -3800,7 +3800,7 @@ function build3D(){
     ctx.plots.forEach(function(pp){
       var sm0=new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(pp.map(function(p){return new THREE.Vector2(p.x-ox,p.y-oy)}))),new THREE.MeshStandardMaterial({color:0x9aa986,roughness:1}));
       sm0.rotation.x=-PI/2;sm0.position.y=0.03;sm0.receiveShadow=true;if(!TER)site.add(sm0);
-      var lp=dens(pp,0.25);
+      var lp=dens(pp,TER?0.4:0.25);
       scene.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(lp),new THREE.LineBasicMaterial({color:0xffb703})));
     });
     ctx.zones.forEach(function(pp){
@@ -3813,8 +3813,12 @@ function build3D(){
       var ang=Math.atan2(last.plan.s,last.plan.c);
       var tpMat=new THREE.MeshStandardMaterial({color:0xe4ded2,roughness:.8}),tpRoof=new THREE.MeshStandardMaterial({color:0xb5179e,roughness:.6});
       inf.tps.forEach(function(t){
-        var g1=new THREE.Mesh(new THREE.BoxGeometry(S.elec.tpW,2.6,S.elec.tpL),tpMat);
-        var th0=H(t.x,t.y);g1.position.set(t.x-ox,th0+1.3,-(t.y-oy));g1.rotation.y=ang;g1.castShadow=true;g1.receiveShadow=true;scene.add(g1);
+        var hmn=1e9,hmx=-1e9,cA=Math.cos(ang),sA=Math.sin(ang);
+        [[-1,-1],[1,-1],[-1,1],[1,1],[0,0],[0,-1],[0,1],[-1,0],[1,0]].forEach(function(d){
+          var du2=d[0]*S.elec.tpW/2,dv2=d[1]*S.elec.tpL/2,hh2=H(t.x+du2*cA-dv2*sA,t.y+du2*sA+dv2*cA);hmn=Math.min(hmn,hh2);hmx=Math.max(hmx,hh2)});
+        var th0=hmx,bh=2.6+(hmx-hmn)+0.15;
+        var g1=new THREE.Mesh(new THREE.BoxGeometry(S.elec.tpW,bh,S.elec.tpL),tpMat);
+        g1.position.set(t.x-ox,hmn-0.15+bh/2,-(t.y-oy));g1.rotation.y=ang;g1.castShadow=true;g1.receiveShadow=true;scene.add(g1);
         var r1=new THREE.Mesh(new THREE.BoxGeometry(S.elec.tpW+0.3,0.15,S.elec.tpL+0.3),tpRoof);
         r1.position.set(t.x-ox,th0+2.67,-(t.y-oy));r1.rotation.y=ang;r1.castShadow=true;scene.add(r1);
         var lc=document.createElement("canvas");lc.width=256;lc.height=96;var lx=lc.getContext("2d");lx.fillStyle="rgba(181,23,158,.9)";lx.fillRect(0,0,256,96);lx.fillStyle="#fff";lx.font="bold 56px sans-serif";lx.textAlign="center";lx.textBaseline="middle";lx.fillText("ТП"+(t.i+1),128,52);
@@ -3823,10 +3827,11 @@ function build3D(){
       var rdMat=new THREE.MeshStandardMaterial({color:0xb9a37c,roughness:1,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
       function road(a,b){
         var dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);if(len<0.5)return;
-        var ns=TER?Math.max(1,Math.ceil(len/8)):1,nx=-dy/len*S.roads.width/2,ny=dx/len*S.roads.width/2,pos=[],idx=[];
+        var ns=TER?Math.max(1,Math.ceil(len/3)):1,nx=-dy/len*S.roads.width/2,ny=dx/len*S.roads.width/2,pos=[],idx=[],ux=dx/len,uy=dy/len;
+        function rh(x,y){return TER?Math.max(H(x,y),H(x+ux*1.5,y+uy*1.5),H(x-ux*1.5,y-uy*1.5))+0.3:0.12}
         for(var q=0;q<=ns;q++){
           var x=a.x+dx*q/ns,y=a.y+dy*q/ns;
-          [[x+nx,y+ny],[x-nx,y-ny]].forEach(function(pq){pos.push(pq[0]-ox,H(pq[0],pq[1])+0.12,-(pq[1]-oy))});
+          [[x+nx,y+ny],[x-nx,y-ny]].forEach(function(pq){pos.push(pq[0]-ox,rh(pq[0],pq[1]),-(pq[1]-oy))});
           if(q<ns){var b0=q*2;idx.push(b0,b0+1,b0+2,b0+1,b0+3,b0+2)}
         }
         var gg=new THREE.BufferGeometry();gg.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));gg.setIndex(idx);gg.computeVertexNormals();
