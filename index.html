@@ -705,7 +705,7 @@ body{background:var(--bg);color:var(--ink);font:14px/1.4 var(--font)}
 #side.full #sidehead{column-span:all;margin-bottom:12px}
 #side.hide{transform:translateX(calc(100% + 24px));opacity:0;pointer-events:none}
 #sidehead{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:10px;
-  margin:0 -12px;padding:12px;background:rgba(9,14,27,.96);border-bottom:1px solid var(--line);border-radius:16px 16px 0 0}
+  margin:0 -12px;padding:12px;background:var(--panel-solid);border-bottom:1px solid var(--line);border-radius:16px 16px 0 0}
 #sidehead b{font:700 17px var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--accent);text-shadow:0 0 10px rgba(39,230,255,.8),0 0 22px rgba(39,230,255,.4)}
 #btnShow{position:absolute;z-index:1100;top:10px;right:10px}
 .card{background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:12px;padding:12px}
@@ -835,22 +835,33 @@ html.nlb #bnav{background:rgba(9,14,27,.97)}
   border-radius:10px;padding:9px 14px;font-size:13px;box-shadow:0 0 18px rgba(39,230,255,.35);max-width:90%;text-align:center}
 .cadtiles{filter:invert(1) sepia(1) saturate(6) hue-rotate(5deg) brightness(1.1)}
 #map.picking,#map.picking .leaflet-interactive{cursor:crosshair}
+.help{margin-top:8px}
+.help summary{cursor:pointer;color:var(--muted);font-size:12px;list-style:none;user-select:none}
+.help summary::-webkit-details-marker{display:none}
+.help[open] summary{color:var(--accent)}
+.hist{display:grid;grid-template-columns:62px 1fr 104px;gap:3px 8px;align-items:center;font-size:12px;margin:6px 0 10px}
+.hist i{display:block;height:12px;border-radius:3px;min-width:1px}
+.hist span:nth-child(3n){text-align:right;color:var(--muted)}
 .locbtn{width:34px;height:34px;display:flex;align-items:center;justify-content:center;font-size:18px;background:var(--panel);cursor:pointer;border-radius:8px}
 .me{width:16px;height:16px;border-radius:50%;background:#2f8bff;border:3px solid #fff;box-shadow:0 0 12px #2f8bff}
 @media (max-width:860px){
   :root{--sh:52vh;--nav:62px}
-  body.sh-peek{--sh:132px}body.sh-half{--sh:52vh}body.sh-full{--sh:calc(100vh - 20px - var(--nav) - var(--nb))}
-  #bnav{display:flex;overflow-x:auto;scrollbar-width:none;gap:6px;position:fixed;z-index:1300;left:0;right:0;bottom:var(--nb);height:var(--nav);
+  body.sh-peek{--sh:132px}body.sh-half{--sh:52vh}body.sh-full{--sh:calc(100vh - 20px - var(--nav) - var(--nb));--sh:calc(100dvh - 20px - var(--nav) - var(--nb))}
+  #bnav{display:flex;overflow-x:auto;scrollbar-width:none;gap:6px;background:var(--panel-solid)!important;position:fixed;z-index:1300;left:0;right:0;bottom:var(--nb);height:var(--nav);
     padding:6px 6px calc(6px + env(safe-area-inset-bottom));background:rgba(9,14,27,.97);border-top:1px solid var(--line)}
   #bnav button{font-size:13px;min-height:44px;padding:4px 12px;flex:none}
   #bnav button.on{border-color:var(--accent2);color:var(--accent2);box-shadow:0 0 12px rgba(255,61,245,.3)}
   #tabs{display:none!important}
   input,select{min-height:44px}
-  #side{top:auto;left:6px;right:6px;bottom:calc(var(--nav) + 4px + var(--nb));width:auto;max-width:none;height:calc(100vh - 20px - var(--nav) - var(--nb));transform:translateY(calc(100% - var(--sh)));transition:transform .28s ease,opacity .28s ease;padding-top:0}
+  #side{top:auto;left:6px;right:6px;bottom:calc(var(--nav) + 4px + var(--nb));width:auto;max-width:none;height:calc(100vh - 20px - var(--nav) - var(--nb));height:calc(100dvh - 20px - var(--nav) - var(--nb));padding-bottom:calc(100dvh - 20px - var(--nav) - var(--nb) - var(--sh) + 24px);transform:translateY(calc(100% - var(--sh)));transition:transform .28s ease,opacity .28s ease;padding-top:0}
   #side.full{left:6px;columns:auto;display:flex}
   #btnFull2{display:none}
   #side.hide{transform:translateY(calc(100% + 24px))}
-  #sidehead{flex-wrap:wrap;padding-top:4px;touch-action:none}
+  #sidehead{flex-wrap:wrap;padding-top:4px;touch-action:none;background:var(--panel-solid)!important}
+  .leaflet-control-attribution{font-size:9px!important;line-height:1.2}
+  #btn3d{display:none!important}
+  .tb{min-height:38px!important;padding:6px 10px!important;font-size:13px}
+  #toolbar{gap:6px}
   #grip{display:block;width:100%;height:18px;cursor:grab;position:relative}
   #grip::before{content:"";position:absolute;left:50%;top:7px;width:44px;height:5px;margin-left:-22px;border-radius:3px;background:rgba(39,230,255,.6);box-shadow:0 0 8px rgba(39,230,255,.6)}
   #sumline{display:block;width:100%;font:600 14px var(--display);color:#39ff88;text-shadow:0 0 8px rgba(57,255,136,.6)}
@@ -2567,7 +2578,8 @@ var RectLayer=L.Layer.extend({
 var polyLayer=null,panelLayer=null,facetGroup=null,vtx=[],last=null,plans=null,pick=null,snapDot=null;
 var HINT_DRAW="Клик = точка · двоен клик или Enter = край · Backspace = назад · Esc = отказ";
 
-function drawLabel(){return S.prm.mode==="roof"?"Чертай скат":"Добави петно"}
+function isMob(){return window.innerWidth<=860}
+function drawLabel(){return S.prm.mode==="roof"?(isMob()?"＋ Скат":"Чертай скат"):(isMob()?"＋ Петно":"Добави петно")}
 function showSnap(ll){
   if(!ll){if(snapDot){map.removeLayer(snapDot);snapDot=null}return}
   if(!snapDot)snapDot=L.circleMarker(ll,{radius:8,color:"#00d084",weight:3,fill:false,interactive:false}).addTo(map);
@@ -3138,7 +3150,7 @@ function calc(final){
   drawPlan(cur,ctx);drawInfra(cur,ctx);
   last={plan:cur,ctx:ctx};
   $("btn3d").disabled=false;
-  setStats(cur,ctx);renderElec();if(final&&(S.terr.show||S.terr.excl))setTimeout(renderSlope,0);else if(!S.terr.show&&slopeLayer){map.removeLayer(slopeLayer);slopeLayer=null}
+  setStats(cur,ctx);renderElec();if(final&&(S.terr.show||S.terr.excl||S.tab==="terrain"))setTimeout(renderSlope,0);else if(!S.terr.show&&slopeLayer){map.removeLayer(slopeLayer);slopeLayer=null}
   if(final){
     plans={};plans[prm.mode]=cur;
     if(full)MODES.forEach(function(m){if(m!==prm.mode)plans[m]=planMode(m,ctx,true)});
@@ -4118,7 +4130,7 @@ function onSysChange(sys){
   writePrm();buildForms();renderPoly();renderFacetUI();save();
   calc(true);recalcFin();
 }
-function setTab(t){S.tab=t;syncSysUI();save();if(t==="fin")recalcFin();if(t==="yield")renderHorizon();$("side").scrollTop=0}
+function setTab(t){S.tab=t;syncSysUI();save();if(t==="fin")recalcFin();if(t==="yield")renderHorizon();if(t==="terrain")setTimeout(renderSlope,0);$("side").scrollTop=0}
 Array.prototype.forEach.call(document.querySelectorAll("#sysSeg button"),function(b){b.onclick=function(){onSysChange(b.getAttribute("data-sys"))}});
 Array.prototype.forEach.call(document.querySelectorAll("#tabs button,#bnav button[data-go]"),function(b){b.onclick=function(){
   setTab(b.getAttribute("data-go"));
@@ -5141,12 +5153,14 @@ function renderSlope(){
   ctx.pts.forEach(function(p){mnx=Math.min(mnx,p.x);mxx=Math.max(mxx,p.x);mny=Math.min(mny,p.y);mxy=Math.max(mxy,p.y)});
   var cell=Math.max(demStep(ctx)/1.5,Math.max(mxx-mnx,mxy-mny)/260),nx=Math.ceil((mxx-mnx)/cell),ny=Math.ceil((mxy-mny)/cell);
   var cv=document.createElement("canvas");cv.width=nx;cv.height=ny;var g=cv.getContext("2d"),img=g.createImageData(nx,ny);
-  var mx=S.terr.max,emin=1e9,emax=-1e9,ss=0,cnt=0,steep=0;
+  var mx=S.terr.max,emin=1e9,emax=-1e9,ss=0,cnt=0,steep=0,BIN=[2,5,10,15,20,30,1e9],hb=[0,0,0,0,0,0,0],ab=[0,0,0,0,0,0,0,0],flat=0;
   for(var j=0;j<ny;j++)for(var i=0;i<nx;i++){
     var x=mnx+(i+0.5)*cell,y=mxy-(j+0.5)*cell,inside=false;
     for(var p=0;p<ctx.plots.length;p++)if(pipXY(ctx.plots[p],x,y)){inside=true;break}
     if(!inside)continue;
-    var sl=slopeXY(ctx,x,y).s,e=elevXY(ctx,x,y);
+    var so=slopeXY(ctx,x,y),sl=so.s,e=elevXY(ctx,x,y);
+    for(var bq=0;bq<BIN.length;bq++)if(sl<BIN[bq]){hb[bq]++;break}
+    if(sl<2)flat++;else ab[Math.round(so.az/45)%8]++;
     emin=Math.min(emin,e);emax=Math.max(emax,e);ss+=sl;cnt++;if(sl>mx)steep++;
     var col=sl>mx?[255,40,40]:(sl>mx*0.66?[255,150,0]:(sl>mx*0.33?[255,230,0]:[40,220,90]));
     var k=(j*nx+i)*4;img.data[k]=col[0];img.data[k+1]=col[1];img.data[k+2]=col[2];img.data[k+3]=S.terr.show?120:0;
@@ -5156,8 +5170,25 @@ function renderSlope(){
     var b=[[ctx.lat0+(mxy-ny*cell)/ctx.mLat,ctx.lng0+mnx/ctx.mLng],[ctx.lat0+mxy/ctx.mLat,ctx.lng0+(mnx+nx*cell)/ctx.mLng]];
     slopeLayer=L.imageOverlay(cv.toDataURL(),b,{opacity:1,interactive:false,className:"slopeimg"}).addTo(map);
   }
-  if(box)box.innerHTML=cnt?"Надморска височина "+nf(emin,0)+"–"+nf(emax,0)+" m · среден наклон "+nf(ss/cnt,1)+"% · над "+nf(mx,0)+"%: "+nf(steep/cnt*100,0)+"% от площта"+
-    (S.terr.show?'<br><span style="color:#28dc5a">■</span> до '+nf(mx/3,0)+'% <span style="color:#ffe600">■</span> до '+nf(mx*2/3,0)+'% <span style="color:#ff9600">■</span> до '+nf(mx,0)+'% <span style="color:#ff2828">■</span> над '+nf(mx,0)+"%":""):"";
+  if(box)box.innerHTML=cnt?"<b>Анализ на терена</b><br>Надморска височина "+nf(emin,0)+"–"+nf(emax,0)+" m · среден наклон "+nf(ss/cnt,1)+"% · над "+nf(mx,0)+"%: "+nf(steep/cnt*100,0)+"% от площта"+
+    histHTML(hb,ab,flat,cnt,cell*cell,mx)+(S.terr.show?'<br><span style="color:#28dc5a">■</span> до '+nf(mx/3,0)+'% <span style="color:#ffe600">■</span> до '+nf(mx*2/3,0)+'% <span style="color:#ff9600">■</span> до '+nf(mx,0)+'% <span style="color:#ff2828">■</span> над '+nf(mx,0)+"%":""):"";
+}
+function histHTML(hb,ab,flat,cnt,ca,mx){
+  if(!cnt)return"";
+  var lab=["0–2%","2–5%","5–10%","10–15%","15–20%","20–30%","над 30%"],lo=[0,2,5,10,15,20,30],h='<div class="hist" aria-label="Разпределение на наклона">',mxp=Math.max.apply(null,hb)/cnt;
+  hb.forEach(function(v,i){
+    var p=v/cnt,col=lo[i]>=mx?"#ff2828":(lo[i]>=mx*0.66?"#ff9600":(lo[i]>=mx*0.33?"#ffe600":"#28dc5a"));
+    h+='<span>'+lab[i]+'</span><i style="width:'+(p/mxp*100).toFixed(1)+'%;background:'+col+'"></i><span>'+nf(p*100,1)+'% · '+nf(v*ca/10000,1)+' ха</span>';
+  });
+  h+='</div>';
+  var sl=cnt-flat;
+  if(sl>0){
+    var nm=["С","СИ","И","ЮИ","Ю","ЮЗ","З","СЗ"],ma=Math.max.apply(null,ab)/sl;
+    h+='<div style="font-size:12px;color:var(--muted)">Изложение на склоновете (наклон над 2%, '+nf(sl/cnt*100,0)+'% от площта)</div><div class="hist">';
+    [4,3,5,2,6,1,7,0].forEach(function(i){var p=ab[i]/sl,col=(i>=3&&i<=5)?"#28dc5a":(i===2||i===6?"#ffe600":"#ff9600");h+='<span>'+nm[i]+'</span><i style="width:'+(p/ma*100).toFixed(1)+'%;background:'+col+'"></i><span>'+nf(p*100,1)+'%</span>'});
+    h+='</div>';
+  }
+  return h;
 }
 /* маха масите върху прекалено стръмни места */
 function slopeFilter(ctx,rects,o){
@@ -5212,7 +5243,7 @@ function renderHorizon(){
 var parcelMode=false;
 function setParcelMode(on){
   parcelMode=on;$("map").classList.toggle("picking",on);
-  $("btnParcel").textContent=on?"Готово":"Имот от кадастъра";$("btnParcel").classList.toggle("primary",on);
+  $("btnParcel").textContent=on?"Готово":(isMob()?"Кадастър":"Имот от кадастъра");$("btnParcel").classList.toggle("primary",on);
   if(on){
     if(drawing)cancelDraw();
     if(!map.hasLayer(cad))cad.addTo(map);
@@ -5290,6 +5321,24 @@ function mergePlots(){
   angCache={};renderPoly();renderShapeList();save();calc(true);
   toast("От "+before+" петна станаха "+plots.length+(holes?", "+holes+" вътрешни празнини са забранени зони":"")+".",5000);
 }
+/* ---------- кратки надписи на телефон ---------- */
+function mobLabels(){
+  var m=isMob();
+  if(!drawing)$("btnDraw").textContent=drawLabel();
+  if(!parcelMode)$("btnParcel").textContent=m?"Кадастър":"Имот от кадастъра";
+  $("btnZone").textContent=m?"Зона":"Забранена зона";
+  $("btnClear").textContent=m?"🗑":"Изтрий";$("btnClear").title="Изтрий";
+}
+window.addEventListener("resize",mobLabels);mobLabels();
+/* ---------- помощните текстове се свиват под „ⓘ Как работи“ ---------- */
+Array.prototype.forEach.call(document.querySelectorAll("#side .card"),function(card){
+  var ps=Array.prototype.filter.call(card.querySelectorAll(":scope > p.note"),function(p){return!p.id&&p.textContent.length>110});
+  if(!ps.length)return;
+  var d=document.createElement("details");d.className="help";
+  var s=document.createElement("summary");s.textContent="ⓘ Как работи";d.appendChild(s);
+  ps[0].parentNode.insertBefore(d,ps[0]);
+  ps.forEach(function(p){d.appendChild(p)});
+});
 /* ---------- мобилни полета ---------- */
 function fixInputs(){
   Array.prototype.forEach.call(document.querySelectorAll("input[type=number]"),function(e){
