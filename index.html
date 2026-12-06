@@ -1103,8 +1103,8 @@ table.rt td:first-child{width:38%;color:#445}
     <section class="card" data-tab="elec" data-s="utility">
       <h2>Пътища и трафопостове</h2>
       <div class="grid2" id="fRoad"></div>
-      <div class="row" style="margin-top:8px"><button id="btnTpAdd" class="primary" type="button">+ Добави ТП</button><button id="btnInfraReset" type="button">Върни автоматичното разполагане</button></div>
-      <p class="note">„+ Добави ТП“: кликни на картата, където да е новият трафопост. Той се брои към броя и цената на ТП. Клик върху добавен ТП го изтрива. Всеки ТП и ПС се свързват с път до входа. Където няма близък път, се прави отклонение и панелите под него се махат. Входът (зелен) по подразбиране е до ПС. При „Автоматично“ над 100 ха има втори вход в най-далечната страна. Входовете се влачат. Генерират се автоматично: периметърен път и вътрешни пътища, ТП в центровете на блокове, ПС (свързване към мрежата) в средата на най-дългата страна. Можеш да ги местиш: ⇆ мести вътрешен път, „ТП“ и „ПС“ се влачат. Панели, които попадат на път или ТП, се махат. Дължината на СН кабела е ориентировъчна (минимално покриващо дърво × 1,15).</p>
+      <div class="row" style="margin-top:8px"><button id="btnTpAdd" class="primary" type="button">+ Добави ТП</button><button id="btnGateAdd" class="primary" type="button">Посочи вход</button><button id="btnInfraReset" type="button">Върни автоматичното разполагане</button></div>
+      <p class="note">„+ Добави ТП“: кликни на картата, където да е новият трафопост. Той се брои към броя и цената на ТП. Клик върху добавен ТП го изтрива. Всеки ТП и ПС се свързват с път до входа. Където няма близък път, се прави отклонение и панелите под него се махат. Входът (зелен) по подразбиране е до ПС. При „Автоматично“ над 100 ха има втори вход в най-далечната страна. Входовете се влачат. „Посочи вход“: първият клик задава входа, следващите добавят нови. Клик върху вход го изтрива. Генерират се автоматично: периметърен път и вътрешни пътища, ТП в центровете на блокове, ПС (свързване към мрежата) в средата на най-дългата страна. Можеш да ги местиш: ⇆ мести вътрешен път, „ТП“ и „ПС“ се влачат. Панели, които попадат на път или ТП, се махат. Дължината на СН кабела е ориентировъчна (минимално покриващо дърво × 1,15).</p>
     </section>
 
     <section class="card" data-tab="energy" data-s="roof ground">
@@ -2770,6 +2770,14 @@ function finishDraw(){
 map.on("click",function(e){
   if(pick!==null){doPick(e.latlng);return}
   if(parcelMode){queryParcel(e.latlng);return}
+  if(gateMode){
+    gateMode=false;$("map").classList.remove("picking");$("btnGateAdd").textContent="Посочи вход";
+    var gs=(last&&last.plan&&last.plan.infra&&last.plan.infra.gates)||[],man=S.gatePos.some(function(x){return x});
+    var idx=man?gs.length:0;
+    S.gatePos[idx]=[e.latlng.lat,e.latlng.lng];
+    if(!man)S.gatePos.length=1;
+    S.roads.gates=man?gs.length+1:Math.max(1,S.roads.gates||1);buildForms();save();schedule(true);toast(man?"Добавен е вход.":"Входът е посочен.");return;
+  }
   if(tpAddMode){tpAddMode=false;$("map").classList.remove("picking");$("btnTpAdd").textContent="+ Добави ТП";S.tpExtra.push([e.latlng.lat,e.latlng.lng]);save();schedule(true);toast("Добавен е ТП.");return}
   if(!drawing)return;
   var ll=snapLL(e.latlng,-1,-1);
@@ -4056,7 +4064,7 @@ var SPEC_ROAD=[
   {p:"roads.perim",t:"check",l:"Периметърен път",full:true},
   {p:"roads.width",l:"Ширина на пътя (m)",min:2},
   {p:"roads.spacing",l:"Вътрешни пътища през (m), 0 = без",min:0},
-  {p:"roads.gates",t:"select",l:"Входове",num:1,full:true,o:[[0,"Автоматично (2 при над 100 ха)"],[1,"1 вход"],[2,"2 входа"]]},
+  {p:"roads.gates",t:"select",l:"Входове",num:1,full:true,o:[[0,"Автоматично (2 при над 100 ха)"],[1,"1 вход"],[2,"2 входа"],[3,"3 входа"],[4,"4 входа"]]},
   {p:"elec.tpW",l:"ТП ширина (m)",min:1,step:0.1},
   {p:"elec.tpL",l:"ТП дължина (m)",min:1,step:0.1},
   {p:"elec.tpKVA",t:"select",l:"Трафопост (kVA)",num:1,full:true,o:[[1000,"1000"],[1250,"1250"],[1600,"1600"],[2000,"2000"],[2500,"2500"],[3150,"3150"],[4000,"4000"],[5000,"5000"]]}
@@ -4168,7 +4176,13 @@ $("consFill").onclick=function(){
   buildMonths();save();finSoon();
 };
 $("btnInfraReset").onclick=function(){S.tpPos=[];S.tpExtra=[];S.gatePos=[];S.poi=null;S.roads.manual={};save();schedule(true)};
-var tpAddMode=false;
+var tpAddMode=false,gateMode=false;
+$("btnGateAdd").onclick=function(){
+  if(!last||!last.plan||!last.plan.infra){toast("Първо начертай площ за централата.");return}
+  gateMode=!gateMode;$("map").classList.toggle("picking",gateMode);
+  $("btnGateAdd").textContent=gateMode?"Кликни на картата…":"Посочи вход";
+  if(gateMode){toast(S.gatePos.some(function(x){return x})?"Кликни, където да е нов вход.":"Кликни, където е входът на терена.",4000);if(S.ui.sheet!=="peek"&&window.innerWidth<=860)setSheet("peek")}
+};
 $("btnTpAdd").onclick=function(){
   if(!last||!last.plan||!last.plan.infra){toast("Първо начертай площ за централата.");return}
   tpAddMode=!tpAddMode;$("map").classList.toggle("picking",tpAddMode);
@@ -4331,6 +4345,7 @@ function buildInfra(ctx,rects,o){
   var outer=perims.length?perims:ctx.plots,cand=[];
   outer.forEach(function(pm){for(i=0;i<pm.length;i++){var a=pm[i],b=pm[(i+1)%pm.length];cand.push({x:(a.x+b.x)/2,y:(a.y+b.y)/2})}});
   var nG=S.roads.gates||(ctx.area>1e6?2:1),gates=[];
+  S.gatePos.forEach(function(g,k){if(g&&k+1>nG)nG=k+1});
   for(i=0;i<nG;i++){
     var gp=S.gatePos[i],g=null;
     if(gp)g={x:(gp[1]-ctx.lng0)*ctx.mLng,y:(gp[0]-ctx.lat0)*ctx.mLat};
@@ -4434,6 +4449,13 @@ function drawInfra(plan,ctx){
   (f.gates||[]).forEach(function(g){
     var gm=L.marker(ll(g),{draggable:true,icon:L.divIcon({className:"gatem",html:"Вход"+(f.gates.length>1?" "+(g.i+1):""),iconSize:[48,20],iconAnchor:[-8,26]}),keyboard:false,title:"Вход: влачи за местене"}).addTo(infraGroup);
     gm.on("dragend",function(){var q=gm.getLatLng();S.gatePos[g.i]=[q.lat,q.lng];save();schedule(true)});
+    gm.on("click",function(){
+      if(f.gates.length<2){toast("Трябва да има поне един вход. Влачи го, за да го преместиш.");return}
+      if(!confirm("Да изтрия ли вход "+(g.i+1)+"?"))return;
+      while(S.gatePos.length<f.gates.length)S.gatePos.push(null);
+      f.gates.forEach(function(x,k){if(!S.gatePos[k])S.gatePos[k]=[ll(x)[0],ll(x)[1]]});
+      S.gatePos.splice(g.i,1);S.roads.gates=f.gates.length-1;buildForms();save();schedule(true);
+    });
   });
   if(f.poi){
     var pm=L.marker(ll(f.poi),{draggable:true,icon:L.divIcon({className:"poim",html:"ПС",iconSize:[30,22],iconAnchor:[15,11]}),keyboard:false}).addTo(infraGroup);
