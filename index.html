@@ -1056,8 +1056,9 @@ table.rt td:first-child{width:38%;color:#445}
       </div>
       <div class="bars-cap" id="yStatus">Метеоданните се зареждат след като начертаеш полигон.</div>
       <button id="yRetry" type="button" hidden style="margin-top:8px">Опитай пак</button>
+      <div class="tiles" id="radOut" style="margin-top:10px"></div>
       <div class="bars" id="bars" aria-label="Добив по месеци"></div>
-      <p class="note">Методът: почасови данни от Open-Meteo (ERA5) за последните 5 пълни години, модел на наклонена повърхност (Hay-Davies), температура на модулите, отражение при голям ъгъл. Тракерът е без междуредово засенчване (идеален backtracking). За изток–запад междуредовото засенчване също не е смятано. Сравнение за Варна: фиксирана 30° на юг дава 1431 kWh/kWp при 1328 по PVGIS (≈8% над него). Ако имаш PVGIS стойност, въведи я горе или смени корекцията. Безплатният API на Open-Meteo е за некомерсиално ползване.</p>
+      <p class="note">GHI е слънчевата радиация върху хоризонтална повърхност. POA е радиацията в равнината на панелите, като при тракера е по завъртането му, а при изток–запад е средно за двете страни. PR (performance ratio) е специфичният добив, разделен на POA: каква част от падналата енергия става електричество спрямо STC. Включва системните загуби, температурата, отражението и клипинга, но не и засенчването между редовете. Методът: почасови данни от Open-Meteo (ERA5) за последните 5 пълни години, модел на наклонена повърхност (Hay-Davies), температура на модулите, отражение при голям ъгъл. Тракерът е без междуредово засенчване (идеален backtracking). За изток–запад междуредовото засенчване също не е смятано. Сравнение за Варна: фиксирана 30° на юг дава 1431 kWh/kWp при 1328 по PVGIS (≈8% над него). Ако имаш PVGIS стойност, въведи я горе или смени корекцията. Безплатният API на Open-Meteo е за некомерсиално ползване.</p>
     </section>
 
 
@@ -2354,7 +2355,7 @@ function prepWeather(j,nYears,latDeg,lonDeg){
 }
 /* surf: {type:"fixed",f:[fx,fy],tilt}|{type:"track",theta,max}; loss в дял; clip = kW AC на kWp DC (0 = без) */
 function surfSeries(W,surf,loss,alb,clip){
-  var out=new Float32Array(W.n),raw=0,cl=0,b0=0.05,gam=-0.0035,fx,fy,sb,cb,px,py,mx;
+  var out=new Float32Array(W.n),raw=0,cl=0,ps=0,b0=0.05,gam=-0.0035,fx,fy,sb,cb,px,py,mx;
   if(surf.type==="fixed"){fx=surf.f[0];fy=surf.f[1];sb=Math.sin(surf.tilt);cb=Math.cos(surf.tilt)}
   if(surf.type==="track"){px=-Math.sin(surf.theta);py=Math.cos(surf.theta);mx=surf.max}
   for(var i=0;i<W.n;i++){
@@ -2366,32 +2367,34 @@ function surfSeries(W,surf,loss,alb,clip){
       if(al>mx)al=mx;else if(al<-mx)al=-mx;
       var sa=Math.sin(al);nx=px*sa;ny=py*sa;nz=Math.cos(al);c=nz;
     }
-    var ca=sx*nx+sy*ny+sz*nz,beam=0,circ=0;
+    var ca=sx*nx+sy*ny+sz*nz,beam=0,circ=0,b0r=0;
     if(ca>0.0){
       var iam=ca>0.02?Math.max(0,1-b0*(1/ca-1)):0;
-      beam=W.dni[i]*ca*iam;
+      b0r=W.dni[i]*ca;beam=b0r*iam;
       circ=W.dhi[i]*W.ai[i]*ca/Math.max(sz,0.087);
     }
     var poa=beam+circ+W.dhi[i]*(1-W.ai[i])*(1+c)/2+W.ghi[i]*alb*(1-c)/2;
     if(poa<=0)continue;
+    ps+=poa-beam+b0r;
     var tc=W.tmp[i]+poa*0.03125;
     var p=poa/1000*(1+gam*(tc-25))*(1-loss);
     if(p>0){raw+=p;if(clip>0&&p>clip)p=clip;out[i]=p;cl+=p}
   }
-  return{s:out,raw:raw,clip:cl};
+  return{s:out,raw:raw,clip:cl,poa:ps};
 }
 function yieldSpec(W,surfs,loss,alb,clip){
-  var N=W.n,ser=new Float32Array(N),raw=0,cl=0,k=surfs.length,i;
+  var N=W.n,ser=new Float32Array(N),raw=0,cl=0,poa=0,k=surfs.length,i;
   surfs.forEach(function(sf){
     var r=surfSeries(W,sf,loss,alb,clip);
     for(i=0;i<N;i++)ser[i]+=r.s[i]/k;
-    raw+=r.raw/k;cl+=r.clip/k;
+    raw+=r.raw/k;cl+=r.clip/k;poa+=r.poa/k;
   });
   var mon=new Float64Array(12);
   for(i=0;i<N;i++)mon[W.mon[i]]+=ser[i];
   var out=[],sum=0;
   for(var q=0;q<12;q++){var v=mon[q]/W.years;out.push(v);sum+=v}
-  return{spec:sum,monthly:out,series:ser,clipLoss:raw>0?1-cl/raw:0};
+  if(W.ghiY==null){var g=0;for(i=0;i<N;i++)g+=W.ghi[i];W.ghiY=g/1000/W.years}
+  return{spec:sum,monthly:out,series:ser,clipLoss:raw>0?1-cl/raw:0,poa:poa/1000/W.years,ghi:W.ghiY};
 }
 
 
@@ -2755,7 +2758,7 @@ function removeShapeLayers(){
 }
 function emptyState(){
   last=null;plans=null;$("btn3d").disabled=true;
-  drawInfra(null);setStats(null);renderCompare();renderBars(null);renderElec();recalcFin();
+  drawInfra(null);setStats(null);setRad(null);renderCompare();renderBars(null);renderElec();recalcFin();
 }
 function clearPoly(){
   if(S.prm.mode==="roof")S.facets=[];else{S.plots=[];S.plotInfo=[];S.zones=[];S.tpPos=[];S.poi=null;S.roads.manual={}}
@@ -3264,6 +3267,14 @@ function surfacesFor(p){
   if(p.mode==="fixed")return[{type:"fixed",f:f,tilt:p.beta}];
   return[{type:"fixed",f:f,tilt:p.beta},{type:"fixed",f:[-f[0],-f[1]],tilt:p.beta}];
 }
+function setRad(ghi,poa,spec){
+  var box=$("radOut");if(!box)return;
+  if(ghi==null||poa==null){box.innerHTML="";return}
+  var pr=spec!=null&&poa>0?spec/poa*100:null;
+  box.innerHTML='<div class="tile"><span>Радиация GHI</span><b>'+nf(ghi,0)+'</b><small>kWh/m² на година</small></div>'+
+    '<div class="tile"><span>В равнината (POA)</span><b>'+nf(poa,0)+'</b><small>kWh/m² на година</small></div>'+
+    '<div class="tile"><span>Performance ratio</span><b>'+(pr==null?"—":nf(pr,1)+" %")+'</b><small>добив / POA</small></div>';
+}
 function setYieldTiles(kwp,spec,isOv){
   if(spec==null){
     $("sYield").textContent="—";$("sYieldSub").innerHTML="&nbsp;";$("sSpec").textContent="—";$("sSpecSub").innerHTML="&nbsp;";
@@ -3284,12 +3295,14 @@ function refreshYield(){
       if(!W.data){p.spec=null;p.monthly=null;return}
       var key=[W.key,"roof",p.az,p.tilt,loss,clip].join("|"),y=yMemo[key];
       if(!y){var a=p.az*PI/180;y=yieldSpec(W.data,[{type:"fixed",f:[Math.sin(a),Math.cos(a)],tilt:p.beta}],loss,0.2,clip);yMemo[key]=y}
-      p.spec=y.spec*corr;p.monthly=y.monthly.map(function(v){return v*corr});p.series=y.series;p.clipLoss=y.clipLoss;
+      p.spec=y.spec*corr;p.monthly=y.monthly.map(function(v){return v*corr});p.series=y.series;p.clipLoss=y.clipLoss;p.poa=y.poa;p.ghi=y.ghi;
       E+=p.kwp*p.spec;for(var k=0;k<12;k++)mon[k]+=p.kwp*p.monthly[k];
     });
     var has=!!W.data&&R.kwp>0;
     var cw=0;R.facets.forEach(function(p){cw+=(p.clipLoss||0)*p.kwp});R.clipLoss=R.kwp>0?cw/R.kwp:0;
     setYieldTiles(R.kwp,ov>0?ov:(has?E/R.kwp:null),ov>0);
+    var pw=0;R.facets.forEach(function(p){pw+=(p.poa||0)*p.kwp});R.poa=has?pw/R.kwp:null;R.ghi=has?R.facets[0].ghi:null;
+    setRad(R.ghi,R.poa,ov>0?ov:(has?E/R.kwp:null));
     if(W.state==="ok")$("yStatus").textContent="Данни: "+W.label;
     renderBars(ov>0||!has?null:mon.map(function(v){return v/R.kwp}));
     renderCompare();renderElec();recalcFin();return;
@@ -3301,10 +3314,11 @@ function refreshYield(){
     var key=[W.key,m,p.angle.toFixed(2),p.tiltDeg,loss,clip].join("|");
     var y=yMemo[key];
     if(!y){y=yieldSpec(W.data,surfacesFor(p),loss,0.2,clip);yMemo[key]=y}
-    p.spec=y.spec*corr;p.monthly=y.monthly.map(function(v){return v*corr});p.series=y.series;p.clipLoss=y.clipLoss;
+    p.spec=y.spec*corr;p.monthly=y.monthly.map(function(v){return v*corr});p.series=y.series;p.clipLoss=y.clipLoss;p.poa=y.poa;p.ghi=y.ghi;
   });
   var cur=plans[prm.mode];
   setYieldTiles(cur.kwp,ov>0?ov:cur.spec,ov>0);
+  setRad(W.data?cur.ghi:null,W.data?cur.poa:null,ov>0?ov:cur.spec);
   if(W.state==="ok")$("yStatus").textContent="Данни: "+W.label;
   renderBars(ov>0?null:cur.monthly);
   renderCompare();renderElec();recalcFin();
@@ -4502,6 +4516,11 @@ function reportHTML(mapOk){
   ];
   if(!roof&&S.zones.length)rows.push(["Забранени зони",S.zones.length+" бр., "+nf(last.ctx.zoneArea/10000,2)+" ха"]);
   if(!roof)rows.push(["Ъгъл на редовете / стъпка",nf(last.plan.angle,1)+"° / "+nf(last.plan.pitch,2)+" m"]);
+  var rp=roof?last:last.plan;
+  if(W.data&&rp.ghi!=null){
+    rows.push(["Слънчева радиация GHI / POA",nf(rp.ghi,0)+" / "+nf(rp.poa,0)+" kWh/m² на година"]);
+    if(E&&E.spec)rows.push(["Performance ratio (по модела)",nf(E.spec/rp.poa*100,1)+" %"]);
+  }
   if(E&&E.annual!=null)rows.push(["Годишен добив",nf(E.annual/1000,E.annual<1e5?1:0)+" MWh ("+nf(E.spec,0)+" kWh/kWp)"]);
   rows.push(["Инвертори",nf(E.nInv)+" × "+inv.name+" ("+(E.acKW>=1000?nf(E.acKW/1000,2)+" MW":nf(E.acKW)+" kW")+" AC, DC/AC "+nf(S.elec.ratio,2)+")"]);
   var f=E.infra;
