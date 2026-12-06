@@ -799,6 +799,12 @@ html.light .basectl.open .bctog{background:#0a6fc2;color:#fff}
 .lib .item button:first-child{flex:1;text-align:left;font-size:13px}
 .lib .item.on button:first-child{border-color:var(--accent);color:var(--accent)}
 details summary{cursor:pointer;color:var(--accent);font-size:13px}
+details.more{grid-column:1/3;margin-top:10px;border-top:1px dashed var(--line);padding-top:8px}
+details.more>summary{font-weight:600;list-style:none;user-select:none}
+details.more>summary::-webkit-details-marker{display:none}
+details.more>summary::before{content:"▸ ";display:inline-block;transition:transform .15s}
+details.more[open]>summary::before{content:"▾ "}
+details.more>.grid2{margin-top:8px}
 .check{flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-size:13px}
 .check input{width:auto;accent-color:var(--accent)}
 ol.steps{margin:8px 0 0;padding-left:18px;font-size:13px;color:var(--muted)}
@@ -1151,26 +1157,34 @@ table.rt td:first-child{width:38%;color:#445}
         <label class="only" data-m="fixed ew track">Панели по височина на маса<input id="nrows" type="number" step="1" min="1" max="8"></label>
         <label class="only" data-m="fixed ew"><span id="tiltLbl">Наклон (°)</span><input id="tilt" type="number" step="any" min="0" max="60"></label>
         <label class="only" data-m="track">GCR (покритие на терена)<input id="gcr" type="number" step="any" min="0.1" max="0.9"></label>
-        <label class="only" data-m="ew">Проход между двойките (m)<input id="ewgap" type="number" step="any" min="0"></label>
         <label>Отстъп от границата (m)<input id="margin" type="number" step="any" min="0"></label>
         <label class="only" data-m="roof">Височина на стрехата (m)<input id="eave" type="number" step="any" min="0"></label>
-        <label>Междина по ширина (mm)<input id="gu" type="number" step="any" min="0"></label>
-        <label>Междина по височина (mm)<input id="gv" type="number" step="any" min="0"></label>
-        <label class="only" data-m="fixed ew track">Стъпка на редовете (m), празно = авто<input id="pitch" type="number" step="any" min="0" placeholder="авто"></label>
-        <label class="only" data-m="fixed ew track">Ъгъл на редовете (°)<input id="angle" type="number" step="any"></label>
       </div>
-      <label class="check only" data-m="fixed ew track" style="margin-top:10px"><input id="auto" type="checkbox"> Автоматичен ъгъл за най-много панели</label>
+      <details class="more" id="moreMount">
+        <summary>Още настройки</summary>
+        <div class="grid2">
+          <label class="only" data-m="ew">Проход между двойките (m)<input id="ewgap" type="number" step="any" min="0"></label>
+          <label class="only" data-m="fixed ew track">Стъпка на редовете (m), празно = авто<input id="pitch" type="number" step="any" min="0" placeholder="авто"></label>
+          <label class="only" data-m="fixed ew track">Ъгъл на редовете (°)<input id="angle" type="number" step="any"></label>
+          <label>Междина по ширина (mm)<input id="gu" type="number" step="any" min="0"></label>
+          <label>Междина по височина (mm)<input id="gv" type="number" step="any" min="0"></label>
+        </div>
+        <label class="check only" data-m="fixed ew track" style="margin-top:10px"><input id="auto" type="checkbox"> Автоматичен ъгъл за най-много панели</label>
+      </details>
       <p class="note">Ъгъл 0° = редове изток–запад. Ъгъл 90° = редове север–юг. При наклон, изток–запад и тракер автоматичният ъгъл остава в ±20° от основната посока. Авто стъпката при наклон е без засенчване на 21 декември в 12:00.</p>
     </section>
 
     <section class="card" data-tab="yield">
       <h2>Метеоданни, загуби и добив</h2>
-      <div class="grid2">
-        <label>Системни загуби (%)<input id="loss" type="number" step="any" min="0" max="60"></label>
-        <label>Корекция на добива (%)<input id="corr" type="number" step="any" min="-50" max="50"></label>
-        <label style="grid-column:1/3">Собствен специфичен добив, kWh/kWp (празно = от метеоданните)<input id="yover" type="number" step="any" min="0" placeholder="авто"></label>
-      </div>
-      <div class="grid2" id="fSrc" style="margin-top:8px"></div>
+      <div class="grid2" id="fSrc"></div>
+      <details class="more" id="moreYield">
+        <summary>Още настройки</summary>
+        <div class="grid2">
+          <label>Системни загуби (%)<input id="loss" type="number" step="any" min="0" max="60"></label>
+          <label>Корекция на добива (%)<input id="corr" type="number" step="any" min="-50" max="50"></label>
+          <label style="grid-column:1/3">Собствен специфичен добив, kWh/kWp (празно = от метеоданните)<input id="yover" type="number" step="any" min="0" placeholder="авто"></label>
+        </div>
+      </details>
       <div class="bars-cap" id="yStatus">Метеоданните се зареждат след като начертаеш полигон.</div>
       <button id="yRetry" type="button" hidden style="margin-top:8px">Опитай пак</button>
       <div class="tiles" id="radOut" style="margin-top:10px"></div>
@@ -4373,59 +4387,67 @@ var SPEC_INV=[
 ];
 var SPEC_ROAD=[
   {p:"roads.perim",t:"check",l:"Периметърен път",full:true},
-  {p:"roads.width",l:"Ширина на пътя (m)",min:2},
+  {p:"roads.width",adv:1,l:"Ширина на пътя (m)",min:2},
   {p:"roads.spacing",l:"Вътрешни пътища през (m), 0 = без",min:0},
-  {p:"roads.dir",t:"select",l:"Посока на вътрешните пътища",full:true,o:[["edge","Успоредно на най-дългата граница"],["rows","Перпендикулярно на редовете"]]},
+  {p:"roads.dir",adv:1,t:"select",l:"Посока на вътрешните пътища",full:true,o:[["edge","Успоредно на най-дългата граница"],["rows","Перпендикулярно на редовете"]]},
   {p:"roads.gates",t:"select",l:"Входове",num:1,full:true,o:[[0,"Автоматично (2 при над 100 ха)"],[1,"1 вход"],[2,"2 входа"],[3,"3 входа"],[4,"4 входа"]]},
-  {p:"elec.tpW",l:"ТП ширина (m)",min:1,step:0.1},
-  {p:"elec.tpL",l:"ТП дължина (m)",min:1,step:0.1},
+  {p:"elec.tpW",adv:1,l:"ТП ширина (m)",min:1,step:0.1},
+  {p:"elec.tpL",adv:1,l:"ТП дължина (m)",min:1,step:0.1},
   {p:"elec.tpKVA",t:"select",l:"Трафопост (kVA)",num:1,full:true,o:[[1000,"1000"],[1250,"1250"],[1600,"1600"],[2000,"2000"],[2500,"2500"],[3150,"3150"],[4000,"4000"],[5000,"5000"]]}
 ];
 var SPEC_CONS=[
   {p:"cons.pDay",l:"Дневна цена (EUR/kWh)",min:0,step:0.005},
   {p:"cons.pNight",l:"Нощна цена (EUR/kWh)",min:0,step:0.005},
   {p:"cons.pExp",l:"Цена на излишъка (EUR/kWh)",min:0,step:0.005},
-  {p:"cons.profile",t:"select",l:"Профил на денонощието",o:[["flat","Равномерен (24 ч)"],["day","Дневен (офис, производство)"],["home","Домакинство"]]},
-  {p:"cons.nf",l:"Нощна тарифа от (час)",min:0},
-  {p:"cons.nt",l:"Нощна тарифа до (час)",min:0}
+  {p:"cons.profile",adv:1,t:"select",l:"Профил на денонощието",o:[["flat","Равномерен (24 ч)"],["day","Дневен (офис, производство)"],["home","Домакинство"]]},
+  {p:"cons.nf",adv:1,l:"Нощна тарифа от (час)",min:0},
+  {p:"cons.nt",adv:1,l:"Нощна тарифа до (час)",min:0}
 ];
 var SPEC_SRC=[{p:"prm.prOn",t:"check",l:"Добив по зададен performance ratio",full:true},{p:"prm.bif",t:"check",l:"Двулицеви панели (PR 88%)",full:true,s:"ground utility"},{p:"prm.prT",l:"PR (%)",min:50,step:0.5},{p:"src",t:"select",l:"Източник на радиацията",full:true,o:[["pvgis","PVGIS-SARAH3 (JRC), сателитни данни 2005–2023"],["nasa","NASA POWER (CERES/MERRA-2), 2005–2023"],["om","Open-Meteo (ERA5), последните 5 години"]]}];
-var SPEC_TERR=[{p:"terr.view",t:"check",l:"Само терен: без панели и обекти",full:true},{p:"terr.vslope",t:"check",l:"Цветове по наклон",full:true},{p:"terr.cont",t:"check",l:"Хоризонтали",full:true},{p:"terr.ci",t:"select",num:1,l:"Хоризонтали през",full:true,o:[[0,"Автоматично"],[0.5,"0,5 m"],[1,"1 m"],[2,"2 m"],[5,"5 m"],[10,"10 m"],[20,"20 m"]]},{p:"terr.show",t:"check",l:"Покажи наклона на картата",full:true},{p:"terr.exag",t:"select",num:1,l:"Преувеличение на релефа в 3D",full:true,o:[[1,"1× (реален)"],[1.5,"1,5×"],[2,"2×"],[2.5,"2,5×"],[3,"3×"]]},{p:"terr.excl",t:"check",l:"Без панели над максималния наклон",full:true},{p:"terr.max",l:"Максимален наклон (%)",min:1,step:0.5},{p:"terr.on3d",t:"check",l:"Релеф в 3D",full:true},{p:"terr.yld",t:"check",l:"Отчитай наклона на терена в добива",full:true}];
-var SPEC_SS=[{p:"ss.on",t:"check",l:"Собствена подстанция СН/ВН",full:true},{p:"ss.hv",when:function(){return S.ss.on},t:"select",num:1,l:"ВН (kV)",o:[[110,"110"],[220,"220"],[400,"400"]]},{p:"ss.mv",t:"select",num:1,l:"СН (kV)",o:[[10,"10"],[20,"20"],[35,"35"]]},{p:"ss.mva",when:function(){return S.ss.on},l:"Трансформатор (MVA), 0 = авто",min:0},{p:"ss.nTr",when:function(){return S.ss.on},t:"select",num:1,l:"Брой трансформатори",o:[[0,"Авто"],[1,"1"],[2,"2"],[3,"3"]]},{p:"ss.w",when:function(){return S.ss.on},l:"Двор ширина (m)",min:10},{p:"ss.l",when:function(){return S.ss.on},l:"Двор дължина (m)",min:10}];
+var SPEC_TERR=[{p:"terr.view",t:"check",l:"Само терен: без панели и обекти",full:true},{p:"terr.vslope",adv:1,t:"check",l:"Цветове по наклон",full:true},{p:"terr.cont",adv:1,t:"check",l:"Хоризонтали",full:true},{p:"terr.ci",adv:1,t:"select",num:1,l:"Хоризонтали през",full:true,o:[[0,"Автоматично"],[0.5,"0,5 m"],[1,"1 m"],[2,"2 m"],[5,"5 m"],[10,"10 m"],[20,"20 m"]]},{p:"terr.show",adv:1,t:"check",l:"Покажи наклона на картата",full:true},{p:"terr.exag",adv:1,t:"select",num:1,l:"Преувеличение на релефа в 3D",full:true,o:[[1,"1× (реален)"],[1.5,"1,5×"],[2,"2×"],[2.5,"2,5×"],[3,"3×"]]},{p:"terr.excl",t:"check",l:"Без панели над максималния наклон",full:true},{p:"terr.max",l:"Максимален наклон (%)",min:1,step:0.5},{p:"terr.on3d",adv:1,t:"check",l:"Релеф в 3D",full:true},{p:"terr.yld",t:"check",l:"Отчитай наклона на терена в добива",full:true}];
+var SPEC_SS=[{p:"ss.on",t:"check",l:"Собствена подстанция СН/ВН",full:true},{p:"ss.hv",when:function(){return S.ss.on},t:"select",num:1,l:"ВН (kV)",o:[[110,"110"],[220,"220"],[400,"400"]]},{p:"ss.mv",t:"select",num:1,l:"СН (kV)",o:[[10,"10"],[20,"20"],[35,"35"]]},{p:"ss.mva",adv:1,when:function(){return S.ss.on},l:"Трансформатор (MVA), 0 = авто",min:0},{p:"ss.nTr",adv:1,when:function(){return S.ss.on},t:"select",num:1,l:"Брой трансформатори",o:[[0,"Авто"],[1,"1"],[2,"2"],[3,"3"]]},{p:"ss.w",adv:1,when:function(){return S.ss.on},l:"Двор ширина (m)",min:10},{p:"ss.l",adv:1,when:function(){return S.ss.on},l:"Двор дължина (m)",min:10}];
 var SPEC_SELL=[{p:"fin.sellP",l:"Цена на продадената енергия (EUR/MWh)",min:0,full:true}];
 var SPEC_BAT=[
   {p:"bat.on",t:"check",l:"Добави батерия",full:true},
   {p:"bat.cap",l:"Капацитет (kWh)",min:0},
   {p:"bat.pwr",l:"Мощност (kW)",min:0},
-  {p:"bat.eta",l:"Ефективност цикъл (%)",min:50},
-  {p:"bat.life",l:"Живот (години)",min:1},
+  {p:"bat.eta",adv:1,l:"Ефективност цикъл (%)",min:50},
+  {p:"bat.life",adv:1,l:"Живот (години)",min:1},
   {p:"bat.cost",l:"Цена (EUR/kWh)",min:0},
   {p:"bat.mode",t:"select",l:"Режим",s:"roof ground",o:[["self","Собствено потребление"],["arb","Арбитраж ден/нощ"],["both","И двата"]]},
   {p:"bat.buy",l:"Цена при зареждане (EUR/MWh)",min:0,s:"utility"},
   {p:"bat.sell",l:"Цена при разреждане (EUR/MWh)",min:0,s:"utility"},
-  {p:"bat.cyc",l:"Цикъла на ден",min:0,step:0.1,s:"utility"}
+  {p:"bat.cyc",adv:1,l:"Цикъла на ден",min:0,step:0.1,s:"utility"}
 ];
 var SPEC_FIN=[
   {p:"fin.pvEurWp",l:"PV: модули и монтаж (EUR/Wp)",min:0,step:0.01},
-  {p:"fin.adTrk",l:"Добавка за тракер (EUR/Wp)",min:0,step:0.01},
-  {p:"fin.adEw",l:"Добавка за изток–запад (EUR/Wp)",min:0,step:0.01},
+  {p:"fin.adTrk",adv:1,l:"Добавка за тракер (EUR/Wp)",min:0,step:0.01},
+  {p:"fin.adEw",adv:1,l:"Добавка за изток–запад (EUR/Wp)",min:0,step:0.01},
   {p:"fin.invEurKW",l:"Инвертори (EUR/kW AC)",min:0},
-  {p:"fin.tpEurKVA",l:"Трафопостове (EUR/kVA)",min:0,s:"utility"},
-  {p:"fin.roadEurM",l:"Пътища (EUR/m)",min:0,s:"utility"},
-  {p:"fin.mvEurM",l:"СН кабел (EUR/m)",min:0,s:"utility"},
-  {p:"fin.ssEurMVA",l:"Подстанция (EUR/MVA)",min:0,s:"utility"},
-  {p:"fin.otherPct",l:"Други и непредвидени (%)",min:0},
+  {p:"fin.tpEurKVA",adv:1,l:"Трафопостове (EUR/kVA)",min:0,s:"utility"},
+  {p:"fin.roadEurM",adv:1,l:"Пътища (EUR/m)",min:0,s:"utility"},
+  {p:"fin.mvEurM",adv:1,l:"СН кабел (EUR/m)",min:0,s:"utility"},
+  {p:"fin.ssEurMVA",adv:1,l:"Подстанция (EUR/MVA)",min:0,s:"utility"},
+  {p:"fin.otherPct",adv:1,l:"Други и непредвидени (%)",min:0},
   {p:"fin.opexKwp",l:"OPEX (EUR/kWp на година)",min:0},
-  {p:"fin.landHa",l:"Аренда (EUR/ха на година)",min:0,s:"utility"},
-  {p:"fin.batOpexPct",l:"OPEX батерия (% от цената)",min:0},
-  {p:"fin.deg",l:"Деградация (%/г)",min:0,step:0.05},
-  {p:"fin.esc",l:"Ръст на цената (%/г)",step:0.1},
-  {p:"fin.infl",l:"Инфлация на OPEX (%/г)",step:0.1},
+  {p:"fin.landHa",adv:1,l:"Аренда (EUR/ха на година)",min:0,s:"utility"},
+  {p:"fin.batOpexPct",adv:1,l:"OPEX батерия (% от цената)",min:0},
+  {p:"fin.deg",adv:1,l:"Деградация (%/г)",min:0,step:0.05},
+  {p:"fin.esc",adv:1,l:"Ръст на цената (%/г)",step:0.1},
+  {p:"fin.infl",adv:1,l:"Инфлация на OPEX (%/г)",step:0.1},
   {p:"fin.disc",l:"Дисконт (%)",min:0,step:0.1},
   {p:"fin.life",l:"Срок на анализа (години)",min:1}
 ];
+var MORE={};try{MORE=JSON.parse(localStorage.getItem("pvplaner.more")||"{}")}catch(e){}
+function moreBox(box,id){
+  var d=document.createElement("details");d.className="more";if(MORE[id])d.open=true;
+  d.innerHTML='<summary>Още настройки</summary><div class="grid2"></div>';
+  d.addEventListener("toggle",function(){MORE[id]=d.open;try{localStorage.setItem("pvplaner.more",JSON.stringify(MORE))}catch(e){}});
+  return d.lastChild;
+}
+["moreMount","moreYield"].forEach(function(id){var d=document.getElementById(id);if(!d)return;if(MORE[id])d.open=true;d.addEventListener("toggle",function(){MORE[id]=d.open;try{localStorage.setItem("pvplaner.more",JSON.stringify(MORE))}catch(e){}})});
 function buildForm(boxId,specs){
-  var box=$(boxId);box.innerHTML="";
+  var box=$(boxId);box.innerHTML="";var adv=null;
   specs.forEach(function(sp){
     var lab=document.createElement("label"),el,v=getP(sp.p);
     if(sp.full)lab.style.gridColumn="1/3";
@@ -4446,8 +4468,9 @@ function buildForm(boxId,specs){
       lab.appendChild(span);lab.appendChild(el);
     }
     el.setAttribute("data-path",sp.p);if(sp.num)el.setAttribute("data-num","1");
-    box.appendChild(lab);
+    if(sp.adv){if(!adv)adv=moreBox(box,boxId);adv.appendChild(lab)}else box.appendChild(lab);
   });
+  if(adv)box.appendChild(adv.parentNode);
 }
 function buildMonths(){
   var box=$("consGrid");box.innerHTML="";
