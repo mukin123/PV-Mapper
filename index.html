@@ -1018,6 +1018,13 @@ table.rt td:first-child{width:38%;color:#445}
     </section>
 
     <section class="card" data-tab="terrain" data-m="fixed ew track">
+      <h2>Релеф</h2>
+      <div class="grid2" id="fTerr"></div>
+      <p class="note" id="terrInfo"></p>
+      <p class="note">Релефът е от безплатен модел на терена (AWS Terrain Tiles: SRTM, Copernicus и EU-DEM), с разделителна способност около 30 m в България. Показва общите наклони, не и малки дерета или насипи. Наклонът е максималният във всяка посока. „Без панели над максималния наклон“ маха масите, чийто център или ъгъл попада на по-стръмно място. Ориентировъчни граници: тракер около 10–15%, фиксирана конструкция около 20–25%. Провери с производителя.</p>
+    </section>
+
+    <section class="card" data-tab="terrain" data-m="fixed ew track">
       <h2>Петна и забранени зони</h2>
       <div id="shapeList"></div>
       <div class="grid2" style="margin-top:8px">
@@ -2314,7 +2321,7 @@ S.roads={perim:true,width:4,spacing:150,manual:{},gates:0};
 S.cons={m:[1500,1400,1300,1200,1200,1300,1500,1500,1200,1200,1400,1600],pDay:0.15,pNight:0.09,pExp:0.05,profile:"day",nf:22,nt:6};
 S.bat={on:false,cap:200,pwr:100,eta:90,life:12,cost:300,mode:"both",buy:50,sell:120,cyc:1};
 S.fin={pvEurWp:0.65,adTrk:0.08,adEw:0.03,invEurKW:55,tpEurKVA:45,roadEurM:30,mvEurM:60,otherPct:8,opexKwp:12,landHa:0,batOpexPct:2,deg:0.5,esc:2,infl:2,disc:6,life:25,sellP:70};
-S.tpPos=[];S.tpExtra=[];S.gatePos=[];S.poi=null;S.plots=[];S.plotInfo=[];S.zones=[];S.pname="";
+S.terr={show:false,max:15,excl:false,on3d:true};S.tpPos=[];S.tpExtra=[];S.gatePos=[];S.poi=null;S.plots=[];S.plotInfo=[];S.zones=[];S.pname="";
 try{
   var raw=JSON.parse(localStorage.getItem(KEY)||"null");
   if(raw){
@@ -2322,7 +2329,7 @@ try{
     if(raw.src)S.src=raw.src;
     if(raw.tab)S.tab={proj:"terrain",elec:"energy"}[raw.tab]||raw.tab;
     if(Array.isArray(raw.invLib)&&raw.invLib.length)S.invLib=raw.invLib;
-    ["elec","cons","bat","fin"].forEach(function(k){if(raw[k])S[k]=Object.assign({},S[k],raw[k])});
+    ["elec","cons","bat","fin","terr"].forEach(function(k){if(raw[k])S[k]=Object.assign({},S[k],raw[k])});
     if(raw.roads)S.roads=Object.assign({},S.roads,raw.roads);
     if(!S.roads.manual||Array.isArray(S.roads.manual))S.roads.manual={};
     if(Array.isArray(raw.tpPos))S.tpPos=raw.tpPos;
@@ -2812,7 +2819,7 @@ function removeShapeLayers(){
 }
 function emptyState(){
   last=null;plans=null;$("btn3d").disabled=true;
-  drawInfra(null);setStats(null);setRad(null);renderCompare();renderBars(null);renderElec();recalcFin();
+  drawInfra(null);if(slopeLayer){map.removeLayer(slopeLayer);slopeLayer=null}setStats(null);setRad(null);renderCompare();renderBars(null);renderElec();recalcFin();
 }
 function clearPoly(){
   if(S.prm.mode==="roof")S.facets=[];else{S.plots=[];S.plotInfo=[];S.zones=[];S.tpPos=[];S.poi=null;S.roads.manual={}}
@@ -3103,7 +3110,7 @@ function planMode(mode,ctx,final,single){
   var offs=[[0,0]];
   if(final&&!single){offs=[];for(var a1=0;a1<4;a1++)for(var b1=0;b1<4;b1++)offs.push([a1/4,b1/4])}
   var res=layoutAll(ctx.plots,angle*PI/180,g,offs);
-  var perRect=(mode==="ew"?2:1)*n,rects=res.rects,infra=null;
+  var perRect=(mode==="ew"?2:1)*n,rects=slopeFilter(ctx,res.rects,{c:res.c,s:res.s,du:du,fp:fp}),infra=null;
   if(S.sys==="utility"){infra=buildInfra(ctx,rects,{c:res.c,s:res.s,du:du,fp:fp,perRect:perRect,wp:pan.wp,cur:cur});rects=infra.rects}
   var count=rects.length*perRect;
   var inv0=curInv(),nInv=Math.max(1,Math.ceil(count*pan.wp/1000/(inv0.kw*S.elec.ratio)));
@@ -3125,7 +3132,7 @@ function calc(final){
   drawPlan(cur,ctx);drawInfra(cur,ctx);
   last={plan:cur,ctx:ctx};
   $("btn3d").disabled=false;
-  setStats(cur,ctx);renderElec();
+  setStats(cur,ctx);renderElec();if(final&&(S.terr.show||S.terr.excl))setTimeout(renderSlope,0);else if(!S.terr.show&&slopeLayer){map.removeLayer(slopeLayer);slopeLayer=null}
   if(final){
     plans={};plans[prm.mode]=cur;
     if(full)MODES.forEach(function(m){if(m!==prm.mode)plans[m]=planMode(m,ctx,true)});
@@ -3762,6 +3769,14 @@ function build3D(){
   var mnx=1e9,mxx=-1e9,mny=1e9,mxy=-1e9;
   pts.forEach(function(p){mnx=Math.min(mnx,p.x);mxx=Math.max(mxx,p.x);mny=Math.min(mny,p.y);mxy=Math.max(mxy,p.y)});
   var ox=(mnx+mxx)/2,oy=(mny+mxy)/2,R=Math.max(roof?8:12,Math.max(mxx-mnx,mxy-mny)/2);
+  /* релеф */
+  var TER=!roof&&S.terr.on3d&&demReady(ctx),base=0;
+  if(!roof&&S.terr.on3d&&!TER)demLoad(ctx,function(ok){if(ok&&V3&&!$("v3d").hidden)build3D()});
+  if(TER){
+    base=1e9;var hb=R*1.7+10;
+    for(var bi=0;bi<=24;bi++)for(var bj=0;bj<=24;bj++)base=Math.min(base,elevXY(ctx,ox-hb+2*hb*bi/24,oy-hb+2*hb*bj/24));
+  }
+  var H=TER?function(x,y){return elevXY(ctx,x,y)-base}:function(){return 0};
   var renderer=new THREE.WebGLRenderer({antialias:!LITE,logarithmicDepthBuffer:true,powerPreference:LITE?"low-power":"default"});
   renderer.outputEncoding=THREE.sRGBEncoding;
   renderer.setPixelRatio(LITE?1:Math.min(window.devicePixelRatio||1,2));renderer.setSize(w,h);
@@ -3775,15 +3790,21 @@ function build3D(){
   ground.rotation.x=-PI/2;ground.receiveShadow=true;scene.add(ground);
   var site=null;
   if(!roof){
+    function dens(pp,lift){
+      var out=[];
+      for(var k=0;k<pp.length;k++){var a=pp[k],b=pp[(k+1)%pp.length],L0=Math.hypot(b.x-a.x,b.y-a.y),ns=TER?Math.max(1,Math.ceil(L0/8)):1;
+        for(var q=0;q<ns;q++){var x=a.x+(b.x-a.x)*q/ns,y=a.y+(b.y-a.y)*q/ns;out.push(new THREE.Vector3(x-ox,H(x,y)+lift,-(y-oy)))}}
+      return out;
+    }
     site=new THREE.Group();
     ctx.plots.forEach(function(pp){
       var sm0=new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(pp.map(function(p){return new THREE.Vector2(p.x-ox,p.y-oy)}))),new THREE.MeshStandardMaterial({color:0x9aa986,roughness:1}));
-      sm0.rotation.x=-PI/2;sm0.position.y=0.03;sm0.receiveShadow=true;site.add(sm0);
-      var lp=pp.map(function(p){return new THREE.Vector3(p.x-ox,0.12,-(p.y-oy))});
+      sm0.rotation.x=-PI/2;sm0.position.y=0.03;sm0.receiveShadow=true;if(!TER)site.add(sm0);
+      var lp=dens(pp,0.25);
       scene.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(lp),new THREE.LineBasicMaterial({color:0xffb703})));
     });
     ctx.zones.forEach(function(pp){
-      var lp=pp.map(function(p){return new THREE.Vector3(p.x-ox,0.14,-(p.y-oy))});
+      var lp=dens(pp,0.3);
       scene.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(lp),new THREE.LineBasicMaterial({color:0xff4d4d})));
     });
     scene.add(site);
@@ -3793,18 +3814,23 @@ function build3D(){
       var tpMat=new THREE.MeshStandardMaterial({color:0xe4ded2,roughness:.8}),tpRoof=new THREE.MeshStandardMaterial({color:0xb5179e,roughness:.6});
       inf.tps.forEach(function(t){
         var g1=new THREE.Mesh(new THREE.BoxGeometry(S.elec.tpW,2.6,S.elec.tpL),tpMat);
-        g1.position.set(t.x-ox,1.3,-(t.y-oy));g1.rotation.y=ang;g1.castShadow=true;g1.receiveShadow=true;scene.add(g1);
+        var th0=H(t.x,t.y);g1.position.set(t.x-ox,th0+1.3,-(t.y-oy));g1.rotation.y=ang;g1.castShadow=true;g1.receiveShadow=true;scene.add(g1);
         var r1=new THREE.Mesh(new THREE.BoxGeometry(S.elec.tpW+0.3,0.15,S.elec.tpL+0.3),tpRoof);
-        r1.position.set(t.x-ox,2.67,-(t.y-oy));r1.rotation.y=ang;r1.castShadow=true;scene.add(r1);
+        r1.position.set(t.x-ox,th0+2.67,-(t.y-oy));r1.rotation.y=ang;r1.castShadow=true;scene.add(r1);
         var lc=document.createElement("canvas");lc.width=256;lc.height=96;var lx=lc.getContext("2d");lx.fillStyle="rgba(181,23,158,.9)";lx.fillRect(0,0,256,96);lx.fillStyle="#fff";lx.font="bold 56px sans-serif";lx.textAlign="center";lx.textBaseline="middle";lx.fillText("ТП"+(t.i+1),128,52);
-        var lb=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(lc),depthTest:false}));lb.renderOrder=11;var ls=Math.max(6,R/25);lb.scale.set(ls,ls*.375,1);lb.position.set(t.x-ox,3+ls*.4,-(t.y-oy));scene.add(lb);
+        var lb=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(lc),depthTest:false}));lb.renderOrder=11;var ls=Math.max(6,R/25);lb.scale.set(ls,ls*.375,1);lb.position.set(t.x-ox,th0+3+ls*.4,-(t.y-oy));scene.add(lb);
       });
       var rdMat=new THREE.MeshStandardMaterial({color:0xb9a37c,roughness:1,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
       function road(a,b){
         var dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);if(len<0.5)return;
-        var m1=new THREE.Mesh(new THREE.PlaneGeometry(len,S.roads.width),rdMat);
-        m1.rotation.x=-PI/2;m1.rotation.z=Math.atan2(dy,dx);
-        m1.position.set((a.x+b.x)/2-ox,0.07,-((a.y+b.y)/2-oy));m1.receiveShadow=true;scene.add(m1);
+        var ns=TER?Math.max(1,Math.ceil(len/8)):1,nx=-dy/len*S.roads.width/2,ny=dx/len*S.roads.width/2,pos=[],idx=[];
+        for(var q=0;q<=ns;q++){
+          var x=a.x+dx*q/ns,y=a.y+dy*q/ns;
+          [[x+nx,y+ny],[x-nx,y-ny]].forEach(function(pq){pos.push(pq[0]-ox,H(pq[0],pq[1])+0.12,-(pq[1]-oy))});
+          if(q<ns){var b0=q*2;idx.push(b0,b0+1,b0+2,b0+1,b0+3,b0+2)}
+        }
+        var gg=new THREE.BufferGeometry();gg.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));gg.setIndex(idx);gg.computeVertexNormals();
+        var m1=new THREE.Mesh(gg,rdMat);m1.material.side=THREE.DoubleSide;m1.receiveShadow=true;scene.add(m1);
       }
       inf.roads.forEach(function(r){road(r.a,r.b)});
       inf.perims.forEach(function(pm){for(var k=0;k<pm.length;k++)road(pm[k],pm[(k+1)%pm.length])});
@@ -3878,13 +3904,15 @@ function build3D(){
     }
     var nr=Math.min(cnt,Math.floor((tm?TCAP:PCAP)/per)),total=nr*per,VS=new THREE.Vector3();
     mesh=new THREE.InstancedMesh(geo,mat,Math.max(1,total));mesh.frustumCulled=false;
+    var hc=new Float32Array(Math.max(1,total)).fill(NaN);
     var th=d2r(M.angle),c2=Math.cos(th),s2=Math.sin(th);
     var U2=new THREE.Vector3(c2,0,-s2),Vd2=new THREE.Vector3(-s2,0,-c2);
     var cb2=Math.cos(M.beta),sb2=Math.sin(M.beta),axisH=1.6,h0=M.mode==="ew"?0.6:0.8;
     var put=function(i,u,v,ht,N,Z,sx){
       var x=u*c2-v*s2,y=u*s2+v*c2;
       VS.copy(U2).multiplyScalar(sx||1);
-      mtx.makeBasis(VS,N,Z);mtx.setPosition(x-ox,ht,-(y-oy));mesh.setMatrixAt(i,mtx);
+      if(hc[i]!==hc[i])hc[i]=H(x,y);
+      mtx.makeBasis(VS,N,Z);mtx.setPosition(x-ox,ht+hc[i],-(y-oy));mesh.setMatrixAt(i,mtx);
     };
     if(M.mode!=="track"){
       var halves=M.mode==="ew"?2:1,i2=0,Ns=[],Zs=[];
@@ -3970,16 +3998,29 @@ function build3D(){
   window.addEventListener("resize",V3.onr);
   applySun();
   var me=V3;
+  /* мрежа на терена: локални x,y около (cx,cy), височина по DEM */
+  function terrGeo(wm,hm,cx,cy){
+    var seg=LITE?96:180,gg=new THREE.PlaneGeometry(wm,hm,seg,seg),p=gg.attributes.position;
+    for(var k=0;k<p.count;k++){var x=p.getX(k)+cx,y=p.getY(k)+cy;p.setXYZ(k,x,y,H(x+ox,y+oy))}
+    p.needsUpdate=true;gg.computeVertexNormals();return gg;
+  }
+  if(TER)note+="Релеф: модел на терена около 30 m. ";
   loadSatellite(ctx,ox,oy,R*1.7+10,function(res){
     if(V3!==me)return;
-    if(!res){$("v3note").textContent=note+"Сателитното изображение не се зареди.";if(me.onSat)me.onSat(false);return}
+    if(!res){
+      if(TER){
+        var hb2=R*1.7+10,tg=terrGeo(2*hb2,2*hb2,0,0);
+        var tm=new THREE.Mesh(tg,new THREE.MeshStandardMaterial({color:0x8f9c78,roughness:1}));tm.rotation.x=-PI/2;tm.receiveShadow=true;scene.add(tm);
+      }
+      $("v3note").textContent=note+"Сателитното изображение не се зареди.";if(me.onSat)me.onSat(false);return;
+    }
     var tex=new THREE.CanvasTexture(res.canvas);tex.encoding=THREE.sRGBEncoding;tex.anisotropy=8;
     var wm=(res.b.e-res.b.w)*ctx.mLng,hm=(res.b.n-res.b.s)*ctx.mLat;
     var cx=((res.b.e+res.b.w)/2-ctx.lng0)*ctx.mLng-ox,cy=((res.b.n+res.b.s)/2-ctx.lat0)*ctx.mLat-oy;
-    var sm=new THREE.Mesh(new THREE.PlaneGeometry(wm,hm),new THREE.MeshStandardMaterial({map:tex,roughness:1,metalness:0,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));
-    sm.rotation.x=-PI/2;sm.position.set(cx,0.05,-cy);sm.receiveShadow=true;scene.add(sm);
+    var sm=new THREE.Mesh(TER?terrGeo(wm,hm,cx,cy):new THREE.PlaneGeometry(wm,hm),new THREE.MeshStandardMaterial({map:tex,roughness:1,metalness:0,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));
+    sm.rotation.x=-PI/2;sm.position.set(TER?0:cx,0.05,TER?0:-cy);sm.receiveShadow=true;scene.add(sm);
     me.sat=sm;
-    var on=$("v3sat").checked;sm.visible=on;if(me.site)me.site.visible=!on;
+    var on=$("v3sat").checked||TER;sm.visible=on;if(me.site)me.site.visible=!on;
     $("v3note").textContent=note;
     if(me.onSat)me.onSat(true);
   });
@@ -4078,6 +4119,7 @@ var SPEC_CONS=[
   {p:"cons.nt",l:"Нощна тарифа до (час)",min:0}
 ];
 var SPEC_SRC=[{p:"prm.prOn",t:"check",l:"Добив по зададен performance ratio",full:true},{p:"prm.bif",t:"check",l:"Двулицеви панели (PR 88%)",full:true,s:"ground utility"},{p:"prm.prT",l:"PR (%)",min:50,step:0.5},{p:"src",t:"select",l:"Източник на радиацията",full:true,o:[["pvgis","PVGIS-SARAH3 (JRC), сателитни данни 2005–2023"],["nasa","NASA POWER (CERES/MERRA-2), 2005–2023"],["om","Open-Meteo (ERA5), последните 5 години"]]}];
+var SPEC_TERR=[{p:"terr.show",t:"check",l:"Покажи наклона на картата",full:true},{p:"terr.excl",t:"check",l:"Без панели над максималния наклон",full:true},{p:"terr.max",l:"Максимален наклон (%)",min:1,step:0.5},{p:"terr.on3d",t:"check",l:"Релеф в 3D",full:true}];
 var SPEC_SELL=[{p:"fin.sellP",l:"Цена на продадената енергия (EUR/MWh)",min:0,full:true}];
 var SPEC_BAT=[
   {p:"bat.on",t:"check",l:"Добави батерия",full:true},
@@ -4142,7 +4184,7 @@ function buildMonths(){
   });
 }
 function buildForms(){
-  buildForm("fSrc",SPEC_SRC);buildForm("fInv",SPEC_INV);buildForm("fRoad",SPEC_ROAD);buildForm("fCons",SPEC_CONS);buildForm("fSell",SPEC_SELL);
+  buildForm("fSrc",SPEC_SRC);buildForm("fTerr",SPEC_TERR);buildForm("fInv",SPEC_INV);buildForm("fRoad",SPEC_ROAD);buildForm("fCons",SPEC_CONS);buildForm("fSell",SPEC_SELL);
   buildForm("fBat",SPEC_BAT);buildForm("fFin",SPEC_FIN);buildMonths();renderInvInfo();applyVis();
 }
 document.addEventListener("input",onPathEvent);
@@ -4155,6 +4197,7 @@ function onPathEvent(e){
   else if(el.tagName==="SELECT")v=el.getAttribute("data-num")?parseFloat(el.value):el.value;
   else{v=parseFloat(el.value);if(isNaN(v))v=0}
   setP(path,v);save();
+  if(path.indexOf("terr.")===0){if(path==="terr.on3d")return;renderSlope();if(path!=="terr.show"&&S.terr.excl||path==="terr.excl")schedule(true);return}
   if(path==="prm.bif"){S.prm.prT=S.prm.bif?88:85;buildForm("fSrc",SPEC_SRC);applyVis();save();refreshYield();return}
   if(path==="src"||path.indexOf("prm.pr")===0){refreshYield();return}
   if(path.indexOf("elec.")===0||path.indexOf("roads.")===0){renderInvInfo();schedule(true)}
@@ -4997,6 +5040,105 @@ function setSheet(s){
   $("sumline").textContent=$("hud").textContent;
   setSheet(S.ui.sheet||"half");
 })();
+/* ---------- релеф (DEM: AWS Terrain Tiles / terrarium) ---------- */
+var DEM={key:null,d:null,loading:null},slopeLayer=null;
+function demBox(ctx){
+  var mnx=1e18,mxx=-1e18,mny=1e18,mxy=-1e18;
+  ctx.pts.forEach(function(p){mnx=Math.min(mnx,p.x);mxx=Math.max(mxx,p.x);mny=Math.min(mny,p.y);mxy=Math.max(mxy,p.y)});
+  var ox=(mnx+mxx)/2,oy=(mny+mxy)/2,R=Math.max(12,Math.max(mxx-mnx,mxy-mny)/2),h=R*1.8+20;
+  return{w:ctx.lng0+(ox-h)/ctx.mLng,e:ctx.lng0+(ox+h)/ctx.mLng,s:ctx.lat0+(oy-h)/ctx.mLat,n:ctx.lat0+(oy+h)/ctx.mLat};
+}
+function demReady(ctx){var b=demBox(ctx),d=DEM.d;return!!d&&b.w>=d.bw&&b.e<=d.be&&b.s>=d.bs&&b.n<=d.bn}
+function demLoad(ctx,cb){
+  if(demReady(ctx)){cb&&cb(true);return}
+  var b=demBox(ctx),key=[b.w,b.e,b.s,b.n].map(function(v){return v.toFixed(4)}).join(",");
+  if(DEM.loading===key)return;DEM.loading=key;
+  function tx(lng,z){return(lng+180)/360*Math.pow(2,z)}
+  function ty(lat,z){var r=lat*PI/180;return(1-Math.log(Math.tan(r)+1/Math.cos(r))/PI)/2*Math.pow(2,z)}
+  var z=15,x0,x1,y0,y1;
+  for(;z>8;z--){x0=Math.floor(tx(b.w,z));x1=Math.floor(tx(b.e,z));y0=Math.floor(ty(b.n,z));y1=Math.floor(ty(b.s,z));if((x1-x0+1)*(y1-y0+1)<=(LITE?9:16))break}
+  var nx=x1-x0+1,ny=y1-y0+1,W2=nx*256,H2=ny*256,arr=new Float32Array(W2*H2),pend=nx*ny,ok=0,n=Math.pow(2,z);
+  function lngOf(x){return x/n*360-180}
+  function latOf(y){return Math.atan(Math.sinh(PI*(1-2*y/n)))*180/PI}
+  function fin(){
+    if(--pend>0)return;
+    if(DEM.loading===key)DEM.loading=null;
+    if(ok<nx*ny){toast("Релефът не се зареди изцяло (няма интернет?).",4000);cb&&cb(false);return}
+    DEM.d={z:z,x0:x0,y0:y0,W:W2,H:H2,a:arr,bw:lngOf(x0),be:lngOf(x1+1),bn:latOf(y0),bs:latOf(y1+1)};
+    cb&&cb(true);
+  }
+  for(var xx=x0;xx<=x1;xx++)for(var yy=y0;yy<=y1;yy++)(function(xx,yy){
+    tileBlob("https://s3.amazonaws.com/elevation-tiles-prod/terrarium/"+z+"/"+xx+"/"+yy+".png").then(function(bl){
+      var u=URL.createObjectURL(new Blob([bl],{type:"image/png"})),im=new Image();
+      im.onload=function(){
+        try{
+          var c=document.createElement("canvas");c.width=256;c.height=256;var g=c.getContext("2d");g.drawImage(im,0,0);
+          var px=g.getImageData(0,0,256,256).data,ox2=(xx-x0)*256,oy2=(yy-y0)*256;
+          for(var j=0;j<256;j++)for(var i=0;i<256;i++){var k=(j*256+i)*4;arr[(oy2+j)*W2+ox2+i]=px[k]*256+px[k+1]+px[k+2]/256-32768}
+          ok++;
+        }catch(e){}
+        URL.revokeObjectURL(u);fin();
+      };
+      im.onerror=function(){URL.revokeObjectURL(u);fin()};
+      im.src=u;
+    }).catch(fin);
+  })(xx,yy);
+}
+function elevLL(lat,lng){
+  var d=DEM.d;if(!d)return 0;
+  var n=Math.pow(2,d.z),r=lat*PI/180;
+  var fx=((lng+180)/360*n-d.x0)*256-0.5,fy=((1-Math.log(Math.tan(r)+1/Math.cos(r))/PI)/2*n-d.y0)*256-0.5;
+  var i=Math.max(0,Math.min(d.W-2,Math.floor(fx))),j=Math.max(0,Math.min(d.H-2,Math.floor(fy))),tx=Math.max(0,Math.min(1,fx-i)),ty=Math.max(0,Math.min(1,fy-j)),a=d.a,W2=d.W;
+  return(a[j*W2+i]*(1-tx)+a[j*W2+i+1]*tx)*(1-ty)+(a[(j+1)*W2+i]*(1-tx)+a[(j+1)*W2+i+1]*tx)*ty;
+}
+function elevXY(ctx,x,y){return elevLL(ctx.lat0+y/ctx.mLat,ctx.lng0+x/ctx.mLng)}
+function demStep(ctx){var d=DEM.d;if(!d)return 30;return Math.max(5,40075016*Math.cos(ctx.lat0*PI/180)/Math.pow(2,d.z)/256*1.5)}
+function slopeXY(ctx,x,y){
+  var h=demStep(ctx);
+  var dx=(elevXY(ctx,x+h,y)-elevXY(ctx,x-h,y))/(2*h),dy=(elevXY(ctx,x,y+h)-elevXY(ctx,x,y-h))/(2*h);
+  return{s:Math.hypot(dx,dy)*100,az:(Math.atan2(-dx,-dy)*180/PI+360)%360};
+}
+function pipXY(ring,x,y){var c=false;for(var i=0,j=ring.length-1;i<ring.length;j=i++){var a=ring[i],b=ring[j];if((a.y>y)!==(b.y>y)&&x<(b.x-a.x)*(y-a.y)/(b.y-a.y)+a.x)c=!c}return c}
+function renderSlope(){
+  if(slopeLayer){map.removeLayer(slopeLayer);slopeLayer=null}
+  var box=$("terrInfo");
+  if(S.prm.mode==="roof"||!last||!last.ctx||!S.plots.length){if(box)box.textContent="";return}
+  var ctx=last.ctx;
+  if(!demReady(ctx)){if(box)box.textContent="Зареждам релефа…";demLoad(ctx,function(ok){if(ok){renderSlope();if(S.terr.excl)schedule(true)}else if(box)box.textContent="Релефът не се зареди."});return}
+  var mnx=1e18,mxx=-1e18,mny=1e18,mxy=-1e18;
+  ctx.pts.forEach(function(p){mnx=Math.min(mnx,p.x);mxx=Math.max(mxx,p.x);mny=Math.min(mny,p.y);mxy=Math.max(mxy,p.y)});
+  var cell=Math.max(demStep(ctx)/1.5,Math.max(mxx-mnx,mxy-mny)/260),nx=Math.ceil((mxx-mnx)/cell),ny=Math.ceil((mxy-mny)/cell);
+  var cv=document.createElement("canvas");cv.width=nx;cv.height=ny;var g=cv.getContext("2d"),img=g.createImageData(nx,ny);
+  var mx=S.terr.max,emin=1e9,emax=-1e9,ss=0,cnt=0,steep=0;
+  for(var j=0;j<ny;j++)for(var i=0;i<nx;i++){
+    var x=mnx+(i+0.5)*cell,y=mxy-(j+0.5)*cell,inside=false;
+    for(var p=0;p<ctx.plots.length;p++)if(pipXY(ctx.plots[p],x,y)){inside=true;break}
+    if(!inside)continue;
+    var sl=slopeXY(ctx,x,y).s,e=elevXY(ctx,x,y);
+    emin=Math.min(emin,e);emax=Math.max(emax,e);ss+=sl;cnt++;if(sl>mx)steep++;
+    var col=sl>mx?[255,40,40]:(sl>mx*0.66?[255,150,0]:(sl>mx*0.33?[255,230,0]:[40,220,90]));
+    var k=(j*nx+i)*4;img.data[k]=col[0];img.data[k+1]=col[1];img.data[k+2]=col[2];img.data[k+3]=S.terr.show?120:0;
+  }
+  g.putImageData(img,0,0);
+  if(S.terr.show){
+    var b=[[ctx.lat0+(mxy-ny*cell)/ctx.mLat,ctx.lng0+mnx/ctx.mLng],[ctx.lat0+mxy/ctx.mLat,ctx.lng0+(mnx+nx*cell)/ctx.mLng]];
+    slopeLayer=L.imageOverlay(cv.toDataURL(),b,{opacity:1,interactive:false,className:"slopeimg"}).addTo(map);
+  }
+  if(box)box.innerHTML=cnt?"Надморска височина "+nf(emin,0)+"–"+nf(emax,0)+" m · среден наклон "+nf(ss/cnt,1)+"% · над "+nf(mx,0)+"%: "+nf(steep/cnt*100,0)+"% от площта"+
+    (S.terr.show?'<br><span style="color:#28dc5a">■</span> до '+nf(mx/3,0)+'% <span style="color:#ffe600">■</span> до '+nf(mx*2/3,0)+'% <span style="color:#ff9600">■</span> до '+nf(mx,0)+'% <span style="color:#ff2828">■</span> над '+nf(mx,0)+"%":""):"";
+}
+/* маха масите върху прекалено стръмни места */
+function slopeFilter(ctx,rects,o){
+  if(!S.terr.excl||S.prm.mode==="roof")return rects;
+  if(!demReady(ctx)){demLoad(ctx,function(ok){if(ok){renderSlope();schedule(true)}});return rects}
+  var mx=S.terr.max,c=o.c,s=o.s;
+  return rects.filter(function(r){
+    var pts=[[r[0]+o.du/2,r[1]+o.fp/2],[r[0],r[1]],[r[0]+o.du,r[1]],[r[0],r[1]+o.fp],[r[0]+o.du,r[1]+o.fp]];
+    for(var k=0;k<pts.length;k++){var u=pts[k][0],v=pts[k][1];if(slopeXY(ctx,u*c-v*s,u*s+v*c).s>mx)return false}
+    return true;
+  });
+}
+
 /* ---------- имоти от кадастъра ---------- */
 var parcelMode=false;
 function setParcelMode(on){
