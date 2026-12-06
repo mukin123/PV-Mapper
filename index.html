@@ -752,6 +752,13 @@ dt{color:var(--muted)}dd{margin:0;text-align:right;font-variant-numeric:tabular-
 #results{position:absolute;top:100%;left:0;right:0;margin-top:4px;background:var(--panel-solid);border:1px solid var(--line);border-radius:10px;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.6);display:none}
 #results button{display:block;width:100%;text-align:left;border:0;border-radius:0;border-bottom:1px solid var(--line);font-size:13px;background:transparent}
 #results div{padding:8px 12px;font-size:13px;color:var(--muted)}
+#results{max-height:60vh;overflow-y:auto}
+#results .cr{display:flex;align-items:center;gap:6px;padding:0;border-bottom:1px solid var(--line);color:var(--ink)}
+#results .cr button{border-bottom:0;flex:1}
+#results .cr button.cadd{flex:0 0 auto;width:auto;padding:6px 10px;margin-right:6px;border:1px solid var(--line);border-radius:8px;color:var(--accent);font-weight:600}
+#results .cr button.cadd.on{color:var(--muted)}
+#results .chead{display:flex;justify-content:space-between;align-items:center}
+#results .chead button{width:auto;border:1px solid var(--line);border-radius:8px;padding:4px 10px;font-size:12px}
 .tb{background:var(--panel);backdrop-filter:blur(10px);box-shadow:0 0 14px rgba(39,230,255,.12)}
 .tb.primary{background:linear-gradient(135deg,#00e0ff,#7a5cff)}
 #drawhint{display:none;background:var(--panel);backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:10px;padding:7px 10px;font-size:12px;color:var(--accent)}
@@ -764,6 +771,23 @@ dt{color:var(--muted)}dd{margin:0;text-align:right;font-variant-numeric:tabular-
 .leaflet-control-layers,.leaflet-control-attribution,.leaflet-control-scale-line{background:rgba(9,14,27,.82)!important;color:var(--ink)!important;border-color:var(--line)!important}
 .leaflet-control-attribution a,.leaflet-control-layers a{color:var(--accent)!important}
 .leaflet-control-layers{border:1px solid var(--line)!important;border-radius:9px}
+.leaflet-top.leaflet-left{z-index:1100}
+.basectl{position:relative}
+.basectl .bctog{width:40px;height:40px;display:flex;align-items:center;justify-content:center;padding:0;border-radius:10px;border:1px solid rgba(255,255,255,.35);background:#0e1a30;color:#fff;box-shadow:0 3px 12px rgba(0,0,0,.5);cursor:pointer}
+.basectl.open .bctog{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.bcmenu{display:none;position:absolute;left:48px;top:0;flex-direction:column;min-width:150px;border-radius:12px;overflow:hidden;background:#0e1a30;border:1px solid rgba(255,255,255,.3);box-shadow:0 8px 24px rgba(0,0,0,.55)}
+.basectl.open .bcmenu{display:flex}
+.bcmenu button{border:0;border-radius:0;border-bottom:1px solid rgba(255,255,255,.14);background:transparent;color:#fff;font:600 14px var(--font);padding:12px 14px;text-align:left;cursor:pointer}
+.bcmenu button:last-child{border-bottom:0}
+.bcmenu button::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;border:2px solid #9fb0c8;margin-right:10px;vertical-align:-1px}
+.bcmenu button[data-b=cad]::before{border-radius:3px}
+.bcmenu button.on{color:#27e6ff}
+.bcmenu button.on::before{background:#27e6ff;border-color:#27e6ff}
+html.light .basectl .bctog,html.light .bcmenu{background:#fff;color:#0b2a5b;border-color:#c5d0de}
+html.light .bcmenu button{color:#0b2a5b;border-bottom-color:#e3e8ef}
+html.light .bcmenu button.on{color:#0a6fc2}
+html.light .bcmenu button.on::before{background:#0a6fc2;border-color:#0a6fc2}
+html.light .basectl.open .bctog{background:#0a6fc2;color:#fff}
 .vtx{width:14px;height:14px;border-radius:50%;background:#fff;border:2px solid #ff9f1c;box-shadow:0 0 0 1px rgba(0,0,0,.45),0 0 10px #ff9f1c}
 .lib{display:flex;flex-direction:column;gap:4px;margin:8px 0}
 .lib .item{display:flex;gap:6px}
@@ -962,7 +986,7 @@ table.rt td:first-child{width:38%;color:#445}
     <div id="map"></div>
     <div id="toolbar">
       <div id="searchbox">
-        <input id="q" type="search" placeholder="Адрес, село или координати (43.21, 27.91)" aria-label="Търсене на място" autocomplete="off">
+        <input id="q" type="search" placeholder="Адрес, координати или имот (10135.1504.5)" aria-label="Търсене на място" autocomplete="off">
         <div id="results"></div>
       </div>
       <button id="btnDraw" class="tb primary" type="button">Добави петно</button>
@@ -2561,7 +2585,22 @@ var CadLayer=L.TileLayer.extend({getTileUrl:function(c){
   return CAD+"/export?bbox="+x0+","+(y1-256*r)+","+(x0+256*r)+","+y1+"&bboxSR=3857&imageSR=3857&size=256,256&format=png32&transparent=true&f=image";
 }});
 var cad=new CadLayer("",{minZoom:15,maxZoom:22,className:"cadtiles",attribution:"Кадастър: АГКК (INSPIRE)"});
-L.control.layers({"Сателит":sat,"Карта":osm},{"Кадастър (АГКК)":cad},{position:"topleft"}).addTo(map);
+var BaseCtl=L.Control.extend({options:{position:"topleft"},onAdd:function(){
+  var d=L.DomUtil.create("div","basectl");
+  d.innerHTML='<button type="button" class="bctog" aria-label="Слоеве на картата" title="Слоеве на картата"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3 2 8l10 5 10-5z"/><path d="m2 13 10 5 10-5"/></svg></button><div class="bcmenu"><button type="button" data-b="sat">Сателит</button><button type="button" data-b="osm">Карта</button><button type="button" data-b="cad">Кадастър</button></div>';
+  d.querySelector(".bctog").onclick=function(e){e.stopPropagation();d.classList.toggle("open")};
+  document.addEventListener("click",function(e){if(!d.contains(e.target))d.classList.remove("open")});
+  L.DomEvent.disableClickPropagation(d);L.DomEvent.disableScrollPropagation(d);
+  d.onclick=function(e){var k=e.target.getAttribute("data-b");if(!k)return;
+    if(k==="cad"){if(map.hasLayer(cad))map.removeLayer(cad);else{cad.addTo(map);if(map.getZoom()<15)toast("Имотите се виждат при по-голямо приближение.",3000)}}
+    else{var on=k==="sat"?sat:osm,off=k==="sat"?osm:sat;if(!map.hasLayer(on)){map.removeLayer(off);on.addTo(map);on.bringToBack()}try{localStorage.setItem("pvplaner.base",k)}catch(_){}}
+    baseSync()};
+  return d}});
+new BaseCtl().addTo(map);
+function baseSync(){document.querySelectorAll(".bcmenu button").forEach(function(b){var k=b.getAttribute("data-b");b.classList.toggle("on",map.hasLayer(k==="sat"?sat:k==="osm"?osm:cad))})}
+map.on("layeradd layerremove",function(e){if(e.layer===cad||e.layer===sat||e.layer===osm)baseSync()});
+try{if(localStorage.getItem("pvplaner.base")==="osm"){map.removeLayer(sat);osm.addTo(map)}}catch(_){}
+baseSync();
 L.control.scale({metric:true,imperial:false,position:"bottomleft"}).addTo(map);
 function zClass(){map.getContainer().classList.toggle("zfar",map.getZoom()<16)}map.on("zoomend",zClass);zClass();
 var meMarker=null,meCircle=null;
@@ -2884,7 +2923,7 @@ function emptyState(){
   drawInfra(null);if(slopeLayer){map.removeLayer(slopeLayer);slopeLayer=null}setStats(null);setRad(null);renderCompare();renderBars(null);renderElec();recalcFin();
 }
 function clearPoly(){
-  if(S.prm.mode==="roof")S.facets=[];else{S.plots=[];S.plotInfo=[];S.zones=[];S.tpPos=[];S.poi=null;S.roads.manual={}}
+  if(S.prm.mode==="roof")S.facets=[];else{S.plots=[];S.plotInfo=[];S.zones=[];S.tpPos=[];S.tpExtra=[];S.gatePos=[];S.poi=null;S.roads.manual={}}
   save();removeShapeLayers();emptyState();renderFacetUI();renderShapeList();
 }
 var COARSE=window.matchMedia&&matchMedia("(pointer:coarse)").matches;
@@ -3726,6 +3765,7 @@ function showResults(items,msg){
 }
 function search(){
   var q=$("q").value.trim();if(!q)return;
+  if(cadSearch(q))return;
   var m=q.match(/^\s*(-?\d+(?:[.,]\d+)?)\s*[,;\s]\s*(-?\d+(?:[.,]\d+)?)\s*$/);
   if(m){
     var la=parseFloat(m[1].replace(",",".")),lo=parseFloat(m[2].replace(",","."));
@@ -5616,6 +5656,57 @@ function mergePlots(){
   S.plots=plots;S.plotInfo=plots.map(function(){return ids.length?{id:ids.length>1?ids.length+" имота":ids[0],merged:ids}:null});
   angCache={};renderPoly();renderShapeList();save();calc(true);
   toast("От "+before+" петна станаха "+plots.length+(holes?", "+holes+" вътрешни празнини са забранени зони":"")+".",5000);
+}
+/* ---------- търсене на имот в кадастъра ---------- */
+var cadHL=null;
+function cadHighlight(fs){
+  if(cadHL){map.removeLayer(cadHL);cadHL=null}
+  if(!fs||!fs.length)return;
+  cadHL=L.layerGroup().addTo(map);
+  fs.forEach(function(f){featRings(f).forEach(function(r){
+    L.polygon(r,{color:"#ff9f1c",weight:3,dashArray:"6 4",fillOpacity:.12,interactive:false}).addTo(cadHL);
+  })});
+  setTimeout(function(){if(cadHL){map.removeLayer(cadHL);cadHL=null}},15000);
+}
+function fBounds(fs){var b=L.latLngBounds([]);fs.forEach(function(f){featRings(f).forEach(function(rg){rg.forEach(function(p){b.extend(p)})})});return b}
+function hasPlot(id){return S.plotInfo.some(function(x){return x&&(x.id===id||(x.merged&&x.merged.indexOf(id)>=0))})}
+function showCadResults(fs,title){
+  var box=$("results");box.innerHTML="";box.style.display="block";
+  fs.sort(function(a,b){var x=a.properties.id_localid.split("."),y=b.properties.id_localid.split(".");for(var i=0;i<Math.max(x.length,y.length);i++){var d=(+x[i]||0)-(+y[i]||0);if(d)return d}return 0});
+  var h=document.createElement("div");h.className="chead";h.innerHTML="<span>"+title+"</span>";
+  if(fs.length>1){var all=document.createElement("button");all.type="button";all.textContent="+ Добави всички";
+    all.onclick=function(){var r=addFeatures(fs.filter(function(f){return!hasPlot(f.properties.id_localid)}));box.style.display="none";cadHighlight(null);toast("Добавени "+r.added+" имота.",3000)};h.appendChild(all)}
+  box.appendChild(h);
+  fs.forEach(function(f){
+    var id=f.properties.id_localid,row=document.createElement("div");row.className="cr";
+    var b=document.createElement("button");b.type="button";b.textContent="Имот "+id+" · "+nf((f.properties.areavalue||0)/10000,3)+" ха";
+    b.onclick=function(){var bb=fBounds([f]);if(bb.isValid())map.fitBounds(bb,{padding:[60,60],maxZoom:19});cadHighlight([f]);if(!map.hasLayer(cad))cad.addTo(map)};
+    var a=document.createElement("button");a.type="button";a.className="cadd";
+    function lab(){var on=hasPlot(id);a.textContent=on?"Махни":"+ Добави";a.classList.toggle("on",on)}
+    lab();
+    a.onclick=function(){addFeatures([f]);lab();toast((hasPlot(id)?"Добавен имот ":"Махнат имот ")+id,2500)};
+    row.appendChild(b);row.appendChild(a);box.appendChild(row);
+  });
+}
+function cadSearch(q){
+  var ids=q.split(/[\s,;]+/).filter(Boolean),where,geo="",title;
+  var full=ids.every(function(x){return/^\d{5}\.\d+\.\d+(\.\d+)*$/.test(x)});
+  if(full){where="id_localid IN ("+ids.map(function(x){return"'"+x+"'"}).join(",")+")";title=ids.length>1?"Имоти":"Имот"}
+  else if(ids.length===1&&/^\d{5}\.\d+$/.test(ids[0])){where="id_localid LIKE '"+ids[0]+".%'";title="Имоти в масив "+ids[0]}
+  else if(ids.length===1&&/^\d{1,4}\.\d+$/.test(ids[0])){
+    var b=map.getBounds().pad(.5);
+    where="id_localid LIKE '%."+ids[0]+"'";
+    geo="&geometry="+[b.getWest(),b.getSouth(),b.getEast(),b.getNorth()].map(function(v){return v.toFixed(5)}).join(",")+"&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects";
+    title="Имот №"+ids[0]+" в района на картата";
+  }else return false;
+  showResults([],"Търся в кадастъра…");
+  cadQuery("where="+encodeURIComponent(where)+geo+"&resultRecordCount=300").then(function(fs){
+    if(!fs.length){showResults([],geo?"Няма имот "+ids[0]+" в показания район. Отиди до селото и опитай пак, или въведи пълния номер (ЕКАТТЕ.масив.имот).":"Не е намерен такъв имот.");return}
+    showCadResults(fs,title+(fs.length>1?" ("+fs.length+(fs.length>=300?"+":"")+")":""));
+    var bb=fBounds(fs);if(bb.isValid())map.fitBounds(bb,{padding:[60,60],maxZoom:19});
+    cadHighlight(fs);if(!map.hasLayer(cad))cad.addTo(map);
+  }).catch(function(){showResults([],"Кадастърът не отговаря. Опитай пак.")});
+  return true;
 }
 /* ---------- редакция на точките: големите точки се показват само тогава ---------- */
 function setEdit(on){
