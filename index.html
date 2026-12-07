@@ -2616,7 +2616,7 @@ try{
     if(Array.isArray(raw.gatePos))S.gatePos=raw.gatePos;
     if(raw.poi)S.poi=raw.poi;
   }
-}catch(e){}
+}catch(e){console.warn("LOADERR1",e&&e.message)}
 try{
   var raw=JSON.parse(localStorage.getItem(KEY)||"null");
   if(raw){
@@ -2635,7 +2635,7 @@ try{
     Object.keys(raw).forEach(function(k){if(!(k in S)&&k!=="poly")S[k]=raw[k]});
     if(Array.isArray(raw.subs)&&raw.subs.length){S.subs=raw.subs;S.subIdx=Math.min(raw.subIdx|0,raw.subs.length-1)}
   }
-}catch(e){}
+}catch(e){console.warn("LOADERR",e&&e.message)}
 delete S.poly;
 if(S.prm.prOn===undefined)S.prm.prOn=true;
 if(!(S.prm.prT>0))S.prm.prT=S.sys==="roof"?83:85;
@@ -3498,7 +3498,7 @@ function calc0(final){
   $("btnFull").hidden=!(big&&!full);
   if(prm.auto&&final){prm.angle=cur.angle;$("angle").value=nf(cur.angle,2).replace(/\s/g,"").replace(",",".")}
   drawPlan(cur,ctx);drawInfra(cur,ctx);
-  last={plan:cur,ctx:ctx};
+  last={plan:cur,ctx:ctx};if(final&&typeof SUB3!=="undefined")SUB3[S.subIdx||0]={plan:cur,ctx:ctx};
   $("btn3d").disabled=false;
   setStats(cur,ctx);renderElec();if(final&&S.terr.view)setTimeout(renderTerrView,0);if(final&&(S.terr.show||S.terr.excl||S.tab==="terrain"))setTimeout(renderSlope,0);else if(!S.terr.show&&slopeLayer){map.removeLayer(slopeLayer);slopeLayer=null}
   if(final){
@@ -5404,7 +5404,24 @@ function loadSatellite(ctx,ox,oy,half,done){
     }).catch(fin);
   })(xx,yy);
 }
+/* преди 3D: изчислява подобектите, които още нямат данни в тази сесия */
+function ensure3D(cb){
+  if(!S.subs||S.subs.length<2){cb();return}
+  var need=[];S.subs.forEach(function(sb,i){if(!SUB3[i]&&(sb.state&&(sb.state.plots||[]).length))need.push(i)});
+  if(!need.length){cb();return}
+  var start=S.subIdx,k=0;rptT0=Date.now();rptPlan={done:0,total:need.length+1};calcForce=true;
+  function next(){
+    if(k>=need.length){if(S.subIdx===start){calcForce=false;rptBusy(false);rptPlan=null;cb();return}
+      var t1=Date.now();rptStep("Връщам текущия подобект…",0);subSwitch(start);
+      (function w(){if(SUB3[start]&&(S.noPV||(S.subs[start].res&&S.subs[start].res.t>t1))||Date.now()-t1>40000){calcForce=false;rptBusy(false);rptPlan=null;setTimeout(cb,200)}else setTimeout(w,300)})();return}
+    var i=need[k],t0=Date.now();rptStep("3D: подготвям „"+S.subs[i].name+"“ ("+(k+1)+" от "+need.length+")",0);subSwitch(i);
+    (function w(){if(SUB3[i]||Date.now()-t0>40000){k++;rptStep(null,1);setTimeout(next,150)}else setTimeout(w,300)})();
+  }
+  next();
+}
 function open3D(){
+  if(!open3D.ok&&S.subs&&S.subs.length>1&&(!$("v3all")||$("v3all").checked)){var miss=S.subs.some(function(sb,i){return!SUB3[i]&&sb.state&&(sb.state.plots||[]).length});
+    if(miss){ensure3D(function(){open3D.ok=true;try{open3D()}finally{open3D.ok=false}});return}}
   L3=null;
   if(!last||S.noPV){var k=anchor3D();
     if((k<0||!SUB3[k])&&S.noPV&&S.plots.length){/* само BESS / празно – без PV */
