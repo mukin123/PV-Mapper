@@ -919,7 +919,8 @@ html.nlb #bnav{background:rgba(9,14,27,.97)}
 .touchdraw #xhair::after{top:21px;left:0;height:2px;width:44px}
 .touchdraw #btnAddPt,.touchdraw #btnBack{display:inline-block}
 body.sh-full .touchdraw #xhair{display:none}
-.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.seg{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:6px}
+.seg[hidden]{display:none}
 .seg button{padding:8px 4px;font-size:12px;line-height:1.25}
 .seg button.on{border-color:var(--accent);color:var(--accent);box-shadow:0 0 12px rgba(39,230,255,.35);background:rgba(39,230,255,.08)}
 #tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0}
@@ -1114,9 +1115,12 @@ table.rt td:first-child{width:38%;color:#445}
     <section class="card" data-tab="site">
       <h2>Вид на системата</h2>
       <div class="seg" id="sysSeg">
-        <button type="button" data-sys="roof">Покрив<br>собствено потребл.</button>
-        <button type="button" data-sys="ground">Земя<br>собствено потребл.</button>
-        <button type="button" data-sys="utility">Голяма централа<br>към мрежата</button>
+        <button type="button" data-sys="roof">Покрив</button>
+        <button type="button" data-sys="ground">Земя</button>
+      </div>
+      <div class="seg" id="useSeg" style="margin-top:8px">
+        <button type="button" data-use="ground">Собствено потребление</button>
+        <button type="button" data-use="utility">Продажба към мрежата</button>
       </div>
     </section>
     <section class="card only" data-tab="site" data-m="roof">
@@ -1136,6 +1140,13 @@ table.rt td:first-child{width:38%;color:#445}
       <div class="grid2" id="fTerr"></div>
       <p class="note" id="terrInfo"></p>
       <p class="note">Релефът е от безплатен модел на терена (AWS Terrain Tiles: SRTM, Copernicus и EU-DEM), с разделителна способност около 30 m в България. Показва общите наклони, не и малки дерета или насипи. Наклонът е максималният във всяка посока. „Без панели над максималния наклон“ маха масите, чийто център или ъгъл попада на по-стръмно място. Ориентировъчни граници: тракер около 10–15%, фиксирана конструкция около 20–25%. Провери с производителя.</p>
+    </section>
+
+    <section class="card" data-tab="terrain" data-s="utility">
+      <h2>Пътища и входове</h2>
+      <div class="grid2" id="fRoad"></div>
+      <div class="row" style="margin-top:8px"><button id="btnGateAdd" class="primary" type="button">Посочи вход</button></div>
+      <p class="note">Входът по подразбиране е до ПС. Входовете се влачат, клик върху вход го изтрива. Всеки ТП и ПС се свързват с път до входа; свързващите пътища вървят покрай оградата.</p>
     </section>
 
     <section class="card" data-tab="terrain">
@@ -1256,9 +1267,9 @@ table.rt td:first-child{width:38%;color:#445}
       <p class="note" id="strNote"></p>
     </section>
     <section class="card" data-tab="elec" data-s="utility">
-      <h2>Пътища, входове и трафопостове</h2>
-      <div class="grid2" id="fRoad"></div>
-      <div class="row" style="margin-top:8px"><button id="btnTpAdd" class="primary" type="button">+ Добави ТП</button><button id="btnGateAdd" class="primary" type="button">Посочи вход</button><button id="btnInfraReset" type="button">Върни автоматичното разполагане</button></div>
+      <h2>Трафопостове</h2>
+      <div class="grid2" id="fTp"></div>
+      <div class="row" style="margin-top:8px"><button id="btnTpAdd" class="primary" type="button">+ Добави ТП на картата</button><button id="btnInfraReset" type="button">Върни автоматичното разполагане</button></div>
       <p class="note">„+ Добави ТП“: кликни на картата, където да е новият трафопост. Той се брои към броя и цената на ТП. Клик върху добавен ТП го изтрива. Всеки ТП и ПС се свързват с път до входа. Където няма близък път, се прави отклонение и панелите под него се махат. Входът (зелен) по подразбиране е до ПС. При „Автоматично“ над 100 ха има втори вход в най-далечната страна. Входовете се влачат. „Посочи вход“: първият клик задава входа, следващите добавят нови. Клик върху вход го изтрива. Генерират се автоматично: периметърен път и вътрешни пътища, ТП в центровете на блокове, ПС (свързване към мрежата) в средата на най-дългата страна. Можеш да ги местиш: ⇆ мести вътрешен път, „ТП“ и „ПС“ се влачат. Панели, които попадат на път или ТП, се махат. Дължината на СН кабела е ориентировъчна (минимално покриващо дърво × 1,15).</p>
     </section>
 
@@ -1322,9 +1333,9 @@ table.rt td:first-child{width:38%;color:#445}
     <section class="card" data-tab="file">
       <h2>Проект</h2>
       <label>Име на проекта<input id="pName" type="text" placeholder="напр. Варна 5 MW"></label>
-      <div class="row" style="margin-top:8px"><button id="pSave" class="primary" type="button">Запази в браузъра</button><button id="pFile" type="button">Свали файл</button><button id="pOpenFile" type="button">Отвори файл</button></div>
+      <div class="row" style="margin-top:8px"><button id="pSave" class="primary" type="button">Запази на сървъра</button><button id="pFile" type="button">Свали файл</button><button id="pOpenFile" type="button">Отвори файл</button></div>
       <input id="pFileIn" type="file" accept=".json,application/json" hidden>
-      <label style="margin-top:10px">Запазени проекти<select id="pList"></select></label>
+      <label style="margin-top:10px">Проекти (общи на сървъра ☁ и в този браузър)<select id="pList"></select></label>
       <div class="row" style="margin-top:8px"><button id="pLoad" type="button">Отвори</button><button id="pDel" type="button">Изтрий</button></div>
       <div class="row" style="margin-top:12px"><button id="btnOff" type="button">Запази района за офлайн</button><button id="btnOffClr" type="button">Изчисти офлайн кеша</button></div>
       <p class="note" id="offInfo"></p>
@@ -4424,14 +4435,16 @@ function applyVis(){
   });
 }
 function syncSysUI(){
-  Array.prototype.forEach.call(document.querySelectorAll("#sysSeg button"),function(b){b.classList.toggle("on",b.getAttribute("data-sys")===S.sys)});
+  Array.prototype.forEach.call(document.querySelectorAll("#sysSeg button"),function(b){var k=b.getAttribute("data-sys");b.classList.toggle("on",k==="roof"?S.sys==="roof":S.sys!=="roof")});
+  $("useSeg").hidden=S.sys==="roof";
+  Array.prototype.forEach.call(document.querySelectorAll("#useSeg button"),function(b){b.classList.toggle("on",b.getAttribute("data-use")===S.sys)});
   Array.prototype.forEach.call(document.querySelectorAll("#tabs button,#bnav button[data-go]"),function(b){b.classList.toggle("on",b.getAttribute("data-go")===S.tab)});
   var ab=document.querySelector("#bnav button.on"),nv=$("bnav");if(ab&&nv&&getComputedStyle(nv).display!=="none"){var x=ab.offsetLeft-(nv.clientWidth-ab.offsetWidth)/2;try{nv.scrollTo({left:x,behavior:"smooth"})}catch(e){nv.scrollLeft=x}}
   var roof=S.sys==="roof";
   Array.prototype.forEach.call($("mode").options,function(o){var bad=roof?o.value!=="roof":o.value==="roof";o.hidden=bad;o.disabled=bad});
   $("mode").value=S.prm.mode;
   var ut=S.sys==="utility";
-  document.querySelectorAll(".lElec").forEach(function(e){e.textContent=ut?"Мрежа и ПС":"Ел. част"});
+  document.querySelectorAll(".lElec").forEach(function(e){e.textContent="Ел. част"});
   document.querySelectorAll(".lEnergy").forEach(function(e){e.textContent=ut?"Продажба":"Потребление"});
   applyVis();
   if(typeof stepUI==="function"&&$("stepnav"))stepUI();
@@ -4457,7 +4470,8 @@ function stepUI(){var t=S.tab,a=$("app");STEPS.concat(["res"]).forEach(function(
 $("stPrev").onclick=function(){var i=STEPS.indexOf(S.tab);if(i>0)setTab(STEPS[i-1])};$("stNext").onclick=function(){var i=STEPS.indexOf(S.tab);if(i<STEPS.length-1)setTab(STEPS[i+1])};
 $("btnTpMap").onclick=function(){$("btnTpAdd").click()};$("btnGateMap").onclick=function(){$("btnGateAdd").click()};
 function setTab(t){S.tab=t;syncSysUI();save();stepUI();$("kpi").classList.toggle("on",t==="res");if(t==="fin")recalcFin();if(t==="terrain")renderHorizon();if(t==="terrain")setTimeout(renderSlope,0);$("side").scrollTop=0}
-Array.prototype.forEach.call(document.querySelectorAll("#sysSeg button"),function(b){b.onclick=function(){onSysChange(b.getAttribute("data-sys"))}});
+Array.prototype.forEach.call(document.querySelectorAll("#sysSeg button"),function(b){b.onclick=function(){var k=b.getAttribute("data-sys");if(k==="ground"&&S.sys!=="roof")return;onSysChange(k==="ground"?(S.lastGround||"ground"):"roof")}});
+Array.prototype.forEach.call(document.querySelectorAll("#useSeg button"),function(b){b.onclick=function(){S.lastGround=b.getAttribute("data-use");onSysChange(S.lastGround)}});
 Array.prototype.forEach.call(document.querySelectorAll("#tabs button,#bnav button[data-go]"),function(b){b.onclick=function(){
   setTab(b.getAttribute("data-go"));
   if(b.parentNode.id==="bnav"){if(S.ui.panel===false)setPanel(true);if(S.ui.sheet==="peek")setSheet("half");$("side").scrollTop=0}
@@ -4476,9 +4490,11 @@ var SPEC_ROAD=[
   {p:"roads.spacing",l:"Вътрешни пътища през (m), 0 = без",min:0},
   {p:"roads.dir",adv:1,t:"select",l:"Посока на вътрешните пътища",full:true,o:[["edge","Успоредно на най-дългата граница"],["rows","Перпендикулярно на редовете"]]},
   {p:"roads.gates",t:"select",l:"Входове",num:1,full:true,o:[[0,"Автоматично (2 при над 100 ха)"],[1,"1 вход"],[2,"2 входа"],[3,"3 входа"],[4,"4 входа"]]},
+];
+var SPEC_TP=[
+  {p:"elec.tpKVA",t:"select",l:"Трафопост (kVA)",num:1,full:true,o:[[1000,"1000"],[1250,"1250"],[1600,"1600"],[2000,"2000"],[2500,"2500"],[3150,"3150"],[4000,"4000"],[5000,"5000"],[6300,"6300"]]},
   {p:"elec.tpW",adv:1,l:"ТП ширина (m)",min:1,step:0.1},
-  {p:"elec.tpL",adv:1,l:"ТП дължина (m)",min:1,step:0.1},
-  {p:"elec.tpKVA",t:"select",l:"Трафопост (kVA)",num:1,full:true,o:[[1000,"1000"],[1250,"1250"],[1600,"1600"],[2000,"2000"],[2500,"2500"],[3150,"3150"],[4000,"4000"],[5000,"5000"]]}
+  {p:"elec.tpL",adv:1,l:"ТП дължина (m)",min:1,step:0.1}
 ];
 var SPEC_CONS=[
   {p:"cons.pDay",l:"Дневна цена (EUR/kWh)",min:0,step:0.005},
@@ -4489,7 +4505,12 @@ var SPEC_CONS=[
   {p:"cons.nt",adv:1,l:"Нощна тарифа до (час)",min:0}
 ];
 var SPEC_SRC=[{p:"prm.prOn",t:"check",l:"Добив по зададен performance ratio",full:true},{p:"prm.bif",t:"check",l:"Двулицеви панели (PR 88%)",full:true,s:"ground utility"},{p:"prm.prT",l:"PR (%)",min:50,step:0.5},{p:"src",t:"select",l:"Източник на радиацията",full:true,o:[["pvgis","PVGIS-SARAH3 (JRC), сателитни данни 2005–2023"],["nasa","NASA POWER (CERES/MERRA-2), 2005–2023"],["om","Open-Meteo (ERA5), последните 5 години"]]}];
-var SPEC_TERR=[{p:"terr.view",t:"check",l:"Само терен: без панели и обекти",full:true},{p:"terr.vslope",adv:1,t:"check",l:"Цветове по наклон",full:true},{p:"terr.cont",adv:1,t:"check",l:"Хоризонтали",full:true},{p:"terr.ci",adv:1,t:"select",num:1,l:"Хоризонтали през",full:true,o:[[0,"Автоматично"],[0.5,"0,5 m"],[1,"1 m"],[2,"2 m"],[5,"5 m"],[10,"10 m"],[20,"20 m"]]},{p:"terr.show",adv:1,t:"check",l:"Покажи наклона на картата",full:true},{p:"terr.exag",adv:1,t:"select",num:1,l:"Преувеличение на релефа в 3D",full:true,o:[[1,"1× (реален)"],[1.5,"1,5×"],[2,"2×"],[2.5,"2,5×"],[3,"3×"]]},{p:"terr.excl",t:"check",l:"Без панели над максималния наклон",full:true},{p:"terr.max",l:"Максимален наклон (%)",min:1,step:0.5},{p:"terr.on3d",adv:1,t:"check",l:"Релеф в 3D",full:true},{p:"terr.yld",t:"check",l:"Отчитай наклона на терена в добива",full:true}];
+var SPEC_TERR=[{p:"terr.max",l:"Максимален наклон (%)",min:1,step:0.5},{p:"terr.excl",t:"check",l:"Без панели над него",full:true},
+  {p:"terr.view",t:"check",l:"Покажи само терена (наклон и хоризонтали)",full:true},
+  {p:"terr.ci",when:function(){return S.terr.view},t:"select",num:1,l:"Хоризонтали през",full:true,o:[[0,"Автоматично"],[0.5,"0,5 m"],[1,"1 m"],[2,"2 m"],[5,"5 m"],[10,"10 m"],[20,"20 m"]]},
+  {p:"terr.yld",adv:1,t:"check",l:"Отчитай наклона в добива",full:true},{p:"terr.show",adv:1,t:"check",l:"Оцвети наклона върху площта",full:true},
+  {p:"terr.vslope",adv:1,t:"check",l:"„Само терен“: цветове по наклон",full:true},{p:"terr.cont",adv:1,t:"check",l:"„Само терен“: хоризонтали",full:true},
+  {p:"terr.on3d",adv:1,t:"check",l:"Релеф в 3D",full:true},{p:"terr.exag",adv:1,t:"select",num:1,l:"Преувеличение в 3D",full:true,o:[[1,"1× (реален)"],[1.5,"1,5×"],[2,"2×"],[2.5,"2,5×"],[3,"3×"]]}];
 var SPEC_SS=[{p:"ss.on",t:"check",l:"Собствена подстанция СН/ВН",full:true},{p:"ss.hv",when:function(){return S.ss.on},t:"select",num:1,l:"ВН (kV)",o:[[110,"110"],[220,"220"],[400,"400"]]},{p:"ss.mv",t:"select",num:1,l:"СН (kV)",o:[[10,"10"],[20,"20"],[35,"35"]]},{p:"ss.mva",adv:1,when:function(){return S.ss.on},l:"Трансформатор (MVA), 0 = авто",min:0},{p:"ss.nTr",adv:1,when:function(){return S.ss.on},t:"select",num:1,l:"Брой трансформатори",o:[[0,"Авто"],[1,"1"],[2,"2"],[3,"3"]]},{p:"ss.w",adv:1,when:function(){return S.ss.on},l:"Двор ширина (m)",min:10},{p:"ss.l",adv:1,when:function(){return S.ss.on},l:"Двор дължина (m)",min:10}];
 var SPEC_SELL=[{p:"fin.sellP",l:"Цена на продадената енергия (EUR/MWh)",min:0,full:true}];
 var SPEC_BAT=[
@@ -4566,7 +4587,7 @@ function buildMonths(){
   });
 }
 function buildForms(){
-  buildForm("fSrc",SPEC_SRC);buildForm("fSS",SPEC_SS);buildForm("fTerr",SPEC_TERR);buildForm("fInv",SPEC_INV);buildForm("fStr",SPEC_STR);buildForm("fRoad",SPEC_ROAD);buildForm("fCons",SPEC_CONS);buildForm("fSell",SPEC_SELL);
+  buildForm("fSrc",SPEC_SRC);buildForm("fSS",SPEC_SS);buildForm("fTerr",SPEC_TERR);buildForm("fInv",SPEC_INV);buildForm("fStr",SPEC_STR);buildForm("fRoad",SPEC_ROAD);buildForm("fTp",SPEC_TP);buildForm("fCons",SPEC_CONS);buildForm("fSell",SPEC_SELL);
   buildForm("fBat",SPEC_BAT);buildForm("fFin",SPEC_FIN);buildMonths();renderInvInfo();applyVis();
 }
 setTimeout(function(){if(S.terr.view)setTerrView()},800);
@@ -4606,7 +4627,7 @@ function onPathEvent(e){
   else if(el.tagName==="SELECT")v=el.getAttribute("data-num")?parseFloat(el.value):el.value;
   else{v=parseFloat(el.value);if(isNaN(v))v=0}
   setP(path,v);save();
-  if(path.indexOf("terr.")===0){if(path==="terr.on3d")return;if(path==="terr.yld"){refreshYield();return}if(/^terr\.(view|cont|vslope|ci)$/.test(path)){setTerrView();return}renderSlope();if(path!=="terr.show"&&S.terr.excl||path==="terr.excl")schedule(true);return}
+  if(path.indexOf("terr.")===0){if(path==="terr.on3d")return;if(path==="terr.yld"){refreshYield();return}if(/^terr\.(view|cont|vslope|ci)$/.test(path)){if(path==="terr.view")buildForm("fTerr",SPEC_TERR);setTerrView();return}renderSlope();if(path!=="terr.show"&&S.terr.excl||path==="terr.excl")schedule(true);return}
   if(path==="prm.bif"){S.prm.prT=S.prm.bif?88:85;buildForm("fSrc",SPEC_SRC);applyVis();save();refreshYield();return}
   if(path==="src"||path.indexOf("prm.pr")===0){refreshYield();return}
   if(path==="roads.dir")S.roads.manual={};
@@ -5216,13 +5237,16 @@ function recalcFin(){
 /* ---------- проекти ---------- */
 var PKEY="pvplaner.projects";
 function loadProjects(){try{return JSON.parse(localStorage.getItem(PKEY)||"{}")||{}}catch(e){return{}}}
+var API_P="https://pv-planer.netlify.app/api/proj",SRVP=[];
 function renderProjList(){
-  var sel=$("pList"),P=loadProjects(),names=Object.keys(P).sort();
+  var sel=$("pList"),P=loadProjects(),names=Object.keys(P).sort(),cur=sel.value;
   sel.innerHTML="";
-  if(!names.length){var o=document.createElement("option");o.value="";o.textContent="(няма запазени)";sel.appendChild(o);return}
-  names.forEach(function(n){var o=document.createElement("option");o.value=n;o.textContent=n+" · "+new Date(P[n].t).toLocaleDateString("bg-BG");sel.appendChild(o)});
-  if(S.pname&&P[S.pname])sel.value=S.pname;
+  SRVP.slice().sort(function(a,b){return b.t-a.t}).forEach(function(m){var o=document.createElement("option");o.value="s:"+m.id;o.textContent="☁ "+m.name+" · "+(m.kwp?(m.kwp>=1000?nf(m.kwp/1000,2)+" MWp":nf(m.kwp)+" kWp")+" · ":"")+new Date(m.t).toLocaleDateString("bg-BG");sel.appendChild(o)});
+  names.forEach(function(n){var o=document.createElement("option");o.value="l:"+n;o.textContent="Браузър: "+n+" · "+new Date(P[n].t).toLocaleDateString("bg-BG");sel.appendChild(o)});
+  if(!sel.options.length){var o=document.createElement("option");o.value="";o.textContent="(няма запазени)";sel.appendChild(o);return}
+  if(cur)sel.value=cur;
 }
+function loadSrvProjects(){fetch(API_P,{cache:"no-store"}).then(function(r){return r.json()}).then(function(a){if(Array.isArray(a)){SRVP=a;renderProjList()}}).catch(function(){})}
 function stateCopy(){return JSON.parse(JSON.stringify(S))}
 function adoptState(st){
   if(!st||typeof st!=="object"||!st.prm){alert("Файлът не е валиден проект на PV Планер.");return}
@@ -5231,19 +5255,29 @@ function adoptState(st){
 }
 $("pSave").onclick=function(){
   var n=$("pName").value.trim();
-  if(!n){$("pName").focus();return}
+  if(!n){$("pName").focus();toast("Въведи име на проекта.");return}
+  if(SRVP.some(function(m){return m.name.toLowerCase()===n.toLowerCase()})&&!confirm("На сървъра има проект „"+n+"“. Да го презапиша ли?"))return;
   S.pname=n;save();
-  var P=loadProjects();
-  if(P[n]&&!confirm("Има проект с това име. Да го презапиша ли?"))return;
-  P[n]={t:Date.now(),state:stateCopy()};
-  try{localStorage.setItem(PKEY,JSON.stringify(P))}catch(e){alert("Няма място в браузъра. Свали проекта като файл.")}
-  renderProjList();
+  var P=loadProjects();P[n]={t:Date.now(),state:stateCopy()};try{localStorage.setItem(PKEY,JSON.stringify(P))}catch(e){}
+  var kwp=last?(last.roof?last.kwp:last.plan&&last.plan.kwp):null,c=last&&last.ctx;
+  toast("Записвам на сървъра…");
+  fetch(API_P,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:n,state:stateCopy(),kwp:kwp,lat:c?c.lat0:null,lng:c?c.lng0:null})})
+    .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||r.status);return j})})
+    .then(function(j){toast("Проектът е записан на сървъра.",3000);loadSrvProjects();$("pList").value="s:"+j.meta.id})
+    .catch(function(e){toast("Сървърът не отговаря ("+e.message+"). Проектът е запазен само в браузъра.",5000);renderProjList()});
 };
-$("pLoad").onclick=function(){var n=$("pList").value,P=loadProjects();if(n&&P[n])adoptState(P[n].state)};
+$("pLoad").onclick=function(){
+  var v=$("pList").value;if(!v)return;
+  if(v.slice(0,2)==="l:"){var P=loadProjects(),n=v.slice(2);if(P[n])adoptState(P[n].state);return}
+  toast("Зареждам проекта…");
+  fetch(API_P+"?id="+encodeURIComponent(v.slice(2)),{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){if(j&&j.state){j.state.pname=j.name;adoptState(j.state)}else toast("Проектът не е намерен.")}).catch(function(){toast("Сървърът не отговаря.")});
+};
 $("pDel").onclick=function(){
-  var n=$("pList").value,P=loadProjects();
-  if(!n||!P[n]||!confirm("Да изтрия ли проект „"+n+"“?"))return;
-  delete P[n];localStorage.setItem(PKEY,JSON.stringify(P));renderProjList();
+  var v=$("pList").value;if(!v)return;
+  if(v.slice(0,2)==="l:"){var P=loadProjects(),n=v.slice(2);if(!P[n]||!confirm("Да изтрия ли „"+n+"“ от браузъра?"))return;delete P[n];localStorage.setItem(PKEY,JSON.stringify(P));renderProjList();return}
+  var m=SRVP.filter(function(x){return x.id===v.slice(2)})[0];
+  if(!m||!confirm("Да изтрия ли „"+m.name+"“ от сървъра? Проектите там са общи и ще изчезне за всички."))return;
+  fetch(API_P+"?id="+encodeURIComponent(m.id),{method:"DELETE"}).then(function(){toast("Изтрит.");loadSrvProjects()}).catch(function(){toast("Сървърът не отговаря.")});
 };
 function download(blob,name){
   var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;
@@ -5264,7 +5298,7 @@ $("pFileIn").onchange=function(){
 };
 $("pName").value=S.pname||"";
 $("pName").addEventListener("input",function(){S.pname=this.value.trim();save()});
-renderProjList();
+renderProjList();loadSrvProjects();
 
 /* ---------- KMZ ---------- */
 var CRCT=null;
@@ -5894,8 +5928,9 @@ function renderSlope(){
   lastTerrHTML=cnt?"Надморска височина "+nf(emin,0)+"–"+nf(emax,0)+" m · среден наклон "+nf(ss/cnt,1)+"% · над "+nf(mx,0)+"%: "+nf(steep/cnt*100,0)+"% от площта"+histHTML(hb,ab,flat,cnt,cell*cell,mx):"";
   if(cnt){var nmA=["С","СИ","И","ЮИ","Ю","ЮЗ","З","СЗ"],slA=cnt-flat,asp=[];if(slA>0)nmA.forEach(function(n,k){if(ab[k]/slA>=0.05)asp.push([n,ab[k]/slA])});asp.sort(function(a,b){return b[1]-a[1]});
     lastTerrSum="Надморска височина "+nf(emin,0)+"–"+nf(emax,0)+" m · среден наклон "+nf(ss/cnt,1)+"% · над "+nf(mx,0)+"%: "+nf(steep/cnt*100,0)+"% от площта"+(asp.length?"<br>Изложение на склоновете (наклон над 2%, "+nf(slA/cnt*100,0)+"% от площта): "+asp.map(function(a){return a[0]+" "+nf(a[1]*100,0)+"%"}).join(", "):"")}else lastTerrSum="";
-  if(box)box.innerHTML=cnt?"<b>Анализ на терена</b><br>Надморска височина "+nf(emin,0)+"–"+nf(emax,0)+" m · среден наклон "+nf(ss/cnt,1)+"% · над "+nf(mx,0)+"%: "+nf(steep/cnt*100,0)+"% от площта"+
-    histHTML(hb,ab,flat,cnt,cell*cell,mx)+(S.terr.show?'<br><span style="color:#28dc5a">■</span> до '+nf(mx/3,0)+'% <span style="color:#ffe600">■</span> до '+nf(mx*2/3,0)+'% <span style="color:#ff9600">■</span> до '+nf(mx,0)+'% <span style="color:#ff2828">■</span> над '+nf(mx,0)+"%":""):"";
+  if(box)box.innerHTML=cnt?"Височина <b>"+nf(emin,0)+"–"+nf(emax,0)+" m</b> · среден наклон <b>"+nf(ss/cnt,1)+"%</b> · над "+nf(mx,0)+"%: <b>"+nf(steep/cnt*100,0)+"%</b> от площта"+
+    '<details class="more" id="moreHist"><summary>Хистограма и изложение</summary>'+histHTML(hb,ab,flat,cnt,cell*cell,mx)+'</details>'+(S.terr.show?'<br><span style="color:#28dc5a">■</span> до '+nf(mx/3,0)+'% <span style="color:#ffe600">■</span> до '+nf(mx*2/3,0)+'% <span style="color:#ff9600">■</span> до '+nf(mx,0)+'% <span style="color:#ff2828">■</span> над '+nf(mx,0)+"%":""):"";
+  var mh=$("moreHist");if(mh){mh.open=!!MORE.moreHist;mh.addEventListener("toggle",function(){MORE.moreHist=mh.open;try{localStorage.setItem("pvplaner.more",JSON.stringify(MORE))}catch(e){}})}
 }
 function histHTML(hb,ab,flat,cnt,ca,mx){
   if(!cnt)return"";
