@@ -936,6 +936,7 @@ body.sh-full .touchdraw #xhair{display:none}
 #stepnav{display:flex;gap:8px;margin:4px 0 6px}#stepnav button{flex:1;min-height:44px}#stepnav[hidden]{display:none}
 #app:not(.st-site).hasplots #btnDraw,#app:not(.st-site).hasplots #btnParcel,#app:not(.st-site).hasplots #btnZone,#app:not(.st-site).hasplots #btnEdit,#app:not(.st-site).hasplots #btnClear{display:none}
 #app:not(.st-elec) #btnTpMap,#app:not(.st-elec) #btnGateMap{display:none}
+#calcbar{display:flex;gap:6px;align-items:center;margin:0 0 8px;font-size:12px;color:var(--muted)}#calcbar span{flex:1}#calcbar button{padding:4px 10px;font-size:12px}#calcbar[hidden],#calcbar button[hidden]{display:none}
 #subbar{display:flex;gap:6px;margin-bottom:8px}#subbar select{flex:1;min-width:0}#subbar button{padding:4px 10px}#subbar button[hidden]{display:none}
 #tabbar{position:sticky;top:var(--shh,60px);z-index:4;margin:0 0 10px;padding:8px;border:1px solid var(--line);border-radius:14px;background:var(--panel-solid);box-shadow:0 6px 16px rgba(0,0,0,.35)}
 #kpi{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;margin:0 0 8px;padding:7px 10px;border-radius:10px;font:600 13px var(--font);text-align:left;color:var(--good);border:1px solid var(--line);background:transparent}
@@ -1116,6 +1117,7 @@ table.rt td:first-child{width:38%;color:#445}
 
     <div id="tabbar">
       <div id="subbar"><select id="subSel" aria-label="Подобект"></select><button type="button" id="subAdd" title="Нов подобект с отделна конфигурация">+ Подобект</button><button type="button" id="subRen" title="Преименувай">✎</button><button type="button" id="subDel" title="Изтрий подобекта">×</button></div>
+      <div id="calcbar" hidden><span id="calcMsg"></span><button type="button" id="calcGo">Изчисли</button><button type="button" id="calcTgl"></button></div>
       <button type="button" id="kpi" title="Към пълните резултати"><span id="kpiTxt">Начертай терен, за да видиш резултата</span><i>›</i></button>
       <div id="tabs">
         <button type="button" data-go="res">Резултат</button>
@@ -2618,6 +2620,8 @@ try{
     if(raw.prm){S.prm=Object.assign({},DEF_PRM,raw.prm);if(!raw.prm.shMode)S.prm.shMode=raw.prm.pitch?"pitch":(raw.prm.shAng?"angle":"time")}
     if(raw.view)S.view=raw.view;
     if(raw.ui)S.ui=Object.assign({panel:true},raw.ui);
+    Object.keys(raw).forEach(function(k){if(!(k in S)&&k!=="poly")S[k]=raw[k]});
+    if(Array.isArray(raw.subs)&&raw.subs.length){S.subs=raw.subs;S.subIdx=Math.min(raw.subIdx|0,raw.subs.length-1)}
   }
 }catch(e){}
 delete S.poly;
@@ -2840,7 +2844,12 @@ map.on("moveend",function(){var c=map.getCenter();S.view={c:[c.lat,c.lng],z:map.
 /* ---------- чертане ---------- */
 var drawKind="plot",drawing=false,draft=[],draftGroup=L.layerGroup().addTo(map),rubber=null;
 var RectLayer=L.Layer.extend({
-  initialize:function(rings,o){this._r=rings;this._o=o},
+  /* бързо чертане на хиляди маси: проекцията се кешира по мащаб, един път за всички правоъгълници, отрязване по екрана */
+  initialize:function(rings,o){
+    this._o=o;var n=rings.length,A=this._ll=new Float64Array(n*8),B=this._bb=new Float64Array(n*4),k,j;
+    for(k=0;k<n;k++){var r=rings[k],a0=1e9,a1=-1e9,b0=1e9,b1=-1e9;for(j=0;j<4;j++){var la=r[j][0],ln=r[j][1];A[k*8+j*2]=la;A[k*8+j*2+1]=ln;if(la<a0)a0=la;if(la>a1)a1=la;if(ln<b0)b0=ln;if(ln>b1)b1=ln}B[k*4]=a0;B[k*4+1]=a1;B[k*4+2]=b0;B[k*4+3]=b1}
+    this._n=n;this._z=null;this._r=rings;
+  },
   onAdd:function(m){
     this._m=m;var c=this._c=document.createElement("canvas");
     c.style.position="absolute";c.style.pointerEvents="none";c.className="leaflet-zoom-hide pvobj";
@@ -2848,25 +2857,28 @@ var RectLayer=L.Layer.extend({
     m.on("moveend zoomend resize",this._redraw,this);this._redraw();
   },
   onRemove:function(m){m.getPanes().overlayPane.removeChild(this._c);m.off("moveend zoomend resize",this._redraw,this)},
+  _proj:function(z){
+    if(this._z===z)return this._P;
+    var n=this._n,A=this._ll,P=this._P||(this._P=new Float64Array(n*8)),sc=256*Math.pow(2,z),D=Math.PI/180,k;
+    for(k=0;k<n*4;k++){var la=A[k*2]*D,s=Math.sin(la);P[k*2]=sc*(A[k*2+1]+180)/360;P[k*2+1]=sc*(0.5-Math.log((1+s)/(1-s))/(4*Math.PI))}
+    this._z=z;return P;
+  },
   _redraw:function(){
     var m=this._m,sz=m.getSize(),c=this._c,px=Math.round(sz.x/2),py=Math.round(sz.y/2);
-    var W=sz.x+2*px,H=sz.y+2*py;
-    L.DomUtil.setPosition(c,m.containerPointToLayerPoint([-px,-py]));
+    var W=sz.x+2*px,H=sz.y+2*py,z=m.getZoom();
+    var tl=m.containerPointToLayerPoint([-px,-py]);L.DomUtil.setPosition(c,tl);
     c.width=W;c.height=H;
-    var g=c.getContext("2d"),o=this._o,R=this._r,i,j,pts=[],st=m.getZoom()>=17;
+    var P=this._proj(z),org=m.getPixelOrigin(),ox=org.x+tl.x,oy=org.y+tl.y;
+    var bnd=m.getBounds().pad(.55),la0=bnd.getSouth(),la1=bnd.getNorth(),ln0=bnd.getWest(),ln1=bnd.getEast(),B=this._bb;
+    var g=c.getContext("2d"),o=this._o,st=z>=17,n=this._n,k,cnt=0;
     g.fillStyle=o.fill;g.strokeStyle=o.stroke;g.lineWidth=.6;
-    for(i=0;i<R.length;i++){
-      var r=R[i],x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
-      for(j=0;j<4;j++){
-        var q=m.latLngToContainerPoint(r[j]);pts[j]=q;
-        var x=q.x+px,y=q.y+py;
-        if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;
-      }
-      if(x1<0||y1<0||x0>W||y0>H)continue;
-      g.beginPath();g.moveTo(pts[0].x+px,pts[0].y+py);
-      for(j=1;j<4;j++)g.lineTo(pts[j].x+px,pts[j].y+py);
-      g.closePath();g.fill();if(st)g.stroke();
+    g.beginPath();
+    for(k=0;k<n;k++){
+      if(B[k*4+1]<la0||B[k*4]>la1||B[k*4+3]<ln0||B[k*4+2]>ln1)continue;
+      var b=k*8;g.moveTo(P[b]-ox,P[b+1]-oy);g.lineTo(P[b+2]-ox,P[b+3]-oy);g.lineTo(P[b+4]-ox,P[b+5]-oy);g.lineTo(P[b+6]-ox,P[b+7]-oy);if(st)g.lineTo(P[b]-ox,P[b+1]-oy);
+      if(++cnt%100===0){g.fill();if(st)g.stroke();g.beginPath()}
     }
+    g.fill();if(st)g.stroke();
   }
 });
 var polyLayer=null,panelLayer=null,facetGroup=null,vtx=[],last=null,plans=null,pick=null,snapDot=null;
@@ -3379,7 +3391,21 @@ function autoAngle(plots,g,theta0,restrict){
 
 /* ---------- планиране ---------- */
 var timer=null,angCache={};
-function schedule(final){clearTimeout(timer);timer=setTimeout(function(){calc(final)},final?30:70)}
+var calcForce=false,calcStale=false;
+function schedule(final){
+  if(S.calcPause&&!calcForce&&last){calcStale=true;clearTimeout(timer);calcBar();return}
+  clearTimeout(timer);timer=setTimeout(function(){calc(final)},final?30:70)}
+function calcNow(){calcStale=false;calcForce=true;try{calc(true)}finally{calcForce=false}calcBar()}
+function calcBar(){
+  var b=$("calcbar");if(!b)return;
+  var big=last&&((last.plan&&last.plan.kwp>100000)||(last.ctx&&last.ctx.area>1e6));
+  b.hidden=!(S.calcPause||big);
+  $("calcTgl").textContent=S.calcPause?"▶ Авто: изкл.":"⏸ Авто: вкл.";
+  $("calcTgl").title=S.calcPause?"Включи автоматичното преизчисляване":"Спри автоматичното преизчисляване (за големи обекти)";
+  $("calcGo").hidden=!S.calcPause;$("calcGo").classList.toggle("primary",calcStale);
+  $("calcGo").textContent=calcStale?"Изчисли промените":"Изчисли";
+  $("calcMsg").textContent=S.calcPause?(calcStale?"Има неизчислени промени":"Автоматичното изчисление е спряно"):"Голям обект";
+}
 function curPanel(){return S.lib.filter(function(p){return p.id===S.sel})[0]||S.lib[0]}
 function nf(v,d){return new Intl.NumberFormat("bg-BG",{maximumFractionDigits:d==null?0:d,minimumFractionDigits:0}).format(v)}
 
@@ -3436,8 +3462,19 @@ function planMode(mode,ctx,final,single){
     fp:fp,pitch:pitch,src:src,warn:warn,modArea:count*Lm*Wm,spec:null,monthly:null};
 }
 var forceFull=false;
-function runFull(){forceFull=true;try{calc(true)}finally{forceFull=false}}
+function runFull(){forceFull=true;calcForce=true;calcStale=false;try{calc(true)}finally{forceFull=false;calcForce=false}}
 function calc(final){
+  var t0=performance.now();
+  try{return calc0(final)}finally{
+    var dt=performance.now()-t0;
+    if(final&&!S.calcPause&&!S.calcAsked&&last&&last.plan&&(dt>2500||last.plan.kwp>300000)){
+      S.calcPause=true;S.calcAsked=true;save();
+      toast("Обектът е голям ("+nf(last.plan.kwp/1000,0)+" MWp), изчислението отне "+nf(dt/1000,1)+" s. Автоматичното преизчисляване е спряно – след промени натисни „Изчисли“. Можеш да го включиш отново от бутона до резултата.",9000);
+    }
+    calcBar();
+  }
+}
+function calc0(final){
   if(S.prm.mode==="roof")return calcRoof(final);
   if(!S.plots.length){if(panelLayer){map.removeLayer(panelLayer);panelLayer=null}emptyState();return}
   var ctx=makeCtx(),prm=S.prm;
@@ -4379,7 +4416,7 @@ function subSwitch(i){
   if(drawing)cancelDraw();
   S.subs[S.subIdx].state=subSnap();
   S.subIdx=i;subLoad(S.subs[i].state);
-  writePrm();buildForms();renderLib();renderPoly();renderFacetUI();applyModeUI();save();schedule(true);subUI();
+  var cf=calcForce;calcForce=true;writePrm();buildForms();renderLib();renderPoly();renderFacetUI();applyModeUI();save();schedule(true);calcForce=cf;calcStale=false;subUI();
   toast("Подобект: "+S.subs[i].name,2000);
 }
 function subAdd(){
@@ -4428,9 +4465,9 @@ function drawOtherSubs(){
 }
 function subRecalcAll(){
   if(!S.subs||S.subs.length<2)return;
-  var i=0,start=S.subIdx,btn=$("subAll");btn.disabled=true;
+  var i=0,start=S.subIdx,btn=$("subAll");btn.disabled=true;calcForce=true;
   function next(){
-    if(i>=S.subs.length){btn.disabled=false;subSwitch(start);toast("Всички подобекти са преизчислени.",3000);return}
+    if(i>=S.subs.length){btn.disabled=false;subSwitch(start);calcForce=false;calcStale=false;calcBar();toast("Всички подобекти са преизчислени.",3000);return}
     var t0=Date.now();subSwitch(i);if(i===S.subIdx&&S.subs.length&&i===start){schedule(true)}
     (function wait(){var r=S.subs[i].res;if(r&&r.t>t0&&r.annual!=null||Date.now()-t0>40000){i++;setTimeout(next,200)}else setTimeout(wait,400)})();
   }
@@ -5353,6 +5390,7 @@ setInterval(function(){
 $("modeX").onclick=function(){if(modeCur)modeCur.x()};
 $("btnFull2").onclick=function(){$("btnFull").click()};$("btnXlsx").onclick=exportXlsx;
 $("btnReas").onclick=subReassign;
+$("calcGo").onclick=calcNow;$("calcTgl").onclick=function(){S.calcPause=!S.calcPause;S.calcAsked=true;save();if(!S.calcPause&&calcStale)calcNow();calcBar()};
 $("subSel").onchange=function(){subSwitch(+this.value)};$("subAdd").onclick=subAdd;$("subAll").onclick=subRecalcAll;
 $("subRen").onclick=function(){var sb=S.subs&&S.subs[S.subIdx];if(!sb)return;var n=prompt("Име на подобекта",sb.name);if(n&&n.trim()){sb.name=n.trim().slice(0,60);save();subUI()}};
 $("subDel").onclick=function(){if(!S.subs||S.subs.length<2)return;var sb=S.subs[S.subIdx];if(!confirm("Да изтрия ли подобект „"+sb.name+"“?"))return;S.subs.splice(S.subIdx,1);S.subIdx=0;subLoad(S.subs[0].state);if(S.subs.length===1){S.subs[0].state=subSnap()}writePrm();buildForms();renderLib();renderPoly();renderFacetUI();save();schedule(true);subUI()};
