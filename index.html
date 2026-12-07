@@ -1020,6 +1020,8 @@ table.fs td.c{background:#e8f1fb;font-weight:700}
 #rbody h2{display:flex;align-items:center;gap:10px}
 #rbody h2 i{font-style:normal;background:#0b2a5b;color:#fff;min-width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;border-radius:3px;font-size:13px}
 #rbody h4{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#0b5cad;margin:10px 0 4px}
+.rdpop button{margin:4px 4px 0 0;padding:4px 8px;font-size:12px}
+.rdrot{background:#0a6fc2!important}
 .rcols{display:grid;grid-template-columns:1fr 1fr;gap:18px}
 .rtree td{padding:2px 6px!important}
 #rbody .rcols svg{max-height:280px;width:100%}
@@ -1191,8 +1193,8 @@ table.rt td:first-child{width:38%;color:#445}
     <section class="card" data-tab="terrain" data-s="utility">
       <h2>Пътища и входове</h2>
       <div class="grid2" id="fRoad"></div>
-      <div class="row" style="margin-top:8px"><button id="btnGateAdd" class="primary" type="button">Посочи вход</button></div>
-      <p class="note">Входът по подразбиране е до ПС. Входовете се влачат, клик върху вход го изтрива. Всеки ТП и ПС се свързват с път до входа; свързващите пътища вървят покрай оградата.</p>
+      <div class="row" style="margin-top:8px"><button id="btnGateAdd" class="primary" type="button">Посочи вход</button><button id="btnRoadReset" type="button">Върни пътищата</button></div>
+      <p class="note">Пътищата: ⇆ влачи за местене, ⟳ влачи за завъртане, клик върху ⇆ за ±5°, „направо“ и изтриване. Входът по подразбиране е до ПС. Входовете се влачат, клик върху вход го изтрива. Всеки ТП и ПС се свързват с път до входа; свързващите пътища вървят покрай оградата.</p>
     </section>
 
     <section class="card" data-tab="terrain">
@@ -2562,7 +2564,7 @@ var DEF_INV=[
 S.sys="ground";S.tab="site";S.src="pvgis";
 S.invLib=DEF_INV.map(function(x){return Object.assign({},x)});
 S.elec={invId:"s100",ratio:1.2,tpKVA:2500,tpW:3.5,tpL:9,tmin:-15,tcmax:70,ns:0,nsi:0};
-S.roads={perim:true,width:4,spacing:150,manual:{},gates:0,dir:"edge"};
+S.roads={perim:true,width:4,spacing:150,manual:{},gates:0,dir:"edge",ang:0,rot:{},del:{}};
 S.cons={m:[1500,1400,1300,1200,1200,1300,1500,1500,1200,1200,1400,1600],pDay:0.15,pNight:0.09,pExp:0.05,profile:"day",nf:22,nt:6};
 S.bat={on:false,cap:200,pwr:100,eta:90,life:12,cost:300,mode:"both",buy:50,sell:120,cyc:1};
 S.fin={mode:"wp",eurWp:0.75,tname:"",ssEurMVA:45000,pvEurWp:0.65,adTrk:0.08,adEw:0.03,invEurKW:55,tpEurKVA:45,roadEurM:30,mvEurM:60,otherPct:8,opexKwp:12,landHa:0,batOpexPct:2,deg:0.5,esc:2,infl:2,disc:6,life:25,sellP:70};
@@ -4908,6 +4910,7 @@ var SPEC_ROAD=[
   {p:"roads.perim",t:"check",l:"Периметърен път",full:true},
   {p:"roads.width",adv:1,l:"Ширина на пътя (m)",min:2},
   {p:"roads.spacing",l:"Вътрешни пътища през (m), 0 = без",min:0},
+  {p:"roads.ang",l:"Завъртане на вътрешните пътища (°)",step:1},
   {p:"roads.dir",adv:1,t:"select",l:"Посока на вътрешните пътища",full:true,o:[["edge","Успоредно на най-дългата граница"],["rows","Перпендикулярно на редовете"]]},
   {p:"roads.gates",t:"select",l:"Входове",num:1,full:true,o:[[0,"Автоматично (2 при над 100 ха)"],[1,"1 вход"],[2,"2 входа"],[3,"3 входа"],[4,"4 входа"]]},
 ];
@@ -5039,7 +5042,7 @@ setInterval(function(){
   $("modeX").textContent=m.lbl||"Отказ";modeCur=m;c.hidden=false;c.classList.toggle("drw",!!drawing);
 },250);
 $("modeX").onclick=function(){if(modeCur)modeCur.x()};
-$("btnFull2").onclick=function(){$("btnFull").click()};$("btnXlsx").onclick=exportXlsx;
+$("btnFull2").onclick=function(){$("btnFull").click()};$("btnXlsx").onclick=exportXlsx;$("btnRoadReset").onclick=function(){S.roads.manual={};S.roads.rot={};S.roads.del={};S.roads.ang=0;buildForm("fRoad",SPEC_ROAD);save();schedule(true);toast("Пътищата са върнати в автоматично положение.")};
 new MutationObserver(function(){$("btnFull2").hidden=$("btnFull").hidden}).observe($("btnFull"),{attributes:true,attributeFilter:["hidden"]});
 loadLossSrv();lossInfo();loadFinSrv();finTplInfo();$("btnFinTpl").onclick=finForm;
 document.addEventListener("input",onPathEvent);
@@ -5218,15 +5221,23 @@ function infraPlot(ctx,pts,rects,o){
     var bl=0;
     for(i=0;i<pts.length;i++){var pa=pts[i],pb=pts[(i+1)%pts.length],L1=Math.hypot(pb.x-pa.x,pb.y-pa.y);if(L1>bl){bl=L1;rc=(pb.y-pa.y)/L1;rs=-(pb.x-pa.x)/L1}}
   }
+  if(+R.ang){var ph0=Math.atan2(rs,rc)+(+R.ang)*PI/180;rc=Math.cos(ph0);rs=Math.sin(ph0)}
   function xyR(u,v){return{x:u*rc-v*rs,y:u*rs+v*rc}}
-  var mnU=1e18,mxU=-1e18;
+  var mnU=1e18,mxU=-1e18,ROT=R.rot||{},DEL=R.del||{};
   pts.forEach(function(p){var u=p.x*rc+p.y*rs;if(u<mnU)mnU=u;if(u>mxU)mxU=u});
   var roads=[],us=[];
   if(R.spacing>0){
     for(var k=1;mnU+R.spacing*k<mxU-R.spacing*0.35;k++){
-      var u=mnU+R.spacing*k+(R.manual[o.pi+"_"+(k-1)]||0);
+      var key=o.pi+"_"+(k-1),u=mnU+R.spacing*k+(R.manual[key]||0);
+      if(DEL[key])continue;
       us.push(u);
-      clipLineU(clipRing,rc,rs,u).forEach(function(sg){roads.push({k:k-1,pi:o.pi,mnU:mnU,u:u,rc:rc,rs:rs,a:xyR(u,sg[0]),b:xyR(u,sg[1]),len:sg[1]-sg[0],vm:(sg[0]+sg[1])/2})});
+      var rot=+ROT[key]||0;
+      if(!rot)clipLineU(clipRing,rc,rs,u).forEach(function(sg){roads.push({k:k-1,pi:o.pi,mnU:mnU,u:u,rc:rc,rs:rs,rot:0,a:xyR(u,sg[0]),b:xyR(u,sg[1]),len:sg[1]-sg[0],vm:(sg[0]+sg[1])/2})});
+      else{
+        /* завъртян път: около средата си */
+        var s0=clipLineU(clipRing,rc,rs,u),vm0=s0.length?(s0[0][0]+s0[s0.length-1][1])/2:0,C=xyR(u,vm0),ph=Math.atan2(rs,rc)+rot*PI/180,c2=Math.cos(ph),s2=Math.sin(ph),u2=C.x*c2+C.y*s2;
+        clipLineU(clipRing,c2,s2,u2).forEach(function(sg){roads.push({k:k-1,pi:o.pi,mnU:mnU,u:u,rc:rc,rs:rs,rot:rot,a:{x:u2*c2-sg[0]*s2,y:u2*s2+sg[0]*c2},b:{x:u2*c2-sg[1]*s2,y:u2*s2+sg[1]*c2},len:sg[1]-sg[0],vm:(sg[0]+sg[1])/2})});
+      }
     }
   }
   var hw=R.width/2+0.3;
@@ -5466,11 +5477,28 @@ function drawInfra(plan,ctx){
   });
   Object.keys(seen).forEach(function(k){
     var r=seen[k],mid={x:(r.a.x+r.b.x)/2,y:(r.a.y+r.b.y)/2};
-    var m=L.marker(ll(mid),{draggable:true,icon:L.divIcon({className:"rdm",html:"⇆",iconSize:[22,22],iconAnchor:[11,11]}),keyboard:false}).addTo(infraGroup);
+    var m=L.marker(ll(mid),{draggable:true,icon:L.divIcon({className:"rdm",html:"⇆",iconSize:[22,22],iconAnchor:[11,11]}),keyboard:false,title:"Влачи за местене, клик за още"}).addTo(infraGroup);
     m.on("dragend",function(){
       var q=m.getLatLng(),x=(q.lng-ctx.lng0)*ctx.mLng,y=(q.lat-ctx.lat0)*ctx.mLat;
       var u=x*r.rc+y*r.rs;
       R.manual[k]=u-(r.mnU+R.spacing*(r.k+1));
+      save();schedule(true);
+    });
+    m.on("click",function(){
+      L.popup({offset:[0,-8]}).setLatLng(m.getLatLng()).setContent('<div class="rdpop"><b>Път</b> · завъртян '+nf(r.rot||0,1)+'°<br><button type="button" data-ra="m5">↺ −5°</button><button type="button" data-ra="p5">↻ +5°</button><br><button type="button" data-ra="z">Направо</button><button type="button" data-ra="d">Изтрий пътя</button></div>').openOn(map);
+      setTimeout(function(){Array.prototype.forEach.call(document.querySelectorAll(".rdpop [data-ra]"),function(b){b.onclick=function(){var a=b.getAttribute("data-ra");R.rot=R.rot||{};R.del=R.del||{};
+        if(a==="m5")R.rot[k]=(+R.rot[k]||0)-5;else if(a==="p5")R.rot[k]=(+R.rot[k]||0)+5;else if(a==="z")delete R.rot[k];else if(a==="d")R.del[k]=1;
+        map.closePopup();save();schedule(true)}})},0);
+    });
+    /* дръжка за завъртане в края на пътя */
+    var dl=Math.hypot(r.b.x-r.a.x,r.b.y-r.a.y)||1,dx=(r.b.x-r.a.x)/dl,dy=(r.b.y-r.a.y)/dl,off=Math.min(dl/2*0.8,60),hp={x:mid.x+dx*off,y:mid.y+dy*off};
+    var rm=L.marker(ll(hp),{draggable:true,icon:L.divIcon({className:"rdm rdrot",html:"⟳",iconSize:[22,22],iconAnchor:[11,11]}),keyboard:false,title:"Влачи за завъртане на пътя"}).addTo(infraGroup);
+    rm.on("dragend",function(){
+      var q=rm.getLatLng(),x=(q.lng-ctx.lng0)*ctx.mLng-mid.x,y=(q.lat-ctx.lat0)*ctx.mLat-mid.y;
+      if(Math.hypot(x,y)<2)return;
+      var phD=Math.atan2(y,x),phN=phD-PI/2,base=Math.atan2(r.rs,r.rc),d=(phN-base)*180/PI;
+      d=((d%180)+180)%180;if(d>90)d-=180;
+      R.rot=R.rot||{};if(Math.abs(d)<0.5)delete R.rot[k];else R.rot[k]=Math.round(d*10)/10;
       save();schedule(true);
     });
 
