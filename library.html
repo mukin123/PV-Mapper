@@ -58,7 +58,7 @@ tr:hover td{background:rgba(39,230,255,.06)}
   <div class="bar">
     <select id="man"><option value="">Всички производители</option></select>
     <input type="search" id="q" placeholder="Търси по производител, модел или мощност">
-    <button type="button" id="btnManual">+ Ръчно</button>
+    <button type="button" id="btnManual">+ Нов запис</button>
     <button type="button" id="btnReload">Опресни</button>
   </div>
   <div class="card" id="manual" hidden></div>
@@ -114,7 +114,7 @@ function nf(v,d){if(v==null||v==="")return"—";return Number(v).toLocaleString(
 function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 function toast(t){var e=$("toast");e.textContent=t;e.style.display="block";clearTimeout(e._t);e._t=setTimeout(function(){e.style.display="none"},2600)}
 var FP=[["man","Производител","t"],["model","Модел","t"],["wp","Мощност (Wp)"],["l","Дължина (mm)"],["w","Ширина (mm)"],["voc","Voc (V)"],["isc","Isc (A)"],["vmp","Vmp (V)"],["imp","Imp (A)"],["muVoc","Темп. коеф. Voc (%/°C)"],["muIsc","Темп. коеф. Isc (%/°C)"],["muPmp","Темп. коеф. Pmax (%/°C)"],["bif","Бифациалност (0–1)"],["ncell","Брой клетки"]];
-var FT=[["man","Група / производител","t"],["model","Име","t"],["mode","Вид: fixed, ew или track","t"],["orient","Ориентация: portrait или landscape","t"],["n","Панели по височина"],["k","Панели по дължина (0 = непрекъсната)"],["gu","Междина по ширина (mm)"],["gv","Междина по височина (mm)"],["tgap","Разстояние между масите (m)"],["tilt","Наклон (°)"]];
+var FT=[["model","Име на масата","t"],["mode","Вид конструкция","s",[["fixed","Фиксирана, на юг"],["ew","Изток–запад (двойна)"],["track","Тракер"]]],["orient","Ориентация на панелите","s",[["portrait","Портрет (P)"],["landscape","Пейзаж (L)"]]],["n","Панели напречно (по височина), напр. 2 за 2P"],["k","Панели по дължина на масата, напр. 28"],["tilt","Наклон (°), за тракер 0"],["tgap","Разстояние между масите в реда (m)"],["gu","Междина между панелите по дължина (mm)"],["gv","Междина между панелите напречно (mm)"]];
 var FR=[["man","Производител","t"],["model","Модел","t"],["kva","Мощност (kVA)"],["hv","СН (kV)"],["lv","НН (kV)"],["p0","Загуби на празен ход P0 (kW)"],["pk","Загуби от натоварване Pk (kW)"],["uk","Напрежение на к.с. uk (%)"],["w","Ширина (m)"],["l","Дължина (m)"]];
 var FORMS={pan:null,ond:null,tbl:null,tr:null};
 var FO=[["man","Производител","t"],["model","Модел","t"],["kw","Мощност AC (kW)"],["pmax","Макс. AC (kW)"],["pdc","Номинална DC (kW)"],["vmin","MPPT мин. (V)"],["vmax","MPPT макс. (V)"],["vdcmax","Макс. DC напрежение (V)"],["imppt","Макс. ток на MPPT (A)"],["nmppt","Брой MPPT"],["imax","Макс. DC ток общо (A)"],["eff","Макс. КПД (%)"],["vac","AC напрежение (V)"]];
@@ -214,12 +214,19 @@ $("file").onchange=function(){readFiles(this.files);this.value=""};
 var dr=$("drop");
 dr.ondragover=function(e){e.preventDefault();dr.classList.add("over")};dr.ondragleave=function(){dr.classList.remove("over")};
 dr.ondrop=function(e){e.preventDefault();dr.classList.remove("over");readFiles(e.dataTransfer.files)};
+var TBL0={mode:"fixed",orient:"portrait",n:2,k:28,tilt:25,tgap:0.5,gu:20,gv:20};
 function form(fields,it,id){
   var h='<div class="grid" id="'+id+'">';
-  fields.forEach(function(f){h+='<label>'+f[1]+'<input data-k="'+f[0]+'" '+(f[2]?'type="text"':'type="number" step="any"')+' value="'+(it[f[0]]==null?"":esc(it[f[0]]))+'"></label>'});
+  fields.forEach(function(f){
+    var v=it[f[0]]==null?"":it[f[0]];
+    if(f[2]==="s")h+='<label>'+f[1]+'<select data-k="'+f[0]+'" data-t="1">'+f[3].map(function(o){return'<option value="'+o[0]+'"'+(String(v)===o[0]?" selected":"")+'>'+o[1]+'</option>'}).join("")+'</select></label>';
+    else h+='<label>'+f[1]+'<input data-k="'+f[0]+'" '+(f[2]?'type="text" data-t="1"':'type="number" step="any"')+' value="'+esc(v)+'"></label>';
+  });
   return h+'</div>';
 }
-function readForm(id,base){var o=Object.assign({},base||{});Array.prototype.forEach.call($(id).querySelectorAll("input[data-k]"),function(e){var k=e.getAttribute("data-k");o[k]=e.type==="text"?e.value.trim():(e.value===""?null:parseFloat(e.value))});return o}
+function readForm(id,base){var o=Object.assign({},base||{});Array.prototype.forEach.call($(id).querySelectorAll("[data-k]"),function(e){var k=e.getAttribute("data-k");o[k]=e.getAttribute("data-t")?e.value.trim():(e.value===""?null:parseFloat(e.value))});
+  if(TYPE==="tbl"&&o.model!==undefined){o.man={fixed:"Фиксирана",ew:"Изток–запад",track:"Тракер"}[o.mode]||"Маса";if(!o.model)o.model=o.n+(o.orient==="landscape"?"L":"P")+(o.k?" × "+o.k:"")}
+  return o}
 function renderPend(){
   var box=$("pending");box.innerHTML="";
   PEND.forEach(function(p,i){
@@ -239,7 +246,7 @@ function renderPend(){
 }
 $("btnManual").onclick=function(){
   var m=$("manual");m.hidden=!m.hidden;if(m.hidden)return;
-  m.innerHTML='<h2>Ръчно: '+{pan:"панел",ond:"инвертор",tbl:"маса",tr:"трафопост"}[TYPE]+'</h2>'+form(FORMS[TYPE],{},"mf")+'<div class="bar" style="margin-top:8px"><button type=button class=primary id=mSave>Запази в общата библиотека и използвай</button><button type=button id=mUse>Само използвай</button></div><p class="note" id=mMsg></p>';
+  m.innerHTML='<h2>Нова '+{pan:"запис: панел",ond:"запис: инвертор",tbl:"маса (конструкция)",tr:"запис: трафопост"}[TYPE]+'</h2>'+form(FORMS[TYPE],TYPE==="tbl"?TBL0:{},"mf")+(TYPE==="tbl"?'<p class="note">Пример: 2P × 28 = 2 панела напречно в портрет и 28 по дължина = 56 панела на маса. 0 по дължина = непрекъснат ред.</p>':"")+'<div class="bar" style="margin-top:8px"><button type=button class=primary id=mSave>Запази в общата библиотека и използвай</button><button type=button id=mUse>Само използвай</button></div><p class="note" id=mMsg></p>';
   $("mUse").onclick=function(){use(TYPE,Object.assign(readForm("mf"),{src:"ръчно"}))};
   $("mSave").onclick=function(){var it=Object.assign(readForm("mf"),{src:"ръчно"});$("mMsg").textContent="Записвам…";
     upload(TYPE,it).then(function(j){use(TYPE,j.item);m.hidden=true;load()}).catch(function(e){$("mMsg").innerHTML='<span class="err">Грешка: '+esc(e.message)+'. Провери задължителните полета: '+{pan:"модел, мощност и размери",ond:"модел и мощност AC",tbl:"име, панели по височина и по дължина",tr:"модел и kVA"}[TYPE]+'.</span>'})};
