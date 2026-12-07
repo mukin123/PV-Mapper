@@ -46,6 +46,8 @@ tr:hover td{background:rgba(39,230,255,.06)}
   <button type="button" id="tOnd">Инвертори</button>
   <button type="button" id="tTbl">Маси</button>
   <button type="button" id="tTr">Трафопостове</button>
+  <button type="button" id="tBat">Батерии</button>
+  <button type="button" id="tPcs">PCS</button>
   <span style="flex:1"></span>
   <span class="note" id="cnt"></span>
 </header>
@@ -68,8 +70,8 @@ tr:hover td{background:rgba(39,230,255,.06)}
 <script>
 (function(){
 var API="https://pv-planer.netlify.app/api/lib";
-var TYPE=(location.hash||"#pan").slice(1);if(["pan","ond","tbl","tr"].indexOf(TYPE)<0)TYPE="pan";
-var DATA={pan:[],ond:[],tbl:[],tr:[]},PEND=[];
+var TYPE=(location.hash||"#pan").slice(1);if(["pan","ond","tbl","tr","bat","pcs"].indexOf(TYPE)<0)TYPE="pan";
+var DATA={pan:[],ond:[],tbl:[],tr:[],bat:[],pcs:[]},PEND=[];
 /* примерни записи, винаги налични */
 var B="примерен";
 var BUILT={
@@ -107,7 +109,13 @@ var BUILT={
   {man:"Примерен",model:"ТП 3150 kVA",kva:3150,hv:20,lv:0.8,p0:2.2,pk:27,uk:7,w:3.5,l:9,src:B},
   {man:"Примерен",model:"ТП 4000 kVA",kva:4000,hv:20,lv:0.8,p0:2.8,pk:33,uk:7,w:3.5,l:10,src:B},
   {man:"Примерен",model:"ТП 5000 kVA",kva:5000,hv:20,lv:0.8,p0:3.3,pk:40,uk:7,w:3.5,l:12,src:B},
-  {man:"Примерен",model:"ТП 6300 kVA",kva:6300,hv:20,lv:0.8,p0:4.0,pk:48,uk:8,w:3.5,l:12,src:B}]
+  {man:"Примерен",model:"ТП 6300 kVA",kva:6300,hv:20,lv:0.8,p0:4.0,pk:48,uk:8,w:3.5,l:12,src:B}],
+ bat:[
+  {man:"Примерен",model:"Контейнер 20 ft 5 MWh",mwh:5.016,mw:2.508,l:6.058,w:2.438,h:2.896,sF:3,sB:0.5,sS:0.5,src:B},
+  {man:"Примерен",model:"Контейнер 20 ft 3,7 MWh",mwh:3.727,mw:1.863,l:6.058,w:2.438,h:2.896,sF:3,sB:0.5,sS:0.5,src:B}],
+ pcs:[
+  {man:"Примерен",model:"PCS + СН станция 2,5 MW",kw:2500,l:6.058,w:2.438,h:2.896,sF:2,sB:1,sS:1,src:B},
+  {man:"Примерен",model:"PCS + СН станция 5 MW",kw:5000,l:12.192,w:2.438,h:2.896,sF:2,sB:1,sS:1,src:B}]
 };
 function $(id){return document.getElementById(id)}
 function nf(v,d){if(v==null||v==="")return"—";return Number(v).toLocaleString("bg-BG",{minimumFractionDigits:d||0,maximumFractionDigits:d||0})}
@@ -117,17 +125,20 @@ var FP=[["man","Производител","t"],["model","Модел","t"],["wp",
 var FT=[["model","Име на масата","t"],["mode","Вид конструкция","s",[["fixed","Фиксирана, на юг"],["ew","Изток–запад (двойна)"],["track","Тракер"]]],["orient","Ориентация на панелите","s",[["portrait","Портрет (P)"],["landscape","Пейзаж (L)"]]],["n","Панели напречно (по височина), напр. 2 за 2P"],["k","Панели по дължина на масата, напр. 28"],["tilt","Наклон (°), за тракер 0"],["tgap","Разстояние между масите в реда (m)"],["gu","Междина между панелите по дължина (mm)"],["gv","Междина между панелите напречно (mm)"]];
 var FR=[["man","Производител","t"],["model","Модел","t"],["kva","Мощност (kVA)"],["hv","СН (kV), напр. 20 или 33"],["lv","НН (kV или V), напр. 0,8 или 800"],["p0","P0 празен ход (kW) – празно = типично"],["pk","Pk натоварване (kW) – празно = типично"],["uk","uk (%) – празно = типично"],["w","Ширина (m)"],["l","Дължина (m)"]];
 var FORMS={pan:null,ond:null,tbl:null,tr:null};
+var SB=[["sF","Отстъп отпред – врати (m)"],["sB","Отстъп отзад (m)"],["sS","Отстъп отстрани – къси страни (m)"]];
+var FB=[["man","Производител","t"],["model","Модел","t"],["mwh","Енергия (MWh)"],["mw","Мощност (MW)"],["l","Дължина (m)"],["w","Ширина (m)"],["h","Височина (m)"]].concat(SB);
+var FC=[["man","Производител","t"],["model","Модел","t"],["kw","Мощност (kW)"],["l","Дължина (m)"],["w","Ширина (m)"],["h","Височина (m)"]].concat(SB);
 var FO=[["man","Производител","t"],["model","Модел","t"],["kw","Мощност AC (kW)"],["pmax","Макс. AC (kW)"],["pdc","Номинална DC (kW)"],["vmin","MPPT мин. (V)"],["vmax","MPPT макс. (V)"],["vdcmax","Макс. DC напрежение (V)"],["imppt","Макс. ток на MPPT (A)"],["nmppt","Брой MPPT"],["imax","Макс. DC ток общо (A)"],["eff","Макс. КПД (%)"],["vac","AC напрежение (V)"]];
-FORMS={pan:FP,ond:FO,tbl:FT,tr:FR};
-var TB={pan:"tPan",ond:"tOnd",tbl:"tTbl",tr:"tTr"};
-function setType(t){TYPE=t;Object.keys(TB).forEach(function(k){$(TB[k]).classList.toggle("on",k===t)});history.replaceState(null,"","#"+t);$("pvsCard").hidden=t==="tbl"||t==="tr";$("manual").hidden=true;$("man").value="";render()}
+FORMS={pan:FP,ond:FO,tbl:FT,tr:FR,bat:FB,pcs:FC};
+var TB={pan:"tPan",ond:"tOnd",tbl:"tTbl",tr:"tTr",bat:"tBat",pcs:"tPcs"};
+function setType(t){TYPE=t;Object.keys(TB).forEach(function(k){$(TB[k]).classList.toggle("on",k===t)});history.replaceState(null,"","#"+t);$("pvsCard").hidden=t!=="pan"&&t!=="ond";$("manual").hidden=true;$("man").value="";render()}
 Object.keys(TB).forEach(function(k){$(TB[k]).onclick=function(){setType(k)}});
 $("man").onchange=render;
 var LOCAL={};
 function addLocal(t,it){if(!it||!it.model)return;var k=(it.man+"|"+it.model).toLowerCase();(LOCAL[t]=LOCAL[t]||{})[k]=it;var l=DATA[t]=DATA[t]||[],i=l.findIndex(function(x){return(x.man+"|"+x.model).toLowerCase()===k});if(i>=0)l[i]=it;else l.unshift(it);$("q").value="";$("man").value="";render()}
 function load(){
   $("tnote").textContent="Зареждам…";
-  fetch(API+"?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){DATA={pan:j.pan||[],ond:j.ond||[],tbl:j.tbl||[],tr:j.tr||[]};Object.keys(LOCAL).forEach(function(t){Object.keys(LOCAL[t]).forEach(function(k){if(!DATA[t].some(function(x){return(x.man+"|"+x.model).toLowerCase()===k}))DATA[t].unshift(LOCAL[t][k])})});render()})
+  fetch(API+"?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){DATA={pan:j.pan||[],ond:j.ond||[],tbl:j.tbl||[],tr:j.tr||[],bat:j.bat||[],pcs:j.pcs||[]};Object.keys(LOCAL).forEach(function(t){Object.keys(LOCAL[t]).forEach(function(k){if(!DATA[t].some(function(x){return(x.man+"|"+x.model).toLowerCase()===k}))DATA[t].unshift(LOCAL[t][k])})});render()})
     .catch(function(){$("tnote").innerHTML='<span class="err">Сървърът не отговаря. Опитай „Опресни“.</span>'});
 }
 $("btnReload").onclick=load;$("q").oninput=render;
@@ -136,10 +147,10 @@ function render(){
   var all=(DATA[TYPE]||[]).concat(BUILT[TYPE]||[]),q=$("q").value.trim().toLowerCase(),mf=$("man").value;
   var mans={};all.forEach(function(x){if(x.man)mans[x.man]=1});
   var ms=$("man"),cur=ms.value;ms.innerHTML='<option value="">Всички '+(TYPE==="tbl"?"видове":"производители")+'</option>'+Object.keys(mans).sort().map(function(m){return'<option>'+esc(m)+'</option>'}).join("");ms.value=mans[cur]?cur:"";mf=ms.value;
-  var L=all.filter(function(x){return(!mf||x.man===mf)&&(!q||(x.man+" "+x.model+" "+(x.wp||x.kw||x.kva||"")).toLowerCase().indexOf(q)>=0)});
+  var L=all.filter(function(x){return(!mf||x.man===mf)&&(!q||(x.man+" "+x.model+" "+(x.wp||x.kw||x.kva||x.mwh||"")).toLowerCase().indexOf(q)>=0)});
   L.sort(function(a,b){return(a.src===B)-(b.src===B)||(a.man+a.model).localeCompare(b.man+b.model,"bg",{numeric:true})});
   VIEW=L;
-  $("cnt").textContent=DATA.pan.length+" панела · "+DATA.ond.length+" инвертора · "+DATA.tbl.length+" маси · "+DATA.tr.length+" ТП на сървъра";
+  $("cnt").textContent=DATA.pan.length+" панела · "+DATA.ond.length+" инвертора · "+DATA.tbl.length+" маси · "+DATA.tr.length+" ТП · "+DATA.bat.length+" батерии · "+DATA.pcs.length+" PCS на сървъра";
   var h,btn=function(i){return"<td><button type=button class=primary data-i="+i+">Избери</button></td>"};
   if(TYPE==="pan"){
     h="<tr><th>Производител</th><th>Модел</th><th>Wp</th><th>Размер, mm</th><th>Voc</th><th>Isc</th><th>Vmp</th><th>Imp</th><th>γ Pmax</th><th>Бифац.</th><th>Източник</th><th></th></tr>";
@@ -151,6 +162,10 @@ function render(){
     var MN={fixed:"фиксирана",ew:"изток–запад",track:"тракер"};
     h="<tr><th>Вид</th><th>Име</th><th>Панели</th><th>Ориентация</th><th>Наклон</th><th>Между масите</th><th>Междини, mm</th><th>Източник</th><th></th></tr>";
     L.forEach(function(x,i){h+="<tr><td>"+esc(MN[x.mode]||x.mode)+"</td><td>"+esc(x.model)+"</td><td>"+(x.k?nf(x.n*x.k*(x.mode==="ew"?2:1)):"непрек.")+"</td><td>"+nf(x.n)+(x.orient==="landscape"?"L":"P")+(x.k?" × "+nf(x.k):"")+"</td><td>"+nf(x.tilt)+"°</td><td>"+nf(x.tgap,1)+" m</td><td>"+nf(x.gu)+" / "+nf(x.gv)+"</td><td class=src>"+esc(x.src)+"</td>"+btn(i)+"</tr>"});
+  }else if(TYPE==="bat"||TYPE==="pcs"){
+    var bt=TYPE==="bat";
+    h="<tr><th>Производител</th><th>Модел</th>"+(bt?"<th>MWh</th><th>MW</th>":"<th>kW</th>")+"<th>Размер, m</th><th>Отстъпи отпред / отзад / отстрани, m</th><th>Източник</th><th></th></tr>";
+    L.forEach(function(x,i){h+="<tr><td>"+esc(x.man)+"</td><td>"+esc(x.model)+"</td>"+(bt?"<td>"+nf(x.mwh,3)+"</td><td>"+nf(x.mw,2)+"</td>":"<td>"+nf(x.kw)+"</td>")+"<td>"+nf(x.l,2)+" × "+nf(x.w,2)+(x.h?" × "+nf(x.h,2):"")+"</td><td>"+nf(x.sF,1)+" / "+nf(x.sB,1)+" / "+nf(x.sS,1)+"</td><td class=src>"+esc(x.src)+"</td>"+btn(i)+"</tr>"});
   }else{
     h="<tr><th>Производител</th><th>Модел</th><th>kVA</th><th>СН/НН, kV</th><th>P0, kW</th><th>Pk, kW</th><th>uk</th><th>Размер, m</th><th>Източник</th><th></th></tr>";
     L.forEach(function(x,i){h+="<tr><td>"+esc(x.man)+"</td><td>"+esc(x.model)+"</td><td>"+nf(x.kva)+"</td><td>"+nf(x.hv,1)+"/"+nf(x.lv,2)+"</td><td>"+nf(x.p0,2)+"</td><td>"+nf(x.pk,1)+"</td><td>"+nf(x.uk,1)+" %</td><td>"+nf(x.w,1)+" × "+nf(x.l,1)+"</td><td class=src>"+esc(x.src)+"</td>"+btn(i)+"</tr>"});
@@ -165,7 +180,7 @@ function use(type,item){
   try{new BroadcastChannel("pvplaner-lib").postMessage(msg)}catch(e){}
   try{localStorage.setItem("pvplaner.libmsg",JSON.stringify(msg))}catch(e){}
   try{if(window.opener)window.opener.postMessage(msg,"*")}catch(e){}
-  toast({pan:"Панелът е избран",ond:"Инверторът е избран",tbl:"Масата е избрана",tr:"Трафопостът е избран"}[type]+" в проекта");
+  toast({pan:"Панелът е избран",ond:"Инверторът е избран",tbl:"Масата е избрана",tr:"Трафопостът е избран",bat:"Батерията е избрана",pcs:"PCS е избран"}[type]+" в проекта");
 }
 function upload(type,item){
   return fetch(API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({type:type,item:item})})
@@ -260,7 +275,7 @@ function renderPend(){
 }
 $("btnManual").onclick=function(){
   var m=$("manual");m.hidden=!m.hidden;if(m.hidden)return;
-  m.innerHTML='<h2>Нова '+{pan:"запис: панел",ond:"запис: инвертор",tbl:"маса (конструкция)",tr:"запис: трафопост"}[TYPE]+'</h2>'+form(FORMS[TYPE],TYPE==="tbl"?TBL0:{},"mf")+(TYPE==="tbl"?'<p class="note">Пример: 2P × 28 = 2 панела напречно в портрет и 28 по дължина = 56 панела на маса. 0 по дължина = непрекъснат ред.</p>':"")+'<div class="bar" style="margin-top:8px"><button type=button class=primary id=mSave>Запази в общата библиотека и използвай</button><button type=button id=mUse>Само използвай</button></div><p class="note" id=mMsg></p>';
+  m.innerHTML='<h2>Нова '+{pan:"запис: панел",ond:"запис: инвертор",tbl:"маса (конструкция)",tr:"запис: трафопост",bat:"запис: батериен контейнер",pcs:"запис: PCS"}[TYPE]+'</h2>'+form(FORMS[TYPE],TYPE==="tbl"?TBL0:{},"mf")+(TYPE==="tbl"?'<p class="note">Пример: 2P × 28 = 2 панела напречно в портрет и 28 по дължина = 56 панела на маса. 0 по дължина = непрекъснат ред.</p>':"")+'<div class="bar" style="margin-top:8px"><button type=button class=primary id=mSave>Запази в общата библиотека и използвай</button><button type=button id=mUse>Само използвай</button></div><p class="note" id=mMsg></p>';
   $("mUse").onclick=function(){use(TYPE,Object.assign(readForm("mf"),{src:"ръчно"}))};
   $("mSave").onclick=function(){var it=Object.assign(readForm("mf"),{src:"ръчно"});$("mMsg").textContent="Записвам…";
     upload(TYPE,it).then(function(j){use(TYPE,j.item);m.hidden=true;addLocal(TYPE,j.item);load()}).catch(function(e){var fk=(/bad field: (\w+)/.exec(e.message)||[])[1],fl=fk&&(FORMS[TYPE]||[]).filter(function(f){return f[0]===fk})[0];if(fl){$("mMsg").innerHTML='<span class="err">Невалидна стойност в поле „'+esc(fl[1])+'“.</span>';return}
