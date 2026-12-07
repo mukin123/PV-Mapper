@@ -887,7 +887,7 @@ html.nlb #bnav{background:rgba(9,14,27,.97)}
   #bnav button{font-size:13px;min-height:44px;padding:4px 12px;flex:none}
   #bnav button.on{border-color:var(--accent2);color:var(--accent2);box-shadow:0 0 12px rgba(255,61,245,.3)}
   #tabs{display:none!important}
-  #tabbar{display:none}
+  #tabbar{position:static!important;padding:0 0 4px!important;margin:0!important;background:none!important;border:0!important;box-shadow:none!important}#tabbar #kpi{display:none}
   input,select{min-height:44px}
   #side{top:auto;left:6px;right:6px;bottom:calc(var(--nav) + 4px + var(--nb));width:auto;max-width:none;height:calc(100vh - 20px - var(--nav) - var(--nb));height:calc(100dvh - 20px - var(--nav) - var(--nb));padding-bottom:calc(100dvh - 20px - var(--nav) - var(--nb) - var(--sh) + 24px);transform:translateY(calc(100% - var(--sh)));transition:transform .28s ease,opacity .28s ease;padding-top:0}
   #side.full{left:6px;columns:auto;display:flex}
@@ -937,7 +937,7 @@ body.sh-full .touchdraw #xhair{display:none}
 #app:not(.st-site).hasplots #btnDraw,#app:not(.st-site).hasplots #btnParcel,#app:not(.st-site).hasplots #btnZone,#app:not(.st-site).hasplots #btnEdit,#app:not(.st-site).hasplots #btnClear{display:none}
 #app:not(.st-elec) #btnTpMap,#app:not(.st-elec) #btnGateMap{display:none}
 #calcbar{display:flex;gap:6px;align-items:center;margin:0 0 8px;font-size:12px;color:var(--muted)}#calcbar span{flex:1}#calcbar button{padding:4px 10px;font-size:12px}#calcbar[hidden],#calcbar button[hidden]{display:none}
-#subbar{display:flex;gap:6px;margin-bottom:8px}#subbar select{flex:1;min-width:0}#subbar button{padding:4px 10px}#subbar button[hidden]{display:none}
+#subbar{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}#subbar #subSel{flex:1 1 100%;min-width:0;font-weight:600;font-size:14px}#subbar #subKind{flex:1 1 140px;max-width:none!important;min-width:0}#subbar button{padding:4px 10px;flex:0 0 auto}#subbar button[hidden]{display:none}
 #tabbar{position:sticky;top:var(--shh,60px);z-index:4;margin:0 0 10px;padding:8px;border:1px solid var(--line);border-radius:14px;background:var(--panel-solid);box-shadow:0 6px 16px rgba(0,0,0,.35)}
 #kpi{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;margin:0 0 8px;padding:7px 10px;border-radius:10px;font:600 13px var(--font);text-align:left;color:var(--good);border:1px solid var(--line);background:transparent}
 #kpi i{font-style:normal;color:var(--muted);font-size:16px}
@@ -1116,7 +1116,7 @@ table.rt td:first-child{width:38%;color:#445}
     <div id="sidehead"><div id="grip" role="button" aria-label="Размер на панела"></div><b>PV Планер</b><span><button id="btnTheme" type="button" title="Светла / тъмна тема" aria-label="Смени темата">☀</button> <button id="btnFull2" type="button" title="Цял екран">⛶ Цял екран</button> <button id="btnHide" type="button">Скрий ›</button></span><div id="sumline"></div></div>
 
     <div id="tabbar">
-      <div id="subbar"><select id="subSel" aria-label="Подобект"></select><select id="subKind" title="Вид на подобекта" style="flex:0 0 auto;max-width:130px"><option value="fixed">Фиксирана, юг</option><option value="ew">Изток–запад</option><option value="track">Тракер</option><option value="bess">BESS</option><option value="empty">Празно</option><option value="roof" hidden>Покрив</option></select><button type="button" id="subAdd" title="Нов подобект с отделна конфигурация">+ Подобект</button><button type="button" id="subRen" title="Преименувай">✎</button><button type="button" id="subDel" title="Изтрий подобекта">×</button></div>
+      <div id="subbar"><select id="subSel" aria-label="Подобект"></select><select id="subKind" title="Вид на подобекта"><option value="fixed">Фиксирана, юг</option><option value="ew">Изток–запад</option><option value="track">Тракер</option><option value="bess">BESS</option><option value="empty">Празно</option><option value="roof" hidden>Покрив</option></select><button type="button" id="subAdd" title="Нов подобект с отделна конфигурация">+ Подобект</button><button type="button" id="subRen" title="Преименувай">✎</button><button type="button" id="subDel" title="Изтрий подобекта">×</button></div>
       <div id="calcbar" hidden><span id="calcMsg"></span><button type="button" id="calcGo">Изчисли</button><button type="button" id="calcTgl"></button></div>
       <button type="button" id="kpi" title="Към пълните резултати"><span id="kpiTxt">Начертай терен, за да видиш резултата</span><i>›</i></button>
       <div id="tabs">
