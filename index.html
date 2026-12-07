@@ -3246,7 +3246,7 @@ function renderShapeList(){
     d.children[0].textContent=txt;d.children[1].onclick=fn;box.appendChild(d);
   }
   S.plots.forEach(function(p,i){
-    var inf=S.plotInfo[i],nm=inf&&inf.merged&&inf.merged.length>1?"Сляти имоти ("+inf.merged.length+")":(inf&&inf.id?"Имот "+inf.id:"Петно "+(i+1));
+    var inf=S.plotInfo[i],nm=inf&&inf.merged&&inf.merged.length>1?"Сляти имоти ("+inf.merged.length+")":(inf&&inf.id?(inf.imp?inf.id:"Имот "+inf.id):"Петно "+(i+1));
     row(nm+" · "+nf(areaLL(p)/10000,2)+" ха","",function(){S.plots.splice(i,1);S.plotInfo.splice(i,1);angCache={};renderPoly();renderShapeList();save();calc(true)});
   });
   if(S.plots.length>=2){
@@ -4301,8 +4301,8 @@ function parseDXF(t,crs,swap){
 function impAdd(polys,src){
   if(!polys.length){toast("Не намерих полигони.",4000);return}
   var b=L.latLngBounds([]);
-  polys.forEach(function(p,i){S.plots.push(p);S.plotInfo.push({id:(src||"Импорт")+(polys.length>1?" "+(i+1):""),a:areaLL(p)});p.forEach(function(q){b.extend(q)})});
-  save();renderPoly();schedule(true);if(b.isValid())map.fitBounds(b,{padding:[40,40],maxZoom:18});
+  polys.forEach(function(p,i){S.plots.push(p);S.plotInfo.push({id:p.nm||((src||"Импорт")+(polys.length>1?" "+(i+1):"")),a:areaLL(p),imp:true});p.forEach(function(q){b.extend(q)})});
+  save();renderPoly();renderShapeList();schedule(true);if(b.isValid())map.fitBounds(b,{padding:[40,40],maxZoom:18});
   var a=0;polys.forEach(function(p){a+=areaLL(p)});toast("Добавени "+polys.length+" площи · "+nf(a/10000,3)+" ха",4000);
 }
 /* разпределяне на импортирани площи по подобекти */
@@ -4392,13 +4392,13 @@ function impAssign(polys,src,reas){
       else{if(!byNew[v]){var t=JSON.parse(JSON.stringify(S.subs[cur].state));t.plots=[];t.plotInfo=[];t.zones=[];t.facets=[];t.tpPos=[];t.tpExtra=[];t.gatePos=[];t.poi=null;t.roads=Object.assign({},t.roads,{manual:{},rot:{},del:{}});
         var nm=nmMode==="g"?(reas?p.nm:(p.grp||p.nm)):"Подобект "+(S.subs.length+1);
         S.subs.push({name:String(nm).slice(0,60),state:t});byNew[v]=t;nNew++}st=byNew[v]}
-      var q=p.map(function(z){return[z[0],z[1]]});st.plots=st.plots||[];st.plotInfo=st.plotInfo||[];st.plots.push(q);st.plotInfo.push(p.dirty?{id:p.nm,a:areaLL(q)}:(p.info||{id:p.nm,a:areaLL(q)}));tot++;
+      var q=p.map(function(z){return[z[0],z[1]]});st.plots=st.plots||[];st.plotInfo=st.plotInfo||[];st.plots.push(q);st.plotInfo.push(p.dirty?{id:p.nm,a:areaLL(q),imp:true}:(p.info||{id:p.nm,a:areaLL(q),imp:true}));tot++;
       if(p.holes&&p.holes.length){st.zones=st.zones||[];p.holes.forEach(function(h){st.zones.push(h.map(function(z){return[z[0],z[1]]}))})}
       if(v[0]==="s"&&+v.slice(1)!==cur)delete S.subs[+v.slice(1)].res;
     });
     if(reas){SUB3={};RPTC={};for(var k=S.subs.length-1;k>=0;k--)if(S.subs.length>1&&!(S.subs[k].state.plots||[]).length){S.subs.splice(k,1);if(cur>=k&&cur>0)cur--}S.subIdx=cur}
     subLoad(S.subs[cur].state);close();angCache={};
-    writePrm();buildForms();renderPoly();save();schedule(true);subUI();
+    writePrm();buildForms();renderPoly();renderShapeList();save();schedule(true);subUI();
     if(reas){toast("Готово"+(nNew?" · "+nNew+" нови подобекта":"")+". Натисни „Преизчисли всички“ в Резултат.",6000);return}
     toast("Добавени "+tot+" площи"+(nNew?" · "+nNew+" нови подобекта. Задай конфигурацията им и натисни „Преизчисли всички“.":""),6000);
   }
@@ -4428,7 +4428,7 @@ function impForm(){
 /* ---------- подобекти: различни конфигурации в един проект ---------- */
 var SUBK=["plots","plotInfo","zones","facets","prm","sel","elec","roads","terr","ss","tpPos","tpExtra","gatePos","poi","loss","noPV","bessOn","bGate","bTarget","bP","bE","bBorder","bToSS","ssPos"],SUBOPT=["noPV","bessOn","bGate","bTarget","bP","bE","bBorder","bToSS","ssPos"];
 function subSnap(){var o={};SUBK.forEach(function(k){if(S[k]!==undefined)o[k]=JSON.parse(JSON.stringify(S[k]))});return o}
-function subLoad(st){SUBK.forEach(function(k){if(st[k]!==undefined)S[k]=JSON.parse(JSON.stringify(st[k]));else if(SUBOPT.indexOf(k)>=0)delete S[k]});if(typeof infraUI==="function")infraUI()}
+function subLoad(st){SUBK.forEach(function(k){if(st[k]!==undefined)S[k]=JSON.parse(JSON.stringify(st[k]));else if(SUBOPT.indexOf(k)>=0)delete S[k]});if(typeof infraUI==="function")infraUI();try{renderShapeList()}catch(e){}}
 function subUI(){
   var bar=$("subbar");if(!bar)return;
   var has=S.subs&&S.subs.length>1;
