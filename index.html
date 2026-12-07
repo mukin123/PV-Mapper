@@ -958,6 +958,14 @@ html.light #tabbar{box-shadow:0 4px 12px rgba(0,0,0,.08)}
 #sldv{position:fixed;inset:0;z-index:5000;background:#fff;color:#111;overflow:auto}
 #sldv .rbar{position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;padding:10px 20px;background:#162033;color:#fff}
 #sldvBody{padding:16px;max-width:1400px;margin:0 auto}
+#lossv{position:fixed;inset:0;z-index:5000;background:var(--panel-solid);color:var(--ink);overflow:auto}
+#lossv .rbar{position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;padding:10px 20px;background:#162033;color:#fff;z-index:2}
+#lossBody{max-width:900px;margin:0 auto;padding:18px}
+.ltree{font-size:12.5px}.ltree .lh{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line);font-weight:600}
+.ltree .lr{display:grid;grid-template-columns:minmax(0,46%) 1fr auto;gap:8px;align-items:center;padding:3px 0}
+.ltree .lr i{display:block;height:8px;background:rgba(128,149,184,.15);border-radius:3px;overflow:hidden}.ltree .lr em{display:block;height:100%}
+.ltree .lsub{color:var(--muted);font-size:11px;margin:-2px 0 2px}
+h3.mini{font-size:12px;margin:12px 0 4px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
 #finv{position:fixed;inset:0;z-index:5000;background:#f4f6fa;color:#111;overflow:auto;font:14px/1.45 system-ui,sans-serif}
 #finv .rbar{position:sticky;top:0;z-index:2;display:flex;justify-content:space-between;align-items:center;padding:10px 20px;background:#162033;color:#fff}
 #finvBody{max-width:1200px;margin:0 auto;padding:18px}
@@ -1217,10 +1225,13 @@ table.rt td:first-child{width:38%;color:#445}
     <section class="card" data-tab="yield">
       <h2>Метеоданни, загуби и добив</h2>
       <div class="grid2" id="fSrc"></div>
+      <div class="selbox" style="margin-top:10px"><span class="note">Загуби:</span> <b id="lossName"></b><p class="note" id="lossInfoTxt"></p></div>
+      <button type="button" class="primary lossBtn" style="width:100%;margin:6px 0 4px">Загуби и кабели (шаблони)</button>
+      <button id="btnFull2" type="button" hidden style="width:100%;margin-top:6px">Пълно изчисление: оптимален ъгъл и сравнение</button>
       <details class="more" id="moreYield">
         <summary>Още настройки</summary>
         <div class="grid2">
-          <label>Системни загуби (%)<input id="loss" type="number" step="any" min="0" max="60"></label>
+          <label hidden>Системни загуби (%)<input id="loss" type="number" step="any" min="0" max="60"></label>
           <label>Корекция на добива (%)<input id="corr" type="number" step="any" min="-50" max="50"></label>
           <label style="grid-column:1/3">Собствен специфичен добив, kWh/kWp (празно = от метеоданните)<input id="yover" type="number" step="any" min="0" placeholder="авто"></label>
         </div>
@@ -1229,18 +1240,22 @@ table.rt td:first-child{width:38%;color:#445}
       <button id="yRetry" type="button" hidden style="margin-top:8px">Опитай пак</button>
       <div class="tiles" id="radOut" style="margin-top:10px"></div>
       <div class="bars" id="bars" aria-label="Добив по месеци"></div>
-      <p class="note">„Добив по зададен PR“: годишният и месечният добив са радиацията в равнината (POA) × PR. Системните загуби тогава не влияят на добива. По подразбиране е 85% за наземни системи и централи без двулицеви панели, 88% с двулицеви панели и 83% за покриви на къщи. При смяна на типа система стойността се връща към тази по подразбиране. Без отметката добивът е по модела със системните загуби. GHI е слънчевата радиация върху хоризонтална повърхност. POA е радиацията в равнината на панелите, като при тракера е по завъртането му, а при изток–запад е средно за двете страни. PR (performance ratio) е специфичният добив, разделен на POA: каква част от падналата енергия става електричество спрямо STC. Включва системните загуби, температурата, отражението и клипинга, но не и засенчването между редовете. Методът: почасови данни от Open-Meteo (ERA5) за последните 5 пълни години, модел на наклонена повърхност (Hay-Davies), температура на модулите, отражение при голям ъгъл. Тракерът е без междуредово засенчване (идеален backtracking). За изток–запад междуредовото засенчване също не е смятано. По подразбиране месечните стойности на радиацията и добива са от PVGIS-SARAH3 (JRC, 2005–2023, с хоризонта от релефа). Почасовият профил за клипинга, батерията и консумацията е от Open-Meteo, мащабиран по месеците на PVGIS. С „Open-Meteo“ стойностите за Варна са около 2% по-високи за GHI и около 7% за добива при 30° на юг. С „NASA POWER“ GHI е около 2–3% под PVGIS, но мрежата на NASA е груба (около 50 km). Там се взима само месечната GHI, а моделът се мащабира по нея. PVGIS не смята завъртян тракер: оста е винаги север–юг, без ограничение на ъгъла и без засенчване. Безплатният API на Open-Meteo е за некомерсиално ползване.</p>
+    </section>
+    <section class="card" data-tab="yield res">
+      <h2>Дърво на загубите</h2>
+      <div id="lossTree"><p class="note">Начертай площ.</p></div>
+      <p class="note">Добивът се смята час по час: лъчение в равнината на панелите (от избрания източник), засенчване между редовете, ъгъл на падане, температура на клетките по коефициента на панела, клипинг на инвертора и загубите от шаблона. Кабелите, трафопостовете и присъединяването се смятат от лейаута в „Ел. част“. Performance ratio (PR) е резултат, а не входни данни.</p>
     </section>
 
 
 
     <section class="card" data-tab="elec">
       <h2>Инвертори</h2>
+      <div class="selbox"><b id="invName2"></b><p class="note" id="invInfo"></p></div>
+      <button type="button" class="openLib primary" data-k="ond" style="width:100%;margin:6px 0 10px">Избери инвертор от библиотеката</button>
       <div class="grid2" id="fInv"></div>
-      <p class="note" id="invInfo"></p>
-      <button type="button" class="openLib" data-k="ond" style="width:100%;margin:2px 0 8px">📚 Библиотека · качи PVsyst .OND</button>
       <div class="tiles" id="elecOut" style="margin-top:8px"></div>
-      <details>
+      <details hidden>
         <summary>Добави свой инвертор</summary>
         <div class="grid2">
           <label>Име<input id="invName" type="text" placeholder="напр. 150 kW стринг"></label>
@@ -1252,6 +1267,11 @@ table.rt td:first-child{width:38%;color:#445}
     </section>
 
     <section class="card" data-tab="elec">
+      <h2>Кабели и ел. загуби</h2>
+      <div id="cabOut"></div>
+      <button type="button" class="lossBtn" style="width:100%;margin-top:8px">Сечения, присъединяване и загуби (шаблони)</button>
+    </section>
+    <section class="card" data-tab="elec">
       <h2>Стрингове</h2>
       <div class="grid2" id="fStr"></div>
       <div class="tiles" id="strOut" style="margin-top:8px"></div>
@@ -1259,6 +1279,8 @@ table.rt td:first-child{width:38%;color:#445}
     </section>
     <section class="card" data-tab="elec" data-s="utility">
       <h2>Трафопостове</h2>
+      <div class="selbox"><b id="trName"></b><p class="note" id="trInfo"></p></div>
+      <button type="button" class="openLib primary" data-k="tr" style="width:100%;margin:6px 0 10px">Избери трафопост от библиотеката</button>
       <div class="grid2" id="fTp"></div>
       <div class="row" style="margin-top:8px"><button id="btnTpAdd" class="primary" type="button">+ Добави ТП на картата</button><button id="btnInfraReset" type="button">Върни автоматичното разполагане</button></div>
       <p class="note">„+ Добави ТП“: кликни на картата, където да е новият трафопост. Той се брои към броя и цената на ТП. Клик върху добавен ТП го изтрива. Всеки ТП и ПС се свързват с път до входа. Където няма близък път, се прави отклонение и панелите под него се махат. Входът (зелен) по подразбиране е до ПС. При „Автоматично“ над 100 ха има втори вход в най-далечната страна. Входовете се влачат. „Посочи вход“: първият клик задава входа, следващите добавят нови. Клик върху вход го изтрива. Генерират се автоматично: периметърен път и вътрешни пътища, ТП в центровете на блокове, ПС (свързване към мрежата) в средата на най-дългата страна. Можеш да ги местиш: ⇆ мести вътрешен път, „ТП“ и „ПС“ се влачат. Панели, които попадат на път или ТП, се махат. Дължината на СН кабела е ориентировъчна (минимално покриващо дърво × 1,15).</p>
@@ -1360,6 +1382,10 @@ table.rt td:first-child{width:38%;color:#445}
 <div id="sldv" hidden>
   <div class="rbar"><b>Еднолинейна схема</b><span><button id="sldvPrint" class="primary" type="button">Печат / PDF</button> <button id="sldvClose" type="button">Затвори</button></span></div>
   <div id="sldvBody"></div>
+</div>
+<div id="lossv" hidden>
+  <div class="rbar"><b>Загуби и кабели</b><span><button type="button" onclick="document.getElementById('lossv').hidden=true">Затвори</button></span></div>
+  <div id="lossBody"></div>
 </div>
 <div id="finv" hidden>
   <div class="rbar"><b>Финансов анализ</b><span><button id="finvPrint" class="primary" type="button">Печат / PDF</button> <button id="finvClose" type="button">Затвори</button></span></div>
@@ -2500,7 +2526,7 @@ var DEF_INV=[
 ];
 S.sys="ground";S.tab="site";S.src="pvgis";
 S.invLib=DEF_INV.map(function(x){return Object.assign({},x)});
-S.elec={invId:"s100",ratio:1.2,tpKVA:2500,tpW:3.5,tpL:9,tmin:-15,tcmax:70};
+S.elec={invId:"s100",ratio:1.2,tpKVA:2500,tpW:3.5,tpL:9,tmin:-15,tcmax:70,ns:0,nsi:0};
 S.roads={perim:true,width:4,spacing:150,manual:{},gates:0,dir:"edge"};
 S.cons={m:[1500,1400,1300,1200,1200,1300,1500,1500,1200,1200,1400,1600],pDay:0.15,pNight:0.09,pExp:0.05,profile:"day",nf:22,nt:6};
 S.bat={on:false,cap:200,pwr:100,eta:90,life:12,cost:300,mode:"both",buy:50,sell:120,cyc:1};
@@ -2593,7 +2619,7 @@ function prepWeather(j,nYears,latDeg,lonDeg){
 }
 /* surf: {type:"fixed",f:[fx,fy],tilt}|{type:"track",theta,max}; loss в дял; clip = kW AC на kWp DC (0 = без) */
 function surfSeries(W,surf,loss,alb,clip){
-  var out=new Float32Array(W.n),raw=0,cl=0,ps=0,rm=new Float64Array(12),b0=0.05,gam=(typeof PV_MDL!=="undefined"&&PV_MDL.gam!=null)?PV_MDL.gam:-0.0035,kT=(typeof PV_MDL!=="undefined"&&PV_MDL.k!=null)?PV_MDL.k:0.03125,fx,fy,sb,cb,px,py,mx;
+  var out=new Float32Array(W.n),raw=0,cl=0,ps=0,rm=new Float64Array(12),gU=0,gS=0,gI=0,eT=0,mu=new Float64Array(12),b0=0.05,gam=(typeof PV_MDL!=="undefined"&&PV_MDL.gam!=null)?PV_MDL.gam:-0.0035,kT=(typeof PV_MDL!=="undefined"&&PV_MDL.k!=null)?PV_MDL.k:0.03125,fx,fy,sb,cb,px,py,mx;
   if(surf.type==="fixed"){fx=surf.f[0];fy=surf.f[1];sb=Math.sin(surf.tilt);cb=Math.cos(surf.tilt)}
   /* засенчване между редовете (безкрайни редове, 2D): sh={r:стъпка/ширина на масата, k:наклон на терена към лицето, fx,fy:лице, b:наклон} */
   var sh=surf.sh,shr=0,shk=0,shf0=0,shf1=0,shsb=0,shcb=1;if(sh){shr=sh.r;shk=sh.k||0;shf0=sh.fx;shf1=sh.fy;shsb=Math.sin(sh.b);shcb=Math.cos(sh.b)}
@@ -2613,35 +2639,39 @@ function surfSeries(W,surf,loss,alb,clip){
       if(al>mx)al=mx;else if(al<-mx)al=-mx;
       var sa=Math.sin(al),ca2=Math.cos(al);nx=px*sa+n0x*ca2;ny=py*sa+n0y*ca2;nz=n0z*ca2;c=nz;
     }
-    var ca=sx*nx+sy*ny+sz*nz,beam=0,circ=0,b0r=0;
+    var ca=sx*nx+sy*ny+sz*nz,beam=0,circ=0,b0r=0,circ0=0,fsh=0;
     if(ca>0.0){
       var iam=ca>0.02?Math.max(0,1-b0*(1/ca-1)):0;
       b0r=W.dni[i]*ca;beam=b0r*iam;
-      circ=W.dhi[i]*W.ai[i]*ca/Math.max(sz,0.087);
-      if(sh){var sf0=sx*shf0+sy*shf1;if(sf0>0){var hy=Math.sqrt(sz*sz+sf0*sf0),sa1=sz/hy,ca1=sf0/hy,fs=1-shr*(sa1-shk*ca1)/(sa1*shcb+ca1*shsb);if(fs>0){if(fs>1)fs=1;beam*=1-fs;circ*=1-fs}}}
+      circ=W.dhi[i]*W.ai[i]*ca/Math.max(sz,0.087);circ0=circ;
+      if(sh){var sf0=sx*shf0+sy*shf1;if(sf0>0){var hy=Math.sqrt(sz*sz+sf0*sf0),sa1=sz/hy,ca1=sf0/hy,fs=1-shr*(sa1-shk*ca1)/(sa1*shcb+ca1*shsb);if(fs>0){if(fs>1)fs=1;fsh=fs;beam*=1-fs;circ*=1-fs}}}
     }
-    var poa=beam+circ+W.dhi[i]*(1-W.ai[i])*(1+c)/2+W.ghi[i]*alb*(1-c)/2;
+    var dfa=W.dhi[i]*(1-W.ai[i])*(1+c)/2+W.ghi[i]*alb*(1-c)/2,poa=beam+circ+dfa;
+    var pU=b0r+circ0+dfa;gU+=pU;mu[W.mon[i]]+=pU;gS+=b0r*(1-fsh)+circ+dfa;
     if(poa<=0)continue;
-    ps+=poa-beam+b0r;
-    var tc=W.tmp[i]+poa*kT;
-    var p=poa/1000*(1+gam*(tc-25))*(1-loss);
+    ps+=poa-beam+b0r;gI+=poa;
+    var tc=W.tmp[i]+poa*kT,tf=1+gam*(tc-25);eT+=poa*tf;
+    var p=poa/1000*tf*(1-loss);
     if(p>0){raw+=p;rm[W.mon[i]]+=p;if(clip>0&&p>clip)p=clip;out[i]=p;cl+=p}
   }
-  return{s:out,raw:raw,clip:cl,poa:ps,rm:rm};
+  return{s:out,raw:raw,clip:cl,poa:ps,rm:rm,gU:gU,gS:gS,gI:gI,eT:eT,mu:mu};
 }
 function yieldSpec(W,surfs,loss,alb,clip){
-  var N=W.n,ser=new Float32Array(N),raw=0,cl=0,poa=0,k=surfs.length,i,mr=[0,0,0,0,0,0,0,0,0,0,0,0];
+  var N=W.n,ser=new Float32Array(N),raw=0,cl=0,poa=0,k=surfs.length,i,mr=[0,0,0,0,0,0,0,0,0,0,0,0],gU=0,gS=0,gI=0,eT=0,mu=[0,0,0,0,0,0,0,0,0,0,0,0];
   surfs.forEach(function(sf){
     var r=surfSeries(W,sf,loss,alb,clip);
     for(i=0;i<N;i++)ser[i]+=r.s[i]/k;
-    raw+=r.raw/k;cl+=r.clip/k;poa+=r.poa/k;for(var q2=0;q2<12;q2++)mr[q2]+=r.rm[q2]/k/W.years;
+    raw+=r.raw/k;cl+=r.clip/k;poa+=r.poa/k;gU+=r.gU/k;gS+=r.gS/k;gI+=r.gI/k;eT+=r.eT/k;
+    for(var q2=0;q2<12;q2++){mr[q2]+=r.rm[q2]/k/W.years;mu[q2]+=r.mu[q2]/k/1000/W.years}
   });
   var mon=new Float64Array(12);
   for(i=0;i<N;i++)mon[W.mon[i]]+=ser[i];
   var out=[],sum=0;
   for(var q=0;q<12;q++){var v=mon[q]/W.years;out.push(v);sum+=v}
   if(W.ghiY==null){var g=0;for(i=0;i<N;i++)g+=W.ghi[i];W.ghiY=g/1000/W.years}
-  return{spec:sum,monthly:out,monthlyRaw:mr,series:ser,clipLoss:raw>0?1-cl/raw:0,poa:poa/1000/W.years,ghi:W.ghiY};
+  var Y=1000*W.years;
+  return{spec:sum,monthly:out,monthlyRaw:mr,series:ser,clipLoss:raw>0?1-cl/raw:0,poa:poa/1000/W.years,ghi:W.ghiY,
+    irr:{gU:gU/Y,gS:gS/Y,gI:gI/Y,eT:eT/Y,mu:mu}};
 }
 
 
@@ -3329,7 +3359,7 @@ function planMode(mode,ctx,final,single){
   var perRect=(mode==="ew"?2:1)*n,rects=slopeFilter(ctx,res.rects,{c:res.c,s:res.s,du:du,fp:fp}),infra=null;
   if(S.sys==="utility"){infra=buildInfra(ctx,rects,{c:res.c,s:res.s,du:du,fp:fp,perRect:perRect,wp:pan.wp,cur:cur});rects=infra.rects}
   var count=rects.length*perRect;
-  var inv0=curInv(),nInv=Math.max(1,Math.ceil(count*pan.wp/1000/(inv0.kw*S.elec.ratio)));
+  var inv0=curInv(),nInv=invCount(count*pan.wp/1000);
   if(infra&&infra.ss){var sp=ssParams(nInv*inv0.kw);infra.ss.mva=sp.mva;infra.ss.nTr=sp.nTr}
   return{mode:mode,rects:rects,infra:infra,nInv:nInv,acKW:nInv*inv0.kw,c:res.c,s:res.s,angle:angle,perRect:perRect,count:count,
     kwp:count*pan.wp/1000,wp:pan.wp,du:du,dv:dv,gu:gu,gv:gv,n:n,beta:beta,tiltDeg:tiltDeg,half:half,Ltab:Ltab,
@@ -3431,7 +3461,7 @@ function calcRoof(final){
   last={roof:true,facets:fp,ctx:ctx,rings:rings,total:total,kwp:kwp,roofA:roofA,planA:planA,modA:modA};
   plans=null;
   $("btn3d").disabled=false;
-  var inv1=curInv();last.nInv=Math.max(1,Math.ceil(kwp/(inv1.kw*S.elec.ratio)));last.acKW=last.nInv*inv1.kw;
+  var inv1=curInv();last.nInv=invCount(kwp);last.acKW=last.nInv*inv1.kw;
   setStatsRoof(last);renderElec();
   if(final){ensureWeather(ctx);refreshYield()}
 }
@@ -3616,13 +3646,13 @@ function pgGet(q){
   if(PG[q])return PG[q];
   if(PGp[q]||PGfail[q])return null;
   PGp[q]=1;
-  idbGet("wx","pvgis|"+q).then(function(c){
+  idbGet("wx","pvgis2|"+q).then(function(c){
     if(c)return c;
     return fetch(PGURL+"?"+q).then(function(r){if(!r.ok)throw new Error("http "+r.status);return r.json()}).then(function(j){
       var o=j.outputs,k=o.monthly.inclined_axis?"inclined_axis":"fixed",mm=o.monthly[k];
-      var res={Em:mm.map(function(x){return x.E_m}),Hy:o.totals[k]["H(i)_y"],Ey:o.totals[k].E_y,flat:k==="inclined_axis"?o.totals.fixed["H(i)_y"]:null,
+      var res={Em:mm.map(function(x){return x.E_m}),Hm:mm.map(function(x){return x["H(i)_m"]}),Hy:o.totals[k]["H(i)_y"],Ey:o.totals[k].E_y,flat:k==="inclined_axis"?o.totals.fixed["H(i)_y"]:null,
         db:j.inputs.meteo_data.radiation_db+" "+j.inputs.meteo_data.year_min+"–"+j.inputs.meteo_data.year_max};
-      idbPut("wx","pvgis|"+q,res);return res;
+      idbPut("wx","pvgis2|"+q,res);return res;
     });
   }).then(function(res){PG[q]=res;delete PGp[q];refreshYieldSoon()},function(){
     delete PGp[q];PGtry[q]=(PGtry[q]||0)+1;
@@ -3639,7 +3669,10 @@ function applyPG(y,surfs,loss){
   if(!g||os.some(function(o){return!o}))return{wait:true};
   var k=os.length,Em=[0,0,0,0,0,0,0,0,0,0,0,0],Hy=0,f=[],m;
   os.forEach(function(o){Hy+=o.Hy/k;for(m=0;m<12;m++)Em[m]+=o.Em[m]/k});
-  for(m=0;m<12;m++)f[m]=y.monthlyRaw[m]>0?Em[m]/y.monthlyRaw[m]:1;
+  var Hm=[0,0,0,0,0,0,0,0,0,0,0,0],hasH=os.every(function(o){return o.Hm&&o.Hm.length===12});
+  if(hasH)os.forEach(function(o){for(m=0;m<12;m++)Hm[m]+=o.Hm[m]/k});
+  /* мащаб по лъчението в равнината (PVGIS H(i)_m), загубите са наши */
+  for(m=0;m<12;m++)f[m]=hasH&&y.irr&&y.irr.mu[m]>0?Hm[m]/y.irr.mu[m]:(y.monthlyRaw[m]>0?Em[m]/y.monthlyRaw[m]:1);
   var N=W.data.n,s=new Float32Array(N),mon=W.data.mon;
   for(var i=0;i<N;i++)s[i]=y.series[i]*f[mon[i]];
   var monthly=y.monthly.map(function(v,j){return v*f[j]}),spec=0;monthly.forEach(function(v){spec+=v});
@@ -3684,7 +3717,7 @@ function applyNasa(y){
 }
 var srcNote="";
 function prY(y){
-  if(!S.prm.prOn||!(y.poa>0)||!(y.spec>0))return y;
+  return y;
   var f=y.poa*S.prm.prT/100/y.spec,N=y.series.length,s=new Float32Array(N);
   for(var i=0;i<N;i++)s[i]=y.series[i]*f;
   return{spec:y.spec*f,monthly:y.monthly.map(function(v){return v*f}),series:s,clipLoss:y.clipLoss,poa:y.poa,ghi:y.ghi,db:y.db};
@@ -3721,9 +3754,239 @@ function setModel(){
   window.PV_MDL={gam:(p.muPmp!=null?p.muPmp:-0.35)/100,k:0.9*(1-Math.min(0.3,Math.max(0.1,eff)))/U};
   var sg=PV_MDL.gam.toFixed(5)+"|"+PV_MDL.k.toFixed(5);if(sg!==mdlSig){mdlSig=sg;yMemo={}}
 }
+/* ---------- загуби: шаблон, кабели, трансформатори, дърво на загубите ---------- */
+var LOSS_DEF={name:"Стандартни (примерни)",soil:2,lowirr:1,lid:1,qual:-0.5,mism:1,bifg:4,inv:0,avail:0.5,aux:0.2,dcSec:6,acSec:0,mvSec:0,conSec:0,conLen:1,dcw:1.5,acw:0.7,trf:1.2};
+var LOSS_BUILT=[
+  Object.assign({},LOSS_DEF),
+  Object.assign({},LOSS_DEF,{name:"Чист район, N-type (примерни)",soil:1.5,lid:0.5,qual:-0.8,mism:0.8}),
+  Object.assign({},LOSS_DEF,{name:"Прашен/селскостопански район (примерни)",soil:3.5}),
+  Object.assign({},LOSS_DEF,{name:"Покрив (примерни)",soil:2,bifg:0,avail:1,aux:0})
+];
+var LOSS_F=[["soil","Замърсяване (%)"],["lowirr","Ниско лъчение (%)"],["lid","LID / LeTID (%)"],["qual","Качество на модула (%) – отрицателно = печалба"],["mism","Несъответствие mismatch (%)"],["bifg","Печалба от задната страна при двулицеви (%)"],["inv","Загуба в инвертора (%) – 0 = по КПД на модела"],["avail","Неналичност (%)"],["aux","Собствени нужди (%)"],
+  ["dcSec","DC стрингов кабел, Cu (mm²)","sel",[4,6,10,16]],["acSec","AC кабел инвертор–ТП, Al (mm²) – 0 = автоматично","sel",[0,50,70,95,120,150,185,240,300]],["mvSec","СН кабел, Al (mm²) – 0 = автоматично","sel",[0,95,120,150,185,240,300,400,500,630]],
+  ["conSec","Кабел/линия за присъединяване, Al (mm²) – 0 = автоматично","sel",[0,95,120,150,185,240,300,400,500,630,800]],["conLen","Дължина на присъединяването (km)"],
+  ["dcw","DC кабели, ако не може да се сметне (%)"],["acw","AC кабели, ако не може да се сметне (%)"],["trf","Трансформатори, ако не може да се сметне (%)"]];
+S.loss=Object.assign({},LOSS_DEF);
+try{var _rl=JSON.parse(localStorage.getItem(KEY)||"null");if(_rl&&_rl.loss)S.loss=Object.assign({},LOSS_DEF,_rl.loss)}catch(e){}
+/* съпротивление Ω/km при 20 °C */
+var R_CU={4:4.61,6:3.08,10:1.83,16:1.15,25:0.727,35:0.524,50:0.387,70:0.268,95:0.193,120:0.153,150:0.124,185:0.0991,240:0.0754,300:0.0601};
+var R_AL={16:1.91,25:1.2,35:0.868,50:0.641,70:0.443,95:0.32,120:0.253,150:0.206,185:0.164,240:0.125,300:0.1,400:0.0778,500:0.0605,630:0.0469,800:0.0367};
+var AMP_LV={50:140,70:175,95:210,120:240,150:270,185:305,240:355,300:400};
+var AMP_MV={95:240,120:270,150:300,185:340,240:390,300:440,400:500,500:560,630:620,800:690};
+var TFAC=1.2; /* при работна температура */
+function autoSec(I,tbl,fixed){
+  var secs=Object.keys(tbl).map(Number).sort(function(a,b){return a-b});
+  if(fixed>0){var a=tbl[fixed]||tbl[secs[secs.length-1]];return{sec:fixed,par:Math.max(1,Math.ceil(I*1.25/a))}}
+  for(var p=1;p<=8;p++)for(var i=0;i<secs.length;i++)if(tbl[secs[i]]*p>=I*1.25)return{sec:secs[i],par:p};
+  return{sec:secs[secs.length-1],par:8};
+}
+function trDefault(kva){
+  var T=[[630,0.6,6.5],[1000,0.77,10.5],[1600,1.2,14],[2000,1.45,18],[2500,1.75,22],[3150,2.2,27],[4000,2.8,33],[5000,3.3,40],[6300,4,48]],b=T[0];
+  T.forEach(function(r){if(Math.abs(r[0]-kva)<Math.abs(b[0]-kva))b=r});
+  return{kva:kva,p0:b[1]*kva/b[0],pk:b[2]*kva/b[0]};
+}
+/* мини лейаут: типичен блок от маси с B стринга и инвертор/кутия в центъра */
+function strBlock(p,r,B){
+  var pn=curPanel(),ew=p.mode==="ew",n=p.n||1,du=p.du,gu=p.gu||0.02,per=ew?2:1;
+  var k=S.prm.tk>0?S.prm.tk:Math.max(1,Math.ceil(r.n/(n*per)));
+  var tlen=k*du+(k-1)*gu,tg=S.prm.tk>0?Math.max(gu,S.prm.tgap||0.5):1,M=n*k*per,colsPer=Math.max(1,Math.ceil(r.n/(n*per)));
+  var T=Math.max(1,Math.ceil(B*r.n/M)),cols=Math.max(1,Math.round(Math.sqrt(T*p.pitch/(tlen+tg)))),rows=Math.ceil(T/cols);
+  var Xc=Math.round(cols/2)*(tlen+tg)-tg/2,Yc=rows*p.pitch/2,strs=[],j=0,tot=0;
+  for(var t=0;t<T&&j<B;t++){
+    var cx=(t%cols)*(tlen+tg),ry=Math.floor(t/cols)*p.pitch+p.fp/2,slots=Math.max(1,Math.floor(k/colsPer));
+    for(var q=0;q<slots&&j<B;q++,j++){
+      var x0=cx+q*colsPer*(du+gu),L=2*(Math.abs(x0-Xc)+Math.abs(ry-Yc))+3;
+      strs.push({x:x0,y:ry,w:colsPer*(du+gu),L:L});tot+=L;
+    }
+  }
+  return{tlen:tlen,tg:tg,cols:cols,rows:rows,T:T,Xc:Xc,Yc:Yc,strs:strs,len:tot,avg:strs.length?tot/strs.length:0,pitch:p.pitch,fp:p.fp};
+}
+/* основно изчисление на кабели и трансформатори за план p */
+function elecCalc(p){
+  var iv=curInv(),pn=curPanel(),r=strSize(pn,iv),L=S.loss,util=S.sys==="utility",f=p.infra,o={ok:true,warn:[]};
+  var kwp=p.kwp,nInv=p.nInv||invCount(kwp),acKW=nInv*iv.kw;o.acKW=acKW;o.nInv=nInv;
+  var central=iv.kind==="central";
+  /* DC */
+  if(r&&r.ok&&p.pitch>0&&p.du>0){
+    var rCu=(R_CU[L.dcSec]||3.08)*TFAC/1000,B=central?24:r.strInv,blk=strBlock(p,r,B);
+    var pStr=r.n*pn.wp,Ploss=0;blk.strs.forEach(function(s){Ploss+=pn.imp*pn.imp*rCu*s.L});
+    var rel=Ploss/(blk.strs.length*pStr);
+    o.dc={blk:blk,sec:L.dcSec,avg:blk.avg,len:blk.avg*Math.ceil(kwp*1000/pn.wp/r.n),rel:rel};
+    if(central){
+      /* сборни кутии към централния инвертор */
+      var nStr=Math.ceil(kwp*1000/pn.wp/r.n),nCB=Math.ceil(nStr/24),cbPer=Math.max(1,Math.round(nCB/nInv));
+      var areaBlk=blk.T*(blk.tlen+blk.tg)*blk.pitch*cbPer,a=Math.sqrt(areaBlk),Lm=2*(a/2+5);
+      var I=24*pn.imp,s=autoSec(I,AMP_LV,0),rAl=(R_AL[Math.max(240,s.sec)]||0.125)*TFAC/1000/s.par;
+      var relM=I*I*rAl*Lm/(24*pStr);
+      o.dc.cb={n:nCB,len:Lm*nCB,sec:Math.max(240,s.sec),par:s.par,rel:relM};o.dc.rel+=relM;o.dc.len+=Lm*nCB;
+    }
+  }else{o.dc={rel:L.dcw/100,fallback:true};o.warn.push("DC кабелите са по зададения процент (няма данни за стринговете).")}
+  /* AC НН: инвертори към ТП или табло */
+  var U_lv=(iv.vac||(iv.kw>=200?800:400))/1000;
+  if(util&&f&&!central){
+    var nT=Math.max(1,f.nTP),per2=Math.max(1,Math.round(nInv/nT)),areaInv=o.dc&&o.dc.blk?o.dc.blk.T*(o.dc.blk.tlen+o.dc.blk.tg)*o.dc.blk.pitch:kwp*1000/nInv*8;
+    var aT=Math.sqrt(areaInv*per2),g=Math.ceil(Math.sqrt(per2)),cell=aT/g,inv=[],tot=0;
+    for(var q=0;q<per2;q++){var ix=(q%g+0.5)*cell-aT/2,iy=(Math.floor(q/g)+0.5)*cell-aT/2,Lq=Math.abs(ix)+Math.abs(iy)+5;inv.push({x:ix,y:iy,L:Lq});tot+=Lq}
+    var Iac=iv.kw/(Math.sqrt(3)*U_lv),sa=autoSec(Iac,AMP_LV,L.acSec),rA=(R_AL[sa.sec]||0.1)*TFAC/1000/sa.par,Pl=0;
+    inv.forEach(function(v){Pl+=3*Iac*Iac*rA*v.L});
+    o.ac={blk:{a:aT,inv:inv,per:per2},sec:sa.sec,par:sa.par,len:tot*nT*sa.par,avg:tot/per2,rel:Pl/(per2*iv.kw*1000),I:Iac};
+  }else if(!central){
+    var Lb=S.sys==="roof"?25:60,I2=acKW/(Math.sqrt(3)*0.4),sb=autoSec(I2,AMP_LV,L.acSec),rB=(R_AL[sb.sec]||0.1)*TFAC/1000/sb.par;
+    o.ac={sec:sb.sec,par:sb.par,len:Lb*sb.par,avg:Lb,rel:3*I2*I2*rB*Lb/(acKW*1000),I:I2};
+  }else o.ac={rel:0,len:0,central:true};
+  /* ТП */
+  if(util&&f){
+    var tr=S.elec.tr&&+S.elec.tr.kva===+f.tpK?S.elec.tr:trDefault(f.tpK);
+    o.tp={n:f.nTP,kva:f.tpK,p0:+tr.p0,pk:+tr.pk,model:tr.model||"примерни стойности"};
+    /* СН колектор: радиални изводи */
+    var Umv=S.ss.mv,Itp=(acKW/f.nTP)/(Math.sqrt(3)*Umv),cap=Umv>=30?14000:(Umv>=20?9000:5000),nF=Math.max(1,Math.ceil(acKW/cap)),m=Math.ceil(f.nTP/nF),seg=f.lenMV/f.nTP/1000;
+    var sm=autoSec(m*Itp,AMP_MV,L.mvSec),rM=(R_AL[sm.sec]||0.164)*TFAC/sm.par;
+    var PlM=3*rM*seg*Itp*Itp*nF*m*(m+1)*(2*m+1)/6;
+    o.mv={U:Umv,len:f.lenMV,sec:sm.sec,par:sm.par,nF:nF,rel:PlM/(acKW*1000)};
+    if(f.ss){var Sss=f.ss.mva*1000;o.ss={n:f.ss.nTr,mva:f.ss.mva,p0:0.0006*Sss,pk:0.004*Sss}}
+  }
+  /* присъединяване */
+  if(util){
+    var Uc=f&&f.ss?S.ss.hv:S.ss.mv,Ic=acKW/(Math.sqrt(3)*Uc),sc=autoSec(Ic,AMP_MV,L.conSec),rC=(R_AL[sc.sec]||0.1)*TFAC/sc.par,Lc=+L.conLen||0;
+    o.con={U:Uc,len:Lc,sec:sc.sec,par:sc.par,rel:3*Ic*Ic*rC*Lc/(acKW*1000)};
+  }
+  return o;
+}
+/* енергийни загуби от номиналните (∝ P²) и от празен ход */
+function lossChain(p,ser){
+  var e=elecCalc(p),N=ser.length,s1=0,s2=0,kwp=p.kwp,ac=e.acKW,iv=curInv(),L=S.loss,yrs=W.data?W.data.years:1;
+  for(var i=0;i<N;i++){var v=ser[i];s1+=v;s2+=v*v}
+  var k2dc=s1>0?s2/s1:0,k2ac=s1>0?s2/s1*kwp/ac:0,E=s1*kwp/yrs;
+  var steps=[];
+  function add(k,l,v){steps.push({k:k,l:l,v:Math.max(-0.5,Math.min(0.9,v||0))})}
+  add("dcw","DC кабели",e.dc.fallback?e.dc.rel:e.dc.rel*k2dc);
+  var invL=+L.inv>0?L.inv/100:(iv.eff?Math.max(0.005,(100-iv.eff+0.7)/100):0.015);
+  add("inv","Инвертор (КПД)",invL);
+  add("acw","AC кабели НН",e.ac?e.ac.rel*k2ac:L.acw/100);
+  if(e.tp){var Sn=e.tp.n*e.tp.kva,ld=0;for(var j=0;j<N;j++){var x=ser[j]*kwp/Sn;ld+=x*x}ld=ld/yrs*e.tp.n*e.tp.pk;var nl=e.tp.n*e.tp.p0*8760;add("trf","Трафопостове ("+nf(e.tp.n)+" × "+nf(e.tp.kva)+" kVA)",E>0?(ld+nl)/E:0)}
+  if(e.mv)add("mvl","СН кабели "+nf(e.mv.U)+" kV",e.mv.rel*k2ac);
+  if(e.ss){var Sn2=e.ss.n*e.ss.mva*1000,ld2=0;for(var j2=0;j2<N;j2++){var x2=ser[j2]*kwp/Sn2;ld2+=x2*x2}ld2=ld2/yrs*e.ss.n*e.ss.pk;add("sst","Трансформатор СН/ВН",E>0?(ld2+e.ss.n*e.ss.p0*8760)/E:0)}
+  if(e.con&&e.con.len>0)add("con","Присъединяване "+nf(e.con.U)+" kV, "+nf(e.con.len,1)+" km",e.con.rel*k2ac);
+  add("avail","Неналичност",L.avail/100);
+  add("aux","Собствени нужди",L.aux/100);
+  var f=1;steps.forEach(function(s){f*=1-s.v});
+  return{f:f,steps:steps,e:e};
+}
+function dcLossParam(){
+  var L=S.loss,pn=curPanel(),bif=pn.bif>0&&S.sys!=="roof"?(+L.bifg||0)/100:0;
+  var f=(1-L.soil/100)*(1-(L.lowirr||0)/100)*(1-L.lid/100)*(1-L.qual/100)*(1-L.mism/100)*(1+bif);
+  return 1-f;
+}
+/* дърво на загубите */
+function renderTree(p,box,light){
+  box=box||$("lossTree");if(!box)return"";
+  var t=p&&p.tree;if(!t){box.innerHTML='<p class="note">Няма данни.</p>';return""}
+  var rows=[],e0=t.ghi;
+  function R(lbl,v,kind,abs){rows.push({l:lbl,v:v,k:kind,a:abs})}
+  R("Глобално хоризонтално лъчение (GHI)",null,"h",nf(t.ghi,0)+" kWh/m²");
+  R("Наклон на равнината (транспозиция)",t.poa/t.ghi-1,"g",nf(t.poa,0)+" kWh/m²");
+  if(t.sh)R(p.mode==="track"?"Бактракинг":"Засенчване между редовете",-t.sh,"l");
+  R("Ъгъл на падане (IAM)",-t.iam,"l");
+  R("Замърсяване",-S.loss.soil/100,"l");
+  if(t.bif)R("Задна страна (двулицеви)",t.bif,"g");
+  R("Ниско лъчение",-(S.loss.lowirr||0)/100,"l");
+  R("Температура",-t.temp,"l");
+  R("Качество на модула",-S.loss.qual/100,S.loss.qual<0?"g":"l");
+  R("LID / LeTID",-S.loss.lid/100,"l");
+  R("Несъответствие (mismatch)",-S.loss.mism/100,"l");
+  if(t.terr!=null)R("Наклон на терена",t.terr,t.terr>=0?"g":"l");
+  R("Клипинг на инвертора",-t.clip,"l");
+  t.steps.forEach(function(s){R(s.l,-s.v,s.v<0?"g":"l")});
+  R("Енергия към мрежата",null,"h",nf(t.spec,0)+" kWh/kWp · PR "+nf(t.pr*100,1)+" %");
+  var mx=0;rows.forEach(function(r){if(r.v!=null)mx=Math.max(mx,Math.abs(r.v))});
+  var bad=light?"#b42318":"#ff6b6b",good=light?"#12813b":"#39ff88",h='<div class="ltree">';
+  rows.forEach(function(r){
+    if(r.k==="h"){h+='<div class="lh"><span>'+esc(r.l)+'</span><b>'+esc(r.a)+'</b></div>';return}
+    var w=mx>0?Math.abs(r.v)/mx*100:0,c=r.v>=0?good:bad;
+    h+='<div class="lr"><span>'+esc(r.l)+'</span><i><em style="width:'+w.toFixed(1)+'%;background:'+c+'"></em></i><b style="color:'+c+'">'+(r.v>=0?"+":"−")+nf(Math.abs(r.v)*100,r.v&&Math.abs(r.v)<0.1?2:1)+' %</b></div>'+(r.a?'<div class="lsub">'+esc(r.a)+'</div>':"");
+  });
+  h+='</div>';box.innerHTML=h;return h;
+}
+/* мини лейаути */
+function miniStrSVG(e,light){
+  var d=e&&e.dc&&e.dc.blk;if(!d)return"";
+  var W2=d.cols*(d.tlen+d.tg),H2=d.rows*d.pitch,sc=Math.min(460/W2,300/H2),ink=light?"#1b2a44":"#cfe0ff",pv=light?"#9ec5ea":"#2a4f8a",acc=light?"#0a6fc2":"#27e6ff",cab=light?"#d97706":"#ffb703";
+  var o=['<svg viewBox="-10 -10 '+(W2*sc+20)+' '+(H2*sc+34)+'" style="width:100%;max-width:520px">'];
+  for(var t=0;t<d.T;t++){var x=(t%d.cols)*(d.tlen+d.tg),y=Math.floor(t/d.cols)*d.pitch;o.push('<rect x="'+(x*sc).toFixed(1)+'" y="'+(y*sc).toFixed(1)+'" width="'+(d.tlen*sc).toFixed(1)+'" height="'+Math.max(1.5,d.fp*sc).toFixed(1)+'" fill="'+pv+'"/>')}
+  var cols=["#ef4444","#f59e0b","#10b981","#3b82f6","#8b5cf6","#ec4899"];
+  d.strs.forEach(function(s,i){var c=cols[i%cols.length];o.push('<rect x="'+(s.x*sc).toFixed(1)+'" y="'+((s.y-d.fp/2)*sc).toFixed(1)+'" width="'+Math.max(1,(s.w*sc-1)).toFixed(1)+'" height="'+Math.max(1.5,d.fp*sc).toFixed(1)+'" fill="'+c+'" opacity=".55"/>');
+    o.push('<polyline fill="none" stroke="'+cab+'" stroke-width=".8" opacity=".8" points="'+(s.x*sc).toFixed(1)+','+(s.y*sc).toFixed(1)+' '+(d.Xc*sc).toFixed(1)+','+(s.y*sc).toFixed(1)+' '+(d.Xc*sc).toFixed(1)+','+(d.Yc*sc).toFixed(1)+'"/>')});
+  o.push('<rect x="'+(d.Xc*sc-6)+'" y="'+(d.Yc*sc-6)+'" width="12" height="12" fill="'+acc+'"/>');
+  o.push('<text x="0" y="'+(H2*sc+20)+'" font-size="11" fill="'+ink+'">'+esc(d.strs.length+" стринга · средно "+nf(d.avg,0)+" m кабел на стринг (+ и −)"+(e.dc.cb?" · към сборна кутия":" · към инвертора"))+'</text></svg>');
+  return o.join("");
+}
+function miniTpSVG(e,light){
+  var d=e&&e.ac&&e.ac.blk;if(!d)return"";
+  var a=d.a,sc=300/a,ink=light?"#1b2a44":"#cfe0ff",acc=light?"#0a6fc2":"#27e6ff",pv=light?"#b5179e":"#ff3df5",cab=light?"#d97706":"#ffb703",o=['<svg viewBox="-12 -12 '+(a*sc+24)+' '+(a*sc+40)+'" style="width:100%;max-width:340px">'];
+  o.push('<rect x="0" y="0" width="'+(a*sc)+'" height="'+(a*sc)+'" fill="none" stroke="'+ink+'" stroke-dasharray="4 3" opacity=".5"/>');
+  var c=a*sc/2;
+  d.inv.forEach(function(v){var x=c+v.x*sc,y=c+v.y*sc;o.push('<polyline fill="none" stroke="'+cab+'" stroke-width="1.2" points="'+x.toFixed(1)+','+y.toFixed(1)+' '+c+','+y.toFixed(1)+' '+c+','+c+'"/>');o.push('<rect x="'+(x-4)+'" y="'+(y-4)+'" width="8" height="8" fill="'+acc+'"/>')});
+  o.push('<rect x="'+(c-9)+'" y="'+(c-6)+'" width="18" height="12" fill="'+pv+'"/>');
+  o.push('<text x="0" y="'+(a*sc+26)+'" font-size="11" fill="'+ink+'">'+esc(d.per+" инвертора на ТП · средно "+nf(e.ac.avg,0)+" m AC кабел · "+(e.ac.par>1?e.ac.par+" × ":"")+e.ac.sec+" mm² Al")+'</text></svg>');
+  return o.join("");
+}
+function trInfo(){var e=$("trName");if(!e)return;var t=S.elec.tr&&+S.elec.tr.kva===+S.elec.tpKVA?S.elec.tr:Object.assign({model:"Примерен "+nf(S.elec.tpKVA)+" kVA"},trDefault(S.elec.tpKVA));e.textContent=t.model;$("trInfo").textContent=nf(t.kva)+" kVA · P0 "+nf(t.p0,2)+" kW · Pk "+nf(t.pk,1)+" kW · "+nf(S.elec.tpW,1)+" × "+nf(S.elec.tpL,1)+" m"}
+function renderCables(){trInfo();
+  var box=$("cabOut");if(!box)return;
+  var p=last&&(last.roof?null:last.plan);
+  if(!p||!p.lc){box.innerHTML='<p class="note">'+(last&&last.roof?"За покрив се смятат DC и AC кабелите по зададените проценти.":"Начертай площ.")+'</p>';return}
+  var e=p.lc.e,h='<div class="tiles">';
+  function tile(l,v,s){h+='<div class="tile"><span>'+esc(l)+'</span><b>'+esc(v)+'</b><small>'+esc(s||" ")+'</small></div>'}
+  var st={};p.lc.steps.forEach(function(s){st[s.k]=s.v});
+  if(e.dc&&!e.dc.fallback)tile("DC кабели",nf(e.dc.len/1000,1)+" km",e.dc.sec+" mm² Cu · загуба "+nf(st.dcw*100,2)+" %");else tile("DC кабели","—","по зададен процент "+nf(S.loss.dcw,1)+" %");
+  if(e.ac&&!e.ac.central)tile("AC кабели НН",nf(e.ac.len/1000,2)+" km",(e.ac.par>1?e.ac.par+" × ":"")+e.ac.sec+" mm² Al · "+nf(st.acw*100,2)+" %");
+  if(e.tp)tile("Трафопостове",nf(e.tp.n)+" × "+nf(e.tp.kva)+" kVA","P0 "+nf(e.tp.p0,2)+" kW · Pk "+nf(e.tp.pk,1)+" kW · "+nf(st.trf*100,2)+" %");
+  if(e.mv)tile("СН кабели "+nf(e.mv.U)+" kV",nf(e.mv.len/1000,1)+" km",(e.mv.par>1?e.mv.par+" × ":"")+e.mv.sec+" mm² Al · "+e.mv.nF+" извода · "+nf(st.mvl*100,2)+" %");
+  if(e.ss)tile("Трансформатор СН/ВН",e.ss.n+" × "+nf(e.ss.mva,1)+" MVA",nf(st.sst*100,2)+" %");
+  if(e.con&&e.con.len>0)tile("Присъединяване",nf(e.con.len,1)+" km · "+nf(e.con.U)+" kV",(e.con.par>1?e.con.par+" × ":"")+e.con.sec+" mm² Al · "+nf(st.con*100,2)+" %");
+  var tot=1;p.lc.steps.forEach(function(s){tot*=1-s.v});tile("Общо ел. загуби",nf((1-tot)*100,2)+" %","вкл. инвертор, неналичност и собствени нужди");
+  h+='</div>';
+  var lt=document.documentElement.classList.contains("light");
+  var s1=miniStrSVG(e,lt),s2=miniTpSVG(e,lt);
+  if(s1)h+='<h3 class="mini">Типичен стрингов блок'+(e.dc.cb?" (сборна кутия)":"")+'</h3>'+s1;
+  if(s2)h+='<h3 class="mini">Типичен блок на трафопост</h3>'+s2;
+  if(e.warn.length)h+='<p class="note">'+esc(e.warn.join(" "))+'</p>';
+  box.innerHTML=h;
+}
+/* ---------- форма за загубите ---------- */
+var LOSS_SRV=[];
+function lossForm(){
+  var o=$("lossv");o.hidden=false;
+  function opts(){var a=LOSS_BUILT.concat(LOSS_SRV);return a.map(function(x,i){return'<option value="'+i+'">'+esc(x.name||x.model)+(x.src&&x.src!=="manual"?"":(i>=LOSS_BUILT.length?" ☁":""))+'</option>'}).join("")}
+  var h='<div class="grid2"><label style="grid-column:1/3">Шаблон<select id="lsTpl"><option value="">— текущи стойности —</option>'+opts()+'</select></label>';
+  LOSS_F.forEach(function(f){
+    if(f[2]==="sel")h+='<label>'+esc(f[1])+'<select data-lk="'+f[0]+'">'+f[3].map(function(v){return'<option value="'+v+'">'+(v?v:"автоматично")+'</option>'}).join("")+'</select></label>';
+    else h+='<label>'+esc(f[1])+'<input type="number" step="any" data-lk="'+f[0]+'"></label>';
+  });
+  h+='<label style="grid-column:1/3">Име на шаблона<input type="text" id="lsName"></label></div>'+
+    '<div class="row" style="margin-top:10px"><button type="button" class="primary" id="lsApply">Приложи</button><button type="button" id="lsSave">Запази като шаблон (сървър)</button><button type="button" id="lsClose">Затвори</button></div><p class="note" id="lsMsg"></p>';
+  $("lossBody").innerHTML=h;
+  function fill(v){Array.prototype.forEach.call($("lossBody").querySelectorAll("[data-lk]"),function(e){var k=e.getAttribute("data-lk");e.value=v[k]!=null?v[k]:LOSS_DEF[k]});$("lsName").value=v.name||v.model||""}
+  fill(S.loss);
+  $("lsTpl").onchange=function(){var i=this.value;if(i==="")fill(S.loss);else fill(LOSS_BUILT.concat(LOSS_SRV)[+i])};
+  function read(){var v={name:$("lsName").value.trim()||"Собствени"};Array.prototype.forEach.call($("lossBody").querySelectorAll("[data-lk]"),function(e){v[e.getAttribute("data-lk")]=parseFloat(e.value)||0});return v}
+  $("lsApply").onclick=function(){S.loss=Object.assign({},LOSS_DEF,read());save();o.hidden=true;lossInfo();yMemo={};schedule(true)};
+  $("lsClose").onclick=function(){o.hidden=true};
+  $("lsSave").onclick=function(){var v=read(),it=Object.assign({model:v.name,man:"Загуби",src:"manual"},v);$("lsMsg").textContent="Записвам…";
+    fetch(LIB_API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({type:"loss",item:it})}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||r.status);return j})})
+      .then(function(){$("lsMsg").textContent="Шаблонът е записан на сървъра.";loadLossSrv()}).catch(function(e){$("lsMsg").textContent="Грешка: "+e.message})};
+}
+var LIB_API="https://pv-planer.netlify.app/api/lib";
+function loadLossSrv(){fetch(LIB_API,{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){LOSS_SRV=(j.loss||[]).map(function(x){return Object.assign({},x,{name:x.model})})}).catch(function(){})}
+function lossInfo(){
+  var e=$("lossName");if(!e)return;var L=S.loss;
+  e.textContent=L.name||"Собствени";
+  $("lossInfoTxt").textContent="Замърсяване "+nf(L.soil,1)+" % · LID "+nf(L.lid,1)+" % · mismatch "+nf(L.mism,1)+" % · неналичност "+nf(L.avail,1)+" % · DC кабел "+L.dcSec+" mm²";
+}
+
 function refreshYield(){
   setTimeout(renderHorizon,0);setModel();
-  var prm=S.prm,loss=prm.loss/100,corr=1+prm.corr/100,ov=parseFloat(prm.yover),clip=1/Math.max(0.5,S.elec.ratio);
+  var prm=S.prm,loss=dcLossParam(),corr=1+prm.corr/100,ov=parseFloat(prm.yover),clip=1/Math.max(0.5,S.elec.ratio);lossInfo();
   if(prm.mode==="roof"){
     if(!last||!last.roof)return;
     var R=last,mon=[0,0,0,0,0,0,0,0,0,0,0,0],E=0;
@@ -3732,7 +3995,10 @@ function refreshYield(){
       var key=[W.key,"roof",p.az,p.tilt,loss,clip].join("|"),y=yMemo[key];
       if(!y){var a=p.az*PI/180;y=yieldSpec(W.data,[{type:"fixed",f:[Math.sin(a),Math.cos(a)],tilt:p.beta}],loss,0.2,clip);yMemo[key]=y}
       y=srcY(y,[{type:"fixed",f:[Math.sin(p.az*PI/180),Math.cos(p.az*PI/180)],tilt:p.beta}],loss);
-      p.spec=y.spec*corr;p.monthly=y.monthly.map(function(v){return v*corr});p.series=y.series;p.clipLoss=y.clipLoss;p.poa=y.poa;p.ghi=y.ghi;
+      var lcR=lossChain({kwp:R.kwp,nInv:last.nInv,mode:"roof"},y.series),N4=y.series.length,s4=new Float32Array(N4);for(var i4=0;i4<N4;i4++)s4[i4]=y.series[i4]*lcR.f;
+      var irR=y.irr||{gU:y.poa,gS:1,gI:1,eT:1};
+      p.spec=y.spec*lcR.f*corr;p.monthly=y.monthly.map(function(v){return v*lcR.f*corr});p.series=s4;p.clipLoss=y.clipLoss;p.poa=y.poa;p.ghi=y.ghi;p.lc=lcR;
+      p.tree={ghi:y.ghi,poa:y.poa,sh:0,iam:irR.gS>0?1-irR.gI/irR.gS:0,temp:irR.gI>0?1-irR.eT/irR.gI:0,bif:0,terr:null,clip:y.clipLoss||0,steps:lcR.steps,spec:p.spec,pr:y.poa>0?p.spec/y.poa:0};
       E+=p.kwp*p.spec;for(var k=0;k<12;k++)mon[k]+=p.kwp*p.monthly[k];
     });
     var has=!!W.data&&R.kwp>0;
@@ -3742,6 +4008,7 @@ function refreshYield(){
     setRad(R.ghi,R.poa,ov>0?ov:(has?E/R.kwp:null));
     if(W.state==="ok")$("yStatus").textContent=srcStatus();
     renderBars(ov>0||!has?null:mon.map(function(v){return v/R.kwp}));
+    if(has&&R.facets[0]&&R.facets[0].tree){var tf=Object.assign({},R.facets[0].tree,{spec:E/R.kwp,poa:R.poa,pr:R.poa>0?E/R.kwp/R.poa:0});renderTree({tree:tf,mode:"roof"})}
     renderCompare();renderElec();recalcFin();return;
   }
   if(!plans)return;
@@ -3776,9 +4043,17 @@ function refreshYield(){
       p.btLoss=y.spec>0?1-(sp/(1+(p.terrEff||0)))/y.spec:0;p.gcrBT=p.mode==="track"?trackGCR(p):(p.pitch>0?(p.mode==="ew"?2*p.half:p.Ltab*Math.cos(p.beta))/p.pitch:0);
       y={spec:sp,monthly:mo2,series:s2,clipLoss:y.clipLoss,poa:y.poa*(y0.poa>0?yb.poa/y0.poa:1),ghi:y.ghi};
     })();
-    p.spec=y.spec*corr;p.monthly=y.monthly.map(function(v){return v*corr});p.series=y.series;p.clipLoss=y.clipLoss;p.poa=y.poa;p.ghi=y.ghi;
+    /* електрически загуби и дърво */
+    var y00=yMemo[key],lc=lossChain(p,y.series),N3=y.series.length,s3=new Float32Array(N3);
+    for(var i3=0;i3<N3;i3++)s3[i3]=y.series[i3]*lc.f;
+    var scl=y00&&y00.poa>0?y.poa/y00.poa:1,ir=y00.irr||{gU:1,gS:1,gI:1,eT:1};
+    p.lc=lc;
+    p.spec=y.spec*lc.f*corr;p.monthly=y.monthly.map(function(v){return v*lc.f*corr});p.series=s3;p.clipLoss=y.clipLoss;p.poa=(ir.gU||y.poa)*(y00.poa>0?y.poa/y00.poa:1);p.ghi=y.ghi;
+    var pnB=curPanel();
+    p.tree={ghi:y.ghi,poa:p.poa,sh:p.btLoss||0,iam:ir.gS>0?1-ir.gI/ir.gS:0,temp:ir.gI>0?1-ir.eT/ir.gI:0,bif:pnB.bif>0&&S.sys!=="roof"?(+S.loss.bifg||0)/100:0,terr:p.terrEff,clip:y.clipLoss||0,steps:lc.steps,spec:p.spec,pr:p.poa>0?p.spec/p.poa:0};
   });
   var cur=plans[prm.mode];
+  renderTree(cur);
   setYieldTiles(cur.kwp,ov>0?ov:cur.spec,ov>0);
   setRad(W.data?cur.ghi:null,W.data?cur.poa:null,ov>0?ov:cur.spec);
   if(W.state==="ok")$("yStatus").textContent=srcStatus()+(S.src==="pvgis"&&cur.mode==="track"&&Math.abs(((cur.angle%180)+180)%180-90)>20?" Внимание: PVGIS смята тракера с ос север–юг, а твоите редове са завъртени.":"");
@@ -4482,9 +4757,8 @@ Array.prototype.forEach.call(document.querySelectorAll("#tabs button,#bnav butto
 
 /* ---------- генератор на форми ---------- */
 function invOptions(){return S.invLib.map(function(i){return[i.id,i.name+" · "+nf(i.kw)+" kW"]})}
-var SPEC_STR=[{p:"elec.tmin",l:"Мин. температура на въздуха (°C)",min:-40,max:15,step:1},{p:"elec.tcmax",l:"Макс. температура на клетките (°C)",min:40,max:95,step:1}];
+var SPEC_STR=[{p:"elec.ns",l:"Панели в стринг (0 = препоръчано)",min:0,step:1},{p:"elec.nsi",l:"Стрингове на инвертор (0 = препоръчано)",min:0,step:1},{p:"elec.tmin",adv:1,l:"Мин. температура на въздуха (°C)",min:-40,max:15,step:1},{p:"elec.tcmax",adv:1,l:"Макс. температура на клетките (°C)",min:40,max:95,step:1}];
 var SPEC_INV=[
-  {p:"elec.invId",t:"select",l:"Инвертор",o:invOptions,full:true},
   {p:"elec.ratio",l:"DC/AC съотношение",min:0.8,step:0.05}
 ];
 var SPEC_ROAD=[
@@ -4507,14 +4781,14 @@ var SPEC_CONS=[
   {p:"cons.nf",adv:1,l:"Нощна тарифа от (час)",min:0},
   {p:"cons.nt",adv:1,l:"Нощна тарифа до (час)",min:0}
 ];
-var SPEC_SRC=[{p:"prm.prOn",t:"check",l:"Добив по зададен performance ratio",full:true},{p:"prm.bif",t:"check",l:"Двулицеви панели (PR 88%)",full:true,s:"ground utility"},{p:"prm.prT",l:"PR (%)",min:50,step:0.5},{p:"src",t:"select",l:"Източник на радиацията",full:true,o:[["pvgis","PVGIS-SARAH3 (JRC), сателитни данни 2005–2023"],["nasa","NASA POWER (CERES/MERRA-2), 2005–2023"],["om","Open-Meteo (ERA5), последните 5 години"]]}];
+var SPEC_SRC=[{p:"src",t:"select",l:"Източник на радиацията",full:true,o:[["pvgis","PVGIS-SARAH3 (JRC), сателитни данни 2005–2023"],["nasa","NASA POWER (CERES/MERRA-2), 2005–2023"],["om","Open-Meteo (ERA5), последните 5 години"]]}];
 var SPEC_TERR=[{p:"terr.max",l:"Максимален наклон (%)",min:1,step:0.5},{p:"terr.excl",t:"check",l:"Без панели над него",full:true},
   {p:"terr.view",t:"check",l:"Покажи само терена (наклон и хоризонтали)",full:true},
   {p:"terr.ci",when:function(){return S.terr.view},t:"select",num:1,l:"Хоризонтали през",full:true,o:[[0,"Автоматично"],[0.5,"0,5 m"],[1,"1 m"],[2,"2 m"],[5,"5 m"],[10,"10 m"],[20,"20 m"]]},
   {p:"terr.yld",adv:1,t:"check",l:"Отчитай наклона в добива",full:true},{p:"terr.show",adv:1,t:"check",l:"Оцвети наклона върху площта",full:true},
   {p:"terr.vslope",adv:1,t:"check",l:"„Само терен“: цветове по наклон",full:true},{p:"terr.cont",adv:1,t:"check",l:"„Само терен“: хоризонтали",full:true},
   {p:"terr.on3d",adv:1,t:"check",l:"Релеф в 3D",full:true},{p:"terr.exag",adv:1,t:"select",num:1,l:"Преувеличение в 3D",full:true,o:[[1,"1× (реален)"],[1.5,"1,5×"],[2,"2×"],[2.5,"2,5×"],[3,"3×"]]}];
-var SPEC_SS=[{p:"ss.on",t:"check",l:"Собствена подстанция СН/ВН",full:true},{p:"ss.hv",when:function(){return S.ss.on},t:"select",num:1,l:"ВН (kV)",o:[[110,"110"],[220,"220"],[400,"400"]]},{p:"ss.mv",t:"select",num:1,l:"СН (kV)",o:[[10,"10"],[20,"20"],[35,"35"]]},{p:"ss.mva",adv:1,when:function(){return S.ss.on},l:"Трансформатор (MVA), 0 = авто",min:0},{p:"ss.nTr",adv:1,when:function(){return S.ss.on},t:"select",num:1,l:"Брой трансформатори",o:[[0,"Авто"],[1,"1"],[2,"2"],[3,"3"]]},{p:"ss.w",adv:1,when:function(){return S.ss.on},l:"Двор ширина (m)",min:10},{p:"ss.l",adv:1,when:function(){return S.ss.on},l:"Двор дължина (m)",min:10}];
+var SPEC_SS=[{p:"ss.on",t:"check",l:"Собствена подстанция СН/ВН",full:true},{p:"ss.hv",when:function(){return S.ss.on},t:"select",num:1,l:"ВН (kV)",o:[[110,"110"],[220,"220"],[400,"400"]]},{p:"ss.mv",t:"select",num:1,l:"СН (kV)",o:[[6,"6"],[10,"10"],[20,"20"],[22,"22"],[33,"33"],[35,"35"]]},{p:"ss.mva",adv:1,when:function(){return S.ss.on},l:"Трансформатор (MVA), 0 = авто",min:0},{p:"ss.nTr",adv:1,when:function(){return S.ss.on},t:"select",num:1,l:"Брой трансформатори",o:[[0,"Авто"],[1,"1"],[2,"2"],[3,"3"]]},{p:"ss.w",adv:1,when:function(){return S.ss.on},l:"Двор ширина (m)",min:10},{p:"ss.l",adv:1,when:function(){return S.ss.on},l:"Двор дължина (m)",min:10}];
 var SPEC_SELL=[{p:"fin.sellP",l:"Цена на продадената енергия (EUR/MWh)",min:0,full:true}];
 var SPEC_BAT=[
   {p:"bat.on",t:"check",l:"Добави батерия",full:true},
@@ -4620,6 +4894,9 @@ setInterval(function(){
   $("modeX").textContent=m.lbl||"Отказ";modeCur=m;c.hidden=false;c.classList.toggle("drw",!!drawing);
 },250);
 $("modeX").onclick=function(){if(modeCur)modeCur.x()};
+$("btnFull2").onclick=function(){$("btnFull").click()};
+new MutationObserver(function(){$("btnFull2").hidden=$("btnFull").hidden}).observe($("btnFull"),{attributes:true,attributeFilter:["hidden"]});
+loadLossSrv();lossInfo();
 document.addEventListener("input",onPathEvent);
 document.addEventListener("change",onPathEvent);
 function onPathEvent(e){
@@ -4635,23 +4912,33 @@ function onPathEvent(e){
   if(path==="src"||path.indexOf("prm.pr")===0){refreshYield();return}
   if(path==="roads.dir")S.roads.manual={};
   if(path.indexOf("ss.")===0){if(path==="ss.on")buildForm("fSS",SPEC_SS);schedule(true);return}
-  if(path==="elec.tmin"||path==="elec.tcmax"){renderStr();return}
+  if(path==="elec.tmin"||path==="elec.tcmax"){renderStr();renderSLD();return}
   if(path.indexOf("elec.")===0||path.indexOf("roads.")===0){renderInvInfo();schedule(true)}
   else finSoon();
 }
 var finTimer=null;
 function finSoon(){clearTimeout(finTimer);finTimer=setTimeout(recalcFin,120)}
-function renderInvInfo(){var i=curInv();$("invInfo").textContent=i.name+" · "+nf(i.kw)+" kW AC"+(i.kind==="central"?" · с вграден трафопост":"")+(i.vmin?" · MPPT "+nf(i.vmin)+"–"+nf(i.vmax)+" V · макс. "+nf(i.vdcmax)+" V DC · "+nf(i.nmppt)+" MPPT × "+nf(i.imppt,1)+" A":"");renderStr()}
+function renderInvInfo(){var i=curInv();if($("invName2"))$("invName2").textContent=i.name;$("invInfo").textContent=i.name+" · "+nf(i.kw)+" kW AC"+(i.kind==="central"?" · с вграден трафопост":"")+(i.vmin?" · MPPT "+nf(i.vmin)+"–"+nf(i.vmax)+" V · макс. "+nf(i.vdcmax)+" V DC · "+nf(i.nmppt)+" MPPT × "+nf(i.imppt,1)+" A":"");renderStr()}
 /* ---------- стрингове ---------- */
+/* брой инвертори: по стринговете, ако има данни, иначе по DC/AC */
+function invCount(kwp){
+  var iv=curInv(),pn=curPanel(),r=strSize(pn,iv);
+  if(r&&r.ok&&r.strInv>0)return Math.max(1,Math.ceil(kwp*1000/pn.wp/(r.n*r.strInv)-1e-9));
+  return Math.max(1,Math.ceil(kwp/(iv.kw*S.elec.ratio)));
+}
 function strSize(pn,iv){
   if(!pn||!iv||!(pn.voc>0&&pn.vmp>0&&pn.imp>0)||!(iv.vdcmax>0&&iv.vmin>0&&iv.vmax>0))return null;
   var mv=(pn.muVoc!=null?pn.muVoc:-0.27)/100,mp=(pn.muPmp!=null?pn.muPmp:-0.35)/100,tmin=S.elec.tmin,tmax=S.elec.tcmax;
   var vocC=pn.voc*(1+mv*(tmin-25)),vmpC=pn.vmp*(1+(mp+0.0005)*(tmin-25)),vmpH=pn.vmp*(1+(mp+0.0005)*(tmax-25));
-  var nV=Math.floor(iv.vdcmax/vocC),nM=Math.floor(iv.vmax/vmpC),nMin=Math.ceil(iv.vmin/vmpH),n=Math.min(nV,Math.max(nMin,nM));
-  var r={vocC:vocC,vmpC:vmpC,vmpH:vmpH,nMax:nV,nMin:nMin,n:n,ok:n>=nMin&&n>=1,warn:[]};
-  if(!r.ok){r.warn.push("Няма подходящ брой панели: при "+nMin+" панела Vmp е достатъчно, но Voc при "+tmin+" °C надвишава "+nf(iv.vdcmax)+" V.");return r}
+  var nV=Math.floor(iv.vdcmax/vocC),nM=Math.floor(iv.vmax/vmpC),nMin=Math.ceil(iv.vmin/vmpH),nRec=Math.min(nV,Math.max(nMin,nM));
+  var man=+S.elec.ns>0,n=man?Math.round(+S.elec.ns):nRec;
+  var r={vocC:vocC,vmpC:vmpC,vmpH:vmpH,nMax:nV,nMin:nMin,nRec:nRec,n:n,man:man,ok:n>=1,warn:[]};
+  if(nRec<nMin&&!man){r.ok=false;r.warn.push("Няма подходящ брой панели: при "+nMin+" панела Vmp е достатъчно, но Voc при "+tmin+" °C надвишава "+nf(iv.vdcmax)+" V.");return r}
+  if(n*vocC>iv.vdcmax)r.warn.push("Voc на стринга при "+tmin+" °C е "+nf(n*vocC,0)+" V – над допустимите "+nf(iv.vdcmax)+" V!");
+  if(n*vmpH<iv.vmin)r.warn.push("Vmp при "+tmax+" °C е под долната граница на MPPT ("+nf(iv.vmin)+" V).");
+  if(n*vmpC>iv.vmax)r.warn.push("Vmp при студ е над горната граница на MPPT – загуба на мощност.");
   var strP=n*pn.wp/1000,target=iv.kw*S.elec.ratio;
-  r.strInv=Math.max(1,Math.round(target/strP));r.dcac=r.strInv*strP/iv.kw;
+  r.strRec=Math.max(1,Math.round(target/strP));r.strInv=+S.elec.nsi>0?Math.round(+S.elec.nsi):r.strRec;r.dcac=r.strInv*strP/iv.kw;
   var np=Math.max(1,iv.nmppt||1);r.perM=Math.ceil(r.strInv/np);r.iM=r.perM*pn.imp;r.iscM=r.perM*(pn.isc||pn.imp*1.06)*1.25;
   if(iv.imppt>0&&r.iM>iv.imppt)r.warn.push("Токът на MPPT ("+nf(r.iM,1)+" A) е над допустимия "+nf(iv.imppt,1)+" A. Намали стринговете или DC/AC.");
   return r;
@@ -4661,11 +4948,11 @@ function renderStr(){
   var pn=curPanel(),iv=curInv(),r=strSize(pn,iv);
   if(!r){note.textContent="Липсват напрежения и токове на панела или инвертора. Избери модел от библиотеката или качи PVsyst .PAN/.OND.";return}
   function tile(l,v,sub,bad){var d=document.createElement("div");d.className="tile";d.innerHTML="<span></span><b></b><small></small>";d.children[0].textContent=l;d.children[1].textContent=v;d.children[2].textContent=sub||" ";if(bad)d.children[1].style.color="var(--bad,#ff6b6b)";box.appendChild(d)}
-  tile("Панели в стринг",r.ok?nf(r.n)+" бр.":"—","допустимо "+nf(r.nMin)+"–"+nf(r.nMax),!r.ok);
+  tile("Панели в стринг",r.ok?nf(r.n)+" бр.":"—",(r.man?"ръчно · препоръчано "+nf(r.nRec):"препоръчано")+" · допустимо "+nf(r.nMin)+"–"+nf(r.nMax),!r.ok||r.n>r.nMax||r.n<r.nMin);
   tile("Voc при "+nf(S.elec.tmin)+" °C",nf(r.vocC*r.n,0)+" V","≤ "+nf(iv.vdcmax)+" V DC",r.vocC*r.n>iv.vdcmax);
   tile("Vmp при "+nf(S.elec.tcmax)+" °C",nf(r.vmpH*r.n,0)+" V","≥ "+nf(iv.vmin)+" V (MPPT)",r.vmpH*r.n<iv.vmin);
   if(r.ok){
-    tile("Стрингове на инвертор",nf(r.strInv),"DC/AC "+nf(r.dcac,2));
+    tile("Стрингове на инвертор",nf(r.strInv),(+S.elec.nsi>0?"ръчно · препоръчано "+nf(r.strRec)+" · ":"")+"DC/AC "+nf(r.dcac,2));
     tile("На MPPT",nf(r.perM)+" стр.",nf(r.iM,1)+" A (макс. "+nf(iv.imppt,1)+" A)",iv.imppt>0&&r.iM>iv.imppt);
     var cnt=last?(last.roof?last.total:last.plan&&last.plan.count):0;
     if(cnt)tile("Общо стрингове",nf(Math.floor(cnt/r.n)),cnt%r.n?nf(cnt%r.n)+" панела извън стринг":"без остатък");
@@ -4673,7 +4960,7 @@ function renderStr(){
   note.innerHTML=(r.warn.length?'<span style="color:var(--bad,#ff6b6b)">'+r.warn.map(esc).join(" ")+"</span> ":"")+"Voc при най-ниската температура на въздуха (клетките са толкова студени сутрин), Vmp при най-горещите клетки. Токът на MPPT е Imp × стрингове.";
 }
 /* ---------- библиотека в нов прозорец ---------- */
-document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest(".openLib");if(!b)return;window.open("library.html#"+b.getAttribute("data-k"),"pvlib","width=1200,height=850")});
+document.addEventListener("click",function(e){if(e.target.closest&&e.target.closest(".lossBtn")){lossForm();return}var b=e.target.closest&&e.target.closest(".openLib");if(!b)return;window.open("library.html#"+b.getAttribute("data-k"),"pvlib","width=1200,height=850")});
 var libSeen=0;
 function libMsg(m){
   if(!m||m.kind!=="pvlib"||!m.item||m.t===libSeen)return;libSeen=m.t;
@@ -4803,7 +5090,7 @@ function infraPlot(ctx,pts,rects,o){
     return true;
   });
   var kwpPre=rects.length*o.perRect*o.wp/1000;
-  var nInv=Math.max(1,Math.ceil(kwpPre/(inv.kw*S.elec.ratio))),acKW=nInv*inv.kw;
+  var nInv=invCount(kwpPre),acKW=nInv*inv.kw;
   var central=inv.kind==="central",tpK=central?inv.kw:S.elec.tpKVA;
   var nTP=central?nInv:Math.max(1,Math.ceil(acKW/tpK));
   var cen=rects.map(function(r){return[r[0]+o.du/2,r[1]+o.fp/2]});
@@ -5072,7 +5359,7 @@ function drawInfra(plan,ctx){
 
 /* ---------- електрическа част ---------- */
 function renderElec(){
-  setTimeout(renderSLD,0);
+  setTimeout(renderSLD,0);setTimeout(renderCables,0);
   if($("ssInfo")){var ff=last&&!last.roof&&last.plan&&last.plan.infra;$("ssInfo").textContent=!S.ss.on?"Без собствена ПС: централата се присъединява на "+S.ss.mv+" kV към съществуваща подстанция или линия. Точката на присъединяване е маркерът „Връзка“ на картата.":ff&&ff.ss?"Трансформатор: "+ff.ss.nTr+" × "+String(ff.ss.mva).replace(".",",")+" MVA, "+S.ss.mv+"/"+S.ss.hv+" kV, двор "+S.ss.w+" × "+S.ss.l+" m.":""}
   var box=$("elecOut");box.innerHTML="";
   renderInvInfo();
@@ -6102,7 +6389,7 @@ function ssParams(acKW){
 function sldSVG(light){
   if(!last)return"";
   var E=energyInfo(),inv=curInv(),f=E.infra,util=S.sys==="utility"&&f,ink=light?"#1b2a44":"#cfe0ff",mut=light?"#5b6b86":"#8aa0c6",acc=light?"#0a6fc2":"#27e6ff",pv=light?"#b5179e":"#ff3df5",bg="none";
-  var lv=inv.kw>=200?800:400,out=[],W2=0,H2=0;
+  var lv=inv.vac||(inv.kw>=200?800:400),out=[],W2=0,H2=0,szS=strSize(curPanel(),inv);
   function T(x,y,t,o){o=o||{};out.push('<text x="'+x+'" y="'+y+'" font-size="'+(o.s||10)+'" fill="'+(o.c||ink)+'" text-anchor="'+(o.a||"middle")+'"'+(o.b?' font-weight="700"':'')+'>'+esc(t)+'</text>')}
   function Ln(x1,y1,x2,y2,c,w){out.push('<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="'+(c||ink)+'" stroke-width="'+(w||1.4)+'"/>')}
   function Rc(x,y,w,h,c,fill){out.push('<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="3" fill="'+(fill||bg)+'" stroke="'+(c||ink)+'" stroke-width="1.3"/>')}
@@ -6151,14 +6438,16 @@ function sldSVG(light){
         Ln(fx,yy,fx,yy+8);Tr(fx,yy+22);
         T(fx+14,yy+18,"ТП"+(t.i+1),{a:"start",s:9,b:1});T(fx+14,yy+28,nf(tpk)+" kVA",{a:"start",s:8,c:mut});
         Ln(fx,yy+36,fx-26,yy+48,ink,1);Inv(fx-34,yy+56);
-        T(fx-18,yy+70,perTP+" × "+nf(inv.kw)+" kW",{a:"start",s:7.5,c:pv});
+        T(fx-18,yy+70,perTP+" × "+nf(inv.kw)+" kW"+(szS&&szS.ok?" · "+szS.strInv+"×"+szS.n:""),{a:"start",s:7.5,c:pv});
         if(q<list.length-1)Ln(fx,yy+36,fx,yy+70);
         yy+=70;
       });
       H2=Math.max(H2,yy+10);
     });
     H2=Math.max(H2,yF+120)+46;
-    T(10,H2-32,"PV: "+nf(kwp/1000,2)+" MWp DC · "+nf(E.nInv)+" инвертора "+nf(inv.kw)+" kW ("+lv+" V) · AC "+nf(E.acKW/1000,2)+" MW · DC/AC "+nf(kwp/E.acKW,2),{a:"start",s:9});
+    H2+=14;
+    T(10,H2-46,"PV: "+nf(kwp/1000,2)+" MWp DC · "+nf(E.nInv)+" инвертора "+nf(inv.kw)+" kW ("+lv+" V) · AC "+nf(E.acKW/1000,2)+" MW · DC/AC "+nf(kwp/E.acKW,2),{a:"start",s:9});
+    if(szS&&szS.ok)T(10,H2-32,"Стрингове: "+szS.n+" панела × "+curPanel().wp+" Wp · "+szS.strInv+" стринга на инвертор ("+szS.perM+" на MPPT) · Voc "+nf(szS.vocC*szS.n,0)+" V при "+S.elec.tmin+" °C",{a:"start",s:9});
     T(10,H2-18,"ТП "+lv/1000+"/"+ss.mv+" kV: "+nT+" × "+nf(tpk)+" kVA · СН кабел ≈ "+nf(f.lenMV/1000,1)+" km · изводи до ≈ "+nf(feedCap/1000,0)+" MVA",{a:"start",s:9});
     T(10,H2-4,"Блокова схема, генерирана автоматично за оценка. Не е работен проект.",{a:"start",s:8,c:mut});
   }else{
@@ -6169,7 +6458,7 @@ function sldSVG(light){
     Ln(cx2-110,y2,cx2-110,y2+20);Rc(cx2-150,y2+20,80,26,ink);T(cx2-110,y2+37,"Консуматори",{s:9});
     var nI=E.nInv,ix=cx2+40;
     Ln(ix,y2,ix,y2+14);Br(ix,y2+19);Ln(ix,y2+24,ix,y2+34);Inv(ix,y2+46);
-    T(ix+18,y2+44,nI+" × "+inv.name,{a:"start",s:8.5});T(ix+18,y2+55,nf(E.acKW)+" kW AC",{a:"start",s:8,c:mut});
+    T(ix+18,y2+44,nI+" × "+inv.name,{a:"start",s:8.5});T(ix+18,y2+55,nf(E.acKW)+" kW AC"+(szS&&szS.ok?" · "+szS.strInv+" стр. × "+szS.n+" пан.":""),{a:"start",s:8,c:mut});
     Ln(ix,y2+56,ix,y2+76);Rc(ix-40,y2+76,80,30,pv);T(ix,y2+90,"PV "+nf(kwp,1)+" kWp",{s:9,b:1});T(ix,y2+101,nf(E.kwp*1000/curPanel().wp)+" панела",{s:7.5,c:mut});
     if(S.bat.on){Ln(cx2+150,y2,cx2+150,y2+20);Rc(cx2+110,y2+20,80,30,acc);T(cx2+150,y2+34,"Батерия",{s:9,b:1});T(cx2+150,y2+45,nf(S.bat.cap)+" kWh / "+nf(S.bat.pwr)+" kW",{s:7.5,c:mut})}
     H2=y2+130;T(10,H2-6,"Блокова схема, генерирана автоматично за оценка. Не е работен проект.",{a:"start",s:8,c:mut});
