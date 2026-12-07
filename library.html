@@ -123,9 +123,11 @@ var TB={pan:"tPan",ond:"tOnd",tbl:"tTbl",tr:"tTr"};
 function setType(t){TYPE=t;Object.keys(TB).forEach(function(k){$(TB[k]).classList.toggle("on",k===t)});history.replaceState(null,"","#"+t);$("pvsCard").hidden=t==="tbl"||t==="tr";$("manual").hidden=true;$("man").value="";render()}
 Object.keys(TB).forEach(function(k){$(TB[k]).onclick=function(){setType(k)}});
 $("man").onchange=render;
+var LOCAL={};
+function addLocal(t,it){if(!it||!it.model)return;var k=(it.man+"|"+it.model).toLowerCase();(LOCAL[t]=LOCAL[t]||{})[k]=it;var l=DATA[t]=DATA[t]||[],i=l.findIndex(function(x){return(x.man+"|"+x.model).toLowerCase()===k});if(i>=0)l[i]=it;else l.unshift(it);$("q").value="";$("man").value="";render()}
 function load(){
   $("tnote").textContent="Зареждам…";
-  fetch(API,{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){DATA={pan:j.pan||[],ond:j.ond||[],tbl:j.tbl||[],tr:j.tr||[]};render()})
+  fetch(API+"?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){DATA={pan:j.pan||[],ond:j.ond||[],tbl:j.tbl||[],tr:j.tr||[]};Object.keys(LOCAL).forEach(function(t){Object.keys(LOCAL[t]).forEach(function(k){if(!DATA[t].some(function(x){return(x.man+"|"+x.model).toLowerCase()===k}))DATA[t].unshift(LOCAL[t][k])})});render()})
     .catch(function(){$("tnote").innerHTML='<span class="err">Сървърът не отговаря. Опитай „Опресни“.</span>'});
 }
 $("btnReload").onclick=load;$("q").oninput=render;
@@ -261,7 +263,7 @@ $("btnManual").onclick=function(){
   m.innerHTML='<h2>Нова '+{pan:"запис: панел",ond:"запис: инвертор",tbl:"маса (конструкция)",tr:"запис: трафопост"}[TYPE]+'</h2>'+form(FORMS[TYPE],TYPE==="tbl"?TBL0:{},"mf")+(TYPE==="tbl"?'<p class="note">Пример: 2P × 28 = 2 панела напречно в портрет и 28 по дължина = 56 панела на маса. 0 по дължина = непрекъснат ред.</p>':"")+'<div class="bar" style="margin-top:8px"><button type=button class=primary id=mSave>Запази в общата библиотека и използвай</button><button type=button id=mUse>Само използвай</button></div><p class="note" id=mMsg></p>';
   $("mUse").onclick=function(){use(TYPE,Object.assign(readForm("mf"),{src:"ръчно"}))};
   $("mSave").onclick=function(){var it=Object.assign(readForm("mf"),{src:"ръчно"});$("mMsg").textContent="Записвам…";
-    upload(TYPE,it).then(function(j){use(TYPE,j.item);m.hidden=true;load()}).catch(function(e){var fk=(/bad field: (\w+)/.exec(e.message)||[])[1],fl=fk&&(FORMS[TYPE]||[]).filter(function(f){return f[0]===fk})[0];if(fl){$("mMsg").innerHTML='<span class="err">Невалидна стойност в поле „'+esc(fl[1])+'“.</span>';return}
+    upload(TYPE,it).then(function(j){use(TYPE,j.item);m.hidden=true;addLocal(TYPE,j.item);load()}).catch(function(e){var fk=(/bad field: (\w+)/.exec(e.message)||[])[1],fl=fk&&(FORMS[TYPE]||[]).filter(function(f){return f[0]===fk})[0];if(fl){$("mMsg").innerHTML='<span class="err">Невалидна стойност в поле „'+esc(fl[1])+'“.</span>';return}
       $("mMsg").innerHTML='<span class="err">Грешка: '+esc(e.message)+'. Провери задължителните полета: '+{pan:"модел, мощност и размери",ond:"модел и мощност AC",tbl:"име, панели по височина и по дължина",tr:"модел и kVA"}[TYPE]+'.</span>'})};
 };
 setType(TYPE);load();

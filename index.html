@@ -5483,7 +5483,7 @@ function libMsg(m){
     P.tbl=it.model||"";writePrm();renderPoly();toast("Избрана маса: "+P.tbl,3000);
   }else if(m.type==="tr"){
     S.elec.tr={model:nm,kva:+it.kva,hv:+it.hv||null,lv:+it.lv||null,p0:+it.p0||0,pk:+it.pk||0,uk:+it.uk||6};S.elec.tpKVA=+it.kva;if(+it.w)S.elec.tpW=+it.w;if(+it.l)S.elec.tpL=+it.l;
-    buildForm("fTp",SPEC_TP);applyVis();toast("Избран трафопост: "+nm,3000);
+    if([6,10,20,22,33,35].indexOf(+it.hv)>=0)S.ss.mv=+it.hv;buildForm("fTp",SPEC_TP);applyVis();try{renderCables()}catch(_){trInfo()}toast("Избран трафопост: "+nm,3000);
   }
   save();schedule(true);renderInvInfo();
 }
