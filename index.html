@@ -4545,6 +4545,7 @@ function bessFill(cen,mLat,mLng,rect,inPlots,info){
     var B=tplBlock(t),a=(t.ang||0)*PI/180,cs=Math.cos(a),sn=Math.sin(a);
     function toXY(ll){var u=(ll[1]-cen[1])*mLng,v=(ll[0]-cen[0])*mLat;return[u*cs-v*sn,u*sn+v*cs]}
     var P=plot.map(toXY),ZN=S.zones.filter(function(z){return z.length>=3}).map(function(z){return z.map(toXY)});
+    (S.subs||[]).forEach(function(sb,k){if(k!==S.subIdx&&sb.state)(sb.state.plots||[]).forEach(function(q){ZN.push(q.map(toXY))})});
     function pin(r,x,y){var c2=false;for(var i=0,j=r.length-1;i<r.length;j=i++){var A=r[i],B2=r[j];if((A[1]>y)!==(B2[1]>y)&&x<(B2[0]-A[0])*(y-A[1])/(B2[1]-A[1])+A[0])c2=!c2}return c2}
     function boxOK(ex,poly){var pts=[[ex[0],ex[2]],[ex[1],ex[2]],[ex[1],ex[3]],[ex[0],ex[3]],[(ex[0]+ex[1])/2,ex[2]],[(ex[0]+ex[1])/2,ex[3]],[ex[0],(ex[2]+ex[3])/2],[ex[1],(ex[2]+ex[3])/2]];
       for(var k=0;k<pts.length;k++)if(!pin(poly,pts[k][0],pts[k][1]))return false;for(var k2=0;k2<poly.length;k2++){var q=poly[k2];if(q[0]>ex[0]&&q[0]<ex[1]&&q[1]>ex[2]&&q[1]<ex[3])return false}return true}
@@ -4600,7 +4601,9 @@ function bessFill(cen,mLat,mLng,rect,inPlots,info){
   /* пътищата се изрязват по площта */
   if(RR.length){
     var rp=RR.map(function(r){var q=r.map(function(z){return[z[1],z[0]]});q.push(q[0]);return[q]}),pl=S.plots.map(function(p){var q=p.map(function(z){return[z[1],z[0]]});q.push(q[0]);return[q]}),res=null;
-    try{res=polygonClipping.intersection(polygonClipping.union.apply(null,rp),polygonClipping.union.apply(null,pl))}catch(e){res=null}
+    var ob=S.zones.filter(function(z){return z.length>=3});(S.subs||[]).forEach(function(sb,k){if(k!==S.subIdx&&sb.state)(sb.state.plots||[]).forEach(function(q){ob.push(q)})});
+    try{res=polygonClipping.intersection(polygonClipping.union.apply(null,rp),polygonClipping.union.apply(null,pl));
+      if(res&&ob.length)res=polygonClipping.difference(res,polygonClipping.union.apply(null,ob.map(function(p){var q=p.map(function(z){return[z[1],z[0]]});q.push(q[0]);return[q]})))}catch(e){res=null}
     if(res){res.forEach(function(pg){L.polygon(pg.map(function(r){return r.map(function(z){return[z[1],z[0]]})}),RS).addTo(infraOnly);var A=0;pg.forEach(function(r,k){var a2=0;for(var i=0;i<r.length-1;i++){a2+=(r[i][0]*mLng)*(r[i+1][1]*mLat)-(r[i+1][0]*mLng)*(r[i][1]*mLat)}A+=(k?-1:1)*Math.abs(a2)/2});road+=A})}
     else RR.forEach(function(r){L.polygon(r,RS).addTo(infraOnly)});
     var tr0=btpls()[0];road=road/Math.max(1,(tr0&&tr0.road)||4);
@@ -4766,6 +4769,96 @@ function infraUI(){
   if(!S.bessOn&&S.tab==="bess")setTab("site");
   if(on){infraForm();bessUI()}else infraClear();
   ssSelUI();try{stepUI()}catch(_){}
+}
+
+/* ---------- отчет за всички подобекти ---------- */
+var SUBC=["#ffb703","#22d3ee","#a3e635","#f472b6","#a78bfa","#fb923c","#34d399","#60a5fa"];
+function subShapes(){
+  /* фигурите на текущия подобект за общата карта */
+  var o={plots:S.plots.map(function(p){return p.slice()}),zones:S.zones.slice(),polys:[],lines:[]};
+  if(S.noPV){if(infraOnly)infraOnly.eachLayer(function(l){if(l instanceof L.Polygon){var ll=l.getLatLngs();ll=Array.isArray(ll[0])?ll:[ll];ll.forEach(function(r){if(r.length&&r[0].lat!=null)o.polys.push({r:r.map(function(q){return[q.lat,q.lng]}),c:l.options.fillColor||l.options.color,a:l.options.fillOpacity})})}})}
+  else if(last&&last.plan){var ctx=last.ctx,LL=function(p){return[ctx.lat0+p.y/ctx.mLat,ctx.lng0+p.x/ctx.mLng]};
+    var col=last.plan.mode==="track"?"#19a974":(last.plan.mode==="ew"?"#a855f7":"#2f6bff");
+    (last.plan.rings||[]).forEach(function(r){o.polys.push({r:r,c:col,a:.75})});
+    var f=last.plan.infra;if(f){f.roads.forEach(function(r){o.lines.push([LL(r.a),LL(r.b)])})}}
+  return o;
+}
+function drawShapesMap(list,cb){
+  var all=[];list.forEach(function(s){s.plots.forEach(function(p){all=all.concat(p)})});
+  if(!all.length){cb(null,false);return}
+  var la=0,ln=0;all.forEach(function(q){la+=q[0];ln+=q[1]});la/=all.length;ln/=all.length;
+  var mLat=111194.9,mLng=mLat*Math.cos(la*PI/180),ctx={lat0:la,lng0:ln,mLat:mLat,mLng:mLng};
+  var mnx=1e9,mxx=-1e9,mny=1e9,mxy=-1e9;all.forEach(function(q){var x=(q[1]-ln)*mLng,y=(q[0]-la)*mLat;mnx=Math.min(mnx,x);mxx=Math.max(mxx,x);mny=Math.min(mny,y);mxy=Math.max(mxy,y)});
+  var ox=(mnx+mxx)/2,oy=(mny+mxy)/2,half=Math.max(30,Math.max(mxx-mnx,mxy-mny)/2*1.15);
+  loadSatellite(ctx,ox,oy,half,function(r){
+    var cv,b;if(r){cv=r.canvas;b=r.b}else{cv=document.createElement("canvas");cv.width=1200;cv.height=1200;var g0=cv.getContext("2d");g0.fillStyle="#1d2733";g0.fillRect(0,0,1200,1200);b={w:ln+(ox-half)/mLng,e:ln+(ox+half)/mLng,s:la+(oy-half)/mLat,n:la+(oy+half)/mLat}}
+    var W2=cv.width,H2=cv.height,g=cv.getContext("2d"),lw=Math.max(1,W2/700);
+    function my(lat){var r2=lat*PI/180;return(1-Math.log(Math.tan(r2)+1/Math.cos(r2))/PI)/2}
+    function P(q){return[(q[1]-b.w)/(b.e-b.w)*W2,(my(q[0])-my(b.n))/(my(b.s)-my(b.n))*H2]}
+    function path(ring,close){ring.forEach(function(q,i){var p=P(q);i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1])});if(close)g.closePath()}
+    list.forEach(function(s,si){
+      s.polys.forEach(function(p){g.globalAlpha=Math.max(.35,Math.min(1,p.a==null?.7:p.a));g.fillStyle=p.c||"#888";g.beginPath();path(p.r,true);g.fill()});g.globalAlpha=1;
+      g.strokeStyle="#e0b26b";g.lineWidth=lw*2;s.lines.forEach(function(l){g.beginPath();path(l,false);g.stroke()});
+      g.strokeStyle="#ff4d4d";g.fillStyle="rgba(255,77,77,.3)";g.lineWidth=lw*1.2;s.zones.forEach(function(p){if(p.length>2){g.beginPath();path(p,true);g.fill();g.stroke()}});
+      g.strokeStyle=s.col||"#ffb703";g.lineWidth=lw*2;s.plots.forEach(function(p){g.beginPath();path(p,true);g.stroke()});
+      if(s.name&&s.plots.length){var cx=0,cy=0,n=0;s.plots[0].forEach(function(q){var p=P(q);cx+=p[0];cy+=p[1];n++});cx/=n;cy/=n;
+        g.font="bold "+Math.round(lw*11)+"px sans-serif";g.textAlign="center";g.textBaseline="middle";var tw=g.measureText(s.name).width+lw*10;
+        g.fillStyle=s.col||"#ffb703";g.fillRect(cx-tw/2,cy-lw*9,tw,lw*18);g.fillStyle="#111";g.fillText(s.name,cx,cy)}
+    });
+    cb(cv,!!r);
+  });
+}
+var rptSubs=null;
+function collectSubs(done){
+  var start=S.subIdx,i=0,out=[];calcForce=true;
+  toast("Отчет: обхождам подобектите…",6000);
+  function next(){
+    if(i>=S.subs.length){subSwitch(start);var t1=Date.now();(function w(){var r=S.subs[start].res;if(r&&r.t>t1||Date.now()-t1>40000){calcForce=false;done(out)}else setTimeout(w,300)})();return}
+    var t0=Date.now();subSwitch(i);
+    (function wait(){var r=S.subs[i].res;if(r&&r.t>t0&&r.annual!=null||Date.now()-t0>40000){setTimeout(grab,300)}else setTimeout(wait,400)})();
+  }
+  function grab(){
+    var sb=S.subs[i],sh=subShapes(),item={i:i,name:sb.name,kind:subKindOf(),res:sb.res,shapes:sh,info:$("infraOut")?$("infraOut").innerText:"",html:null,img:null};
+    sh.name=sb.name;sh.col=SUBC[i%SUBC.length];
+    function fin(){out.push(item);i++;setTimeout(next,100)}
+    if(!S.noPV&&last){
+      var h="";try{h=reportHTML(true)}catch(e){h=""}
+      var a=h.indexOf("Обект и разположение</h2>"),b=h.indexOf("Финансов анализ</h2>");
+      if(a>0&&b>a){item.html=h.slice(h.lastIndexOf("<section",a),h.lastIndexOf("<section",b))}
+      rptMap(function(cv){try{item.img=cv.toDataURL("image/jpeg",.82)}catch(e){}fin()});
+    }else{
+      var s2={plots:sh.plots,zones:sh.zones,polys:sh.polys,lines:sh.lines};
+      drawShapesMap([s2],function(cv){if(cv)try{item.img=cv.toDataURL("image/jpeg",.82)}catch(e){}fin()});
+    }
+  }
+  next();
+}
+function subsReport(h,data){
+  /* заменя техническата част на текущия подобект с общ раздел + раздели за всеки подобект */
+  var a=h.indexOf("Обект и разположение</h2>"),b=h.indexOf("Финансов анализ</h2>");
+  if(a<0||b<a)return h;
+  a=h.lastIndexOf("<section",a);b=h.lastIndexOf("<section",b);
+  var t=subTotals(),KN={fixed:"Фиксирана, юг",ew:"Изток–запад",track:"Тракер",bess:"BESS",empty:"Празен",roof:"Покрив"};
+  var mid='<section class="rpage"><h2 class="pb"><i>1</i>Обект и разположение – всички подобекти</h2>'+subTableHTML(true)+
+    (t.bessMWh?'<p class="rn">BESS общо: '+nf(t.bessMW,1)+' MW / '+nf(t.bessMWh,0)+' MWh.</p>':'')+
+    '<div id="rmap"></div><p class="rn">Цветни контури: подобекти с имената им. Сини/зелени/лилави: панели; оранжево: батерийни контейнери; синьо: PCS; сиво/жълто: пътища; червено: ПС и забранени зони.</p></section>';
+  data.forEach(function(d){
+    mid+='<section class="rpage"><h2 class="pb"><i>1</i>Подобект „'+esc(d.name)+'“</h2><p class="rn">Вид: '+esc(KN[d.kind]||d.kind)+
+      (d.res&&d.res.kwp?' · '+nf(d.res.kwp/1000,3)+' MWp · '+nf((d.res.annual||0)/1000,0)+' MWh/г · '+nf(d.res.spec||0,0)+' kWh/kWp':'')+'</p>';
+    if(d.html){
+      var x=d.html.replace(/<div id="rmap"><\/div>/,d.img?'<img src="'+d.img+'" style="width:100%" alt="Разположение">':'')
+        .replace(/<h3>\d+\.\d+ ([^<]*)<\/h3>/g,"<h4>$1</h4>").replace(/<h2 class="pb"><i>\d+<\/i>([^<]*)<\/h2>/g,"<h3>$1</h3>")
+        .replace(/<section class="rpage">/g,"").replace(/<\/section>/g,"").replace(/id="r[a-z0-9]+"/g,"");
+      mid+=x+'</section>';
+    }else{
+      mid+=(d.info?'<ul class="rn">'+d.info.split("\n").filter(Boolean).map(function(l){return"<li>"+esc(l)+"</li>"}).join("")+'</ul>':'')+
+        (d.img?'<img src="'+d.img+'" style="width:100%" alt="Разположение">':'')+'</section>';
+    }
+  });
+  h=h.slice(0,a)+mid+h.slice(b);
+  /* преномериране на разделите */
+  var n=0;h=h.replace(/<h2 class="pb"><i>(\d+)<\/i>|<h3>(\d+)\.(\d+) /g,function(m,a1,b1,c1){if(a1!=null){n++;return'<h2 class="pb"><i>'+n+'</i>'}return"<h3>"+n+"."+c1+" "});
+  return h;
 }
 
 function refreshYield(){
@@ -5869,6 +5962,19 @@ function rectNearSeg(e,x0,y0,x1,y1,hw){
   [[e[0],e[1]],[e[2],e[3]]].forEach(function(p){var dx=Math.max(x0-p[0],0,p[0]-x1),dy=Math.max(y0-p[1],0,p[1]-y1);dm=Math.min(dm,Math.hypot(dx,dy))});
   return dm<hw;
 }
+function roadObstacles(ctx){
+  var o=(ctx.zones||[]).slice();
+  (S.subs||[]).forEach(function(sb,i){if(i===S.subIdx||!sb.state)return;(sb.state.plots||[]).forEach(function(p){o.push(p.map(function(q){return{x:(q[1]-ctx.lng0)*ctx.mLng,y:(q[0]-ctx.lat0)*ctx.mLat}}))})});
+  return o.map(function(r){return r.map(function(q){return q.x!=null?q:{x:q[0],y:q[1]}})});
+}
+function roadSplit(a,b,obst){
+  var L2=Math.hypot(b.x-a.x,b.y-a.y),n=Math.max(1,Math.ceil(L2/1.5)),out=[],st=null,prev=null;
+  for(var k=0;k<=n;k++){var t=k/n,p={x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t},bad=false;
+    for(var z=0;z<obst.length&&!bad;z++)if(pipXY(obst[z],p.x,p.y))bad=true;
+    if(!bad){if(!st)st=p;prev=p}else if(st){if(prev!==st)out.push([st,prev]);st=null}}
+  if(st&&prev!==st)out.push([st,prev]);
+  return out;
+}
 function infraPlot(ctx,pts,rects,o){
   var R=S.roads,prm=S.prm,inv=curInv(),c=o.c,s=o.s,i,j;
   function xy(u,v){return{x:u*c-v*s,y:u*s+v*c}}
@@ -5961,6 +6067,8 @@ function infraPlot(ctx,pts,rects,o){
   var lenRoads=0;
   roads.forEach(function(r){lenRoads+=r.len});
   if(perim)for(i=0;i<perim.length;i++){var a2=perim[i],b2=perim[(i+1)%perim.length];lenRoads+=Math.hypot(b2.x-a2.x,b2.y-a2.y)}
+  var OB1=roadObstacles(ctx);
+  if(OB1.length){var nr1=[];lenRoads=0;roads.forEach(function(r){roadSplit(r.a,r.b,OB1).forEach(function(sg){var o2=Object.assign({},r,{a:sg[0],b:sg[1],len:Math.hypot(sg[1].x-sg[0].x,sg[1].y-sg[0].y)});lenRoads+=o2.len;nr1.push(o2)})});roads=nr1}
   return{rects:rects,roads:roads,perim:perim,tps:tps,nTP:nTP,tpK:tpK,central:central,lenRoads:lenRoads,hw:hw};
 }
 function utilSS(){return S.sys==="utility"&&S.ss&&S.ss.on}
@@ -6039,7 +6147,8 @@ function buildInfra(ctx,rects,o){
   function addSeg(a,b){if(dpt(a,b)<0.5)return;var s={a:{x:a.x,y:a.y},b:{x:b.x,y:b.y}};spurs.push(s);main.push(s)}
   /* вътрешен контур на оградата за пътища покрай нея */
   var RINGS=ctx.plots.map(function(pts){return offsetPoly(pts,S.prm.margin+S.roads.width/2)||null});
-  function inAny(p){for(var q=0;q<ctx.plots.length;q++)if(pipXY(ctx.plots[q],p.x,p.y))return true;return false}
+  var OBST=roadObstacles(ctx);
+  function inAny(p){for(var z=0;z<OBST.length;z++)if(pipXY(OBST[z],p.x,p.y))return false;for(var q=0;q<ctx.plots.length;q++)if(pipXY(ctx.plots[q],p.x,p.y))return true;return false}
   function segInside(a,b){var n=Math.max(2,Math.ceil(dpt(a,b)/4));for(var q=0;q<=n;q++){var t=q/n;if(!inAny({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t}))return false}return true}
   function onRing(rg,p){var best=null;for(var e=0;e<rg.length;e++){var a=rg[e],b=rg[(e+1)%rg.length],q=near(p,a,b),d=dpt(p,q);if(!best||d<best.d)best={d:d,e:e,q:q}}return best}
   function ringWay(rg,A,B){
@@ -6115,6 +6224,8 @@ function buildInfra(ctx,rects,o){
     inT[bj]=true;tot+=bd;
     for(j=0;j<nodes.length;j++)if(!inT[j]){var dd=Math.hypot(nodes[j].x-nodes[bj].x,nodes[j].y-nodes[bj].y);if(dd<dist[j])dist[j]=dd}
   }
+  /* пътищата не минават през забранени зони и през други подобекти */
+  if(OBST.length){var nr=[];lenRoads=0;roads.forEach(function(r){roadSplit(r.a,r.b,OBST).forEach(function(sg){var o2=Object.assign({},r,{a:sg[0],b:sg[1],len:dpt(sg[0],sg[1])});lenRoads+=o2.len;nr.push(o2)})});roads=nr}
   return{ss:ssO,rects:keep,roads:roads,perims:perims,tps:tps,poi:poi,gates:gates,nTP:nTP,tpK:tpK,central:central,lenRoads:lenRoads,lenMV:tot*1.15};
 }
 var infraGroup=null;
@@ -6736,7 +6847,7 @@ function reportHTML(mapOk){
   var names=["Яну","Фев","Мар","Апр","Май","Юни","Юли","Авг","Сеп","Окт","Ное","Дек"];
   function monSVG(){var mx=Math.max.apply(null,mon),s='<svg viewBox="0 0 360 120" class="rsvg">';mon.forEach(function(v,i){var bh=v/mx*80,x=i*30+4;s+='<rect x="'+x+'" y="'+(95-bh)+'" width="22" height="'+bh+'" fill="#0b5cad"/><text x="'+(x+11)+'" y="'+(91-bh)+'" font-size="7" text-anchor="middle" fill="#333">'+nf(v,v<100?1:0)+'</text><text x="'+(x+11)+'" y="108" font-size="8" text-anchor="middle" fill="#555">'+names[i]+'</text>'});return s+'</svg>'}
   if(mon)h+='<div class="rcols"><div><h4>Добив по месеци, MWh</h4>'+monSVG()+'</div><div><h4>Основни загуби</h4>'+(t?treeTable(t,true):"")+'</div></div>';
-  if(S.subs&&S.subs.length>1)h+='<h4>Подобекти</h4>'+subTableHTML(true)+'<p class="rn">Техническата част по-долу описва подобект „'+esc(S.subs[S.subIdx].name)+'“. Финансовият анализ е за целия проект.</p>';
+  if(S.subs&&S.subs.length>1)h+='<h4>Подобекти</h4>'+subTableHTML(true);
   h+='<p class="rn">Оценката е предварителна и служи за избор на вариант. Всички входни данни и допускания са описани в техническата част.</p></section>';
   /* ===== техническа част ===== */
   h+='<section class="rpage">'+H("Обект и разположение");
@@ -6876,7 +6987,14 @@ function rptPrep(cb){
   renderHorizon();(function w(n){if(HZ.d||n>40)one();else setTimeout(function(){w(n+1)},200)})(0);
 }
 function openReport(){
-  if(!last){alert("Първо начертай площ.");return}
+  if(S.subs&&S.subs.length>1&&!rptSubs){collectSubs(function(d){
+    function go(){rptSubs=d;try{openReport()}finally{rptSubs=null}}
+    if(!S.noPV&&last)return go();
+    var pv=d.filter(function(x){return x.kind!=="bess"&&x.kind!=="empty"})[0];if(!pv){alert("Няма PV подобект за отчета.");return}
+    var t0=Date.now();calcForce=true;subSwitch(pv.i);(function w(){var r=S.subs[pv.i].res;if(r&&r.t>t0||Date.now()-t0>40000){calcForce=false;setTimeout(go,300)}else setTimeout(w,300)})();
+  });return}
+  var RS=rptSubs;
+  if(!last){alert(RS?"Отвори PV подобект, за да направиш отчета.":"Първо начертай площ.");return}
   var R=$("report");
   $("msg").className="note";$("msg").textContent="Подготвям отчета…";toast("Подготвям отчета: карта, релеф, хоризонт, 3D…",6000);
   recalcFin();
@@ -6885,8 +7003,9 @@ function openReport(){
       $("msg").textContent="";
       R.hidden=false;
       $("rbody").innerHTML='<p>Подготвям отчета…</p>';
-      rptMap(function(cv,ok){
-        $("rbody").innerHTML=reportHTML(ok);
+      (RS?function(cb){drawShapesMap(RS.map(function(d){return d.shapes}),function(cv,ok){if(!cv){cv=document.createElement("canvas");cv.width=10;cv.height=10}cb(cv,ok)})}:rptMap)(function(cv,ok){
+        var hh=reportHTML(ok);if(RS)hh=subsReport(hh,RS);
+        $("rbody").innerHTML=hh;
         cv.style.width="100%";cv.style.height="auto";
         $("rmap").appendChild(cv);
         if($("rtc"))rptTerrMaps(function(c1,c2){if(c1){$("rtc").appendChild(c1);$("rts").appendChild(c2)}else{$("rtc").innerHTML=$("rts").innerHTML='<p class="rn">Релефът не е зареден.</p>'}});
