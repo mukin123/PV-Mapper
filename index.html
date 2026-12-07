@@ -4484,7 +4484,7 @@ function subRecalcAll(){
 }
 
 /* ---------- подобект без панели: ПС и BESS ---------- */
-var BESS_DEF={on:true,mw:50,mwh:200,cmwh:5.016,cw:6.058,cl:2.438,pcsN:2,gap:3,aisle:6,margin:5,ang:0};
+var BESS_DEF={fill:"fill",on:true,mw:50,mwh:200,cmwh:5.016,cw:6.058,cl:2.438,pcsN:2,gap:3,aisle:6,margin:5,ang:0};
 var SSI_DEF={w:60,l:45};
 function bessP(){return Object.assign({},BESS_DEF,S.bess||{})}
 var infraOnly=null;
@@ -4517,8 +4517,48 @@ function calcInfra(final){
   if(S.plots.length){if(S.bessPos&&!inPlots(S.bessPos))S.bessPos=null;if(S.ssPos&&!inPlots(S.ssPos))S.ssPos=null}
   var ssW=+S.ss.w||SSI_DEF.w;
   if(!S.bessPos)S.bessPos=[cen[0],cen[1]-(S.ss.on?(ssW+10)/2/mLng:0)];
+  if(!S.ssPos&&b.fill!=="block"&&S.plots.length){
+    /* ПС по подразбиране: точка в площта, където ПС се събира, най-близо до центъра */
+    var sw0=(+S.ss.w||SSI_DEF.w)/2+5,sl0=(+S.ss.l||SSI_DEF.l)/2+5,best=null,bd=1e18,la0=1e9,la1=-1e9,ln0=1e9,ln1=-1e9;
+    S.plots.forEach(function(p){p.forEach(function(q){la0=Math.min(la0,q[0]);la1=Math.max(la1,q[0]);ln0=Math.min(ln0,q[1]);ln1=Math.max(ln1,q[1])})});
+    for(var gi=0;gi<=40;gi++)for(var gj=0;gj<=40;gj++){var pt=[la0+(la1-la0)*gi/40,ln0+(ln1-ln0)*gj/40],dl=sl0/mLat,dg=sw0/mLng;
+      if(inPlots(pt)&&inPlots([pt[0]-dl,pt[1]-dg])&&inPlots([pt[0]-dl,pt[1]+dg])&&inPlots([pt[0]+dl,pt[1]-dg])&&inPlots([pt[0]+dl,pt[1]+dg])){var d=Math.pow((pt[0]-cen[0])*mLat,2)+Math.pow((pt[1]-cen[1])*mLng,2);if(d<bd){bd=d;best=pt}}}
+    if(best)S.ssPos=best;
+  }
   if(!S.ssPos)S.ssPos=[cen[0],cen[1]+(b.on?(L0.W+10)/2/mLng:0)];
-  if(b.on){
+  var fillM=b.fill!=="block"&&S.plots.length;
+  if(b.on&&fillM){
+    /* запълване на свободната площ: блокове (контейнери + PCS) в мрежа, извън ПС и забранени зони, най-близо до ПС */
+    var a=b.ang*PI/180,cs=Math.cos(a),sn=Math.sin(a);
+    function toXY(ll){var u=(ll[1]-cen[1])*mLng,v=(ll[0]-cen[0])*mLat;return[u*cs-v*sn,u*sn+v*cs]}
+    var PL=S.plots.map(function(p){return p.map(toXY)}),ZN=S.zones.filter(function(z){return z.length>=3}).map(function(z){return z.map(toXY)});
+    function pin(r,x,y){var c2=false;for(var i=0,j=r.length-1;i<r.length;j=i++){var A=r[i],B2=r[j];if((A[1]>y)!==(B2[1]>y)&&x<(B2[0]-A[0])*(y-A[1])/(B2[1]-A[1])+A[0])c2=!c2}return c2}
+    var pn=Math.max(1,Math.round(b.pcsN)),bw=(pn+1)*b.cw+pn*b.gap,bh=b.cl,m=b.margin,N=L0.N,Bn=Math.ceil(N/pn);
+    var sx=null;if(S.ss.on){var sc=toXY(S.ssPos),sw2=(+S.ss.w||SSI_DEF.w)/2,sl2=(+S.ss.l||SSI_DEF.l)/2;sx=[sc[0]-sw2-m,sc[0]+sw2+m,sc[1]-sl2-m,sc[1]+sl2+m]}
+    var ref=sx?[(sx[0]+sx[1])/2,(sx[2]+sx[3])/2]:[0,0],slots=[];
+    PL.forEach(function(r){
+      var x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;r.forEach(function(q){x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);y0=Math.min(y0,q[1]);y1=Math.max(y1,q[1])});
+      for(var y=y0+m;y+bh+m<=y1;y+=bh+b.aisle)for(var x=x0+m;x+bw+m<=x1;x+=bw+b.aisle){
+        var ex=[x-m,x+bw+m,y-m,y+bh+m],ok=true;
+        var pts=[[ex[0],ex[2]],[ex[1],ex[2]],[ex[1],ex[3]],[ex[0],ex[3]],[(ex[0]+ex[1])/2,ex[2]],[(ex[0]+ex[1])/2,ex[3]],[ex[0],(ex[2]+ex[3])/2],[ex[1],(ex[2]+ex[3])/2]];
+        for(var k=0;k<pts.length&&ok;k++)if(!pin(r,pts[k][0],pts[k][1]))ok=false;
+        if(ok)for(var k2=0;k2<r.length&&ok;k2++){var q=r[k2];if(q[0]>ex[0]&&q[0]<ex[1]&&q[1]>ex[2]&&q[1]<ex[3])ok=false}
+        if(ok&&sx&&!(ex[1]<=sx[0]||ex[0]>=sx[1]||ex[3]<=sx[2]||ex[2]>=sx[3]))ok=false;
+        if(ok)ZN.forEach(function(z){if(!ok)return;for(var k3=0;k3<4;k3++)if(pin(z,pts[k3][0],pts[k3][1])){ok=false;return}if(pin(z,(ex[0]+ex[1])/2,(ex[2]+ex[3])/2)){ok=false;return}z.forEach(function(q){if(q[0]>ex[0]&&q[0]<ex[1]&&q[1]>ex[2]&&q[1]<ex[3])ok=false})});
+        if(ok)slots.push([x,y,Math.hypot(x+bw/2-ref[0],y+bh/2-ref[1])]);
+      }
+    });
+    slots.sort(function(p,q){return p[2]-q[2]});
+    if(!(b.mwh>0)){Bn=slots.length;N=Bn*pn}
+    var put=Math.min(Bn,slots.length),left=N,placed=0;
+    for(var bi=0;bi<put;bi++){var sl=slots[bi],nc=Math.min(pn,left);left-=nc;placed+=nc;
+      for(var j=0;j<=nc;j++){var xx=sl[0]+j*(b.cw+b.gap),pc=j===nc;
+        L.polygon(rect(cen,xx,sl[1],b.cw,b.cl,b.ang),{color:pc?"#0ea5e9":"#f59e0b",weight:1,fillColor:pc?"#0ea5e9":"#f59e0b",fillOpacity:.75,interactive:false}).addTo(infraOnly)}}
+    var used=put*(bw+b.aisle)*(bh+b.aisle);
+    info.push("BESS: "+nf(placed)+" контейнера × "+nf(b.cmwh,2)+" MWh = "+nf(placed*b.cmwh,1)+" MWh · "+nf(put)+" PCS/СН станции · заета площ ≈ "+nf(used/1e4,2)+" ха");
+    if(placed<N)info.push("⚠ Място има за "+nf(placed)+" от "+nf(N)+" контейнера ("+nf(placed*b.cmwh,0)+" от "+nf(b.mwh,0)+" MWh). Намали отстоянията, смени ориентацията или увеличи площта.");
+    L0.N=placed;L0.P=put;
+  }else if(b.on){
     var yard=rect(S.bessPos,-L0.W/2,-L0.H/2,L0.W,L0.H,b.ang);
     L.polygon(yard,{color:"#f59e0b",weight:2,dashArray:"6 4",fillOpacity:.05,interactive:false}).addTo(infraOnly);
     L0.items.forEach(function(it){var r=rect(S.bessPos,it.x,it.y,it.w,it.h,b.ang);r.forEach(function(q){if(!inPlots(q))out++});
@@ -4526,7 +4566,7 @@ function calcInfra(final){
     yard.forEach(function(q){if(!inPlots(q))out++});
     var bm=L.marker(S.bessPos,{draggable:true,icon:L.divIcon({className:"poim",html:"BESS",iconSize:[44,22],iconAnchor:[22,11]})}).addTo(infraOnly);
     bm.on("dragend",function(){var p=bm.getLatLng();S.bessPos=[p.lat,p.lng];save();calcInfra(true)});
-    info.push("BESS: "+nf(L0.N)+" контейнера × "+nf(b.cmwh,2)+" MWh = "+nf(L0.N*b.cmwh,1)+" MWh · "+nf(L0.P)+" PCS/СН станции · двор "+nf(L0.W,0)+" × "+nf(L0.H,0)+" m ("+nf(L0.W*L0.H/1e4,2)+" ха)");
+    info.push("BESS (компактен двор): "+nf(L0.N)+" контейнера × "+nf(b.cmwh,2)+" MWh = "+nf(L0.N*b.cmwh,1)+" MWh · "+nf(L0.P)+" PCS/СН станции · двор "+nf(L0.W,0)+" × "+nf(L0.H,0)+" m ("+nf(L0.W*L0.H/1e4,2)+" ха)");
   }
   var M=ssiMVA();
   if(S.ss.on){
@@ -4539,7 +4579,7 @@ function calcInfra(final){
   }
   if(out)info.push("⚠ Част от съоръженията е извън площта или в забранена зона – премести ги (влачи етикета) или смени ориентацията.");
   if($("infraOut"))$("infraOut").innerHTML=info.map(function(t){return"<div>"+esc(t)+"</div>"}).join("");
-  $("kpiTxt").textContent="Без панели · "+[b.on?"BESS "+nf(b.mw)+" MW / "+nf(b.mwh)+" MWh":"",S.ss.on?"ПС "+nf(M.n*M.mva)+" MVA":""].filter(Boolean).join(" · ");
+  $("kpiTxt").textContent="Без панели · "+[b.on?"BESS "+nf(b.mw)+" MW / "+nf(L0.N*b.cmwh,0)+" MWh":"",S.ss.on?"ПС "+nf(M.n*M.mva)+" MVA":""].filter(Boolean).join(" · ");
   try{renderShapeList()}catch(_){}
   if(final&&S.subs&&S.subs.length){
     S.subs[S.subIdx].res={t:Date.now(),infra:true,kwp:0,annual:0,spec:null,acKW:0,nInv:0,count:0,area:c?c.area:0,mode:"ПС / BESS",panel:"—",inv:"—",nTP:0,
@@ -4550,16 +4590,17 @@ function calcInfra(final){
 function infraClear(){if(infraOnly){map.removeLayer(infraOnly);infraOnly=null}}
 function infraForm(){
   var box=$("infraForm");if(!box)return;var b=bessP();
-  function f(id,lab,v,step,obj){return'<label>'+lab+'<input type="number" step="'+(step||"any")+'" data-o="'+obj+'" data-k="'+id+'" value="'+v+'"></label>'}
+  function f(id,lab,v,step,obj){if(id==="fill")return'<label>Разполагане<select data-o="b" data-k="fill"><option value="fill"'+(v!=="block"?" selected":"")+'>Запълни свободната площ</option><option value="block"'+(v==="block"?" selected":"")+'>Компактен двор (влачи на картата)</option></select></label>';return'<label>'+lab+'<input type="number" step="'+(step||"any")+'" data-o="'+obj+'" data-k="'+id+'" value="'+v+'"></label>'}
   box.innerHTML='<label class="chk"><input type="checkbox" id="ifSs"'+(S.ss.on?" checked":"")+'> Подстанция СН/ВН за целия проект</label>'+
     '<div class="grid2">'+f("mva","MVA на трансформатор (0 = авто)",S.ss.mva||0,1,"ss")+f("nTr","Брой трансформатори (0 = авто)",S.ss.nTr||0,1,"ss")+f("w","Ширина ПС (m)",S.ss.w||SSI_DEF.w,1,"ss")+f("l","Дължина ПС (m)",S.ss.l||SSI_DEF.l,1,"ss")+'</div>'+
     '<label class="chk" style="margin-top:8px"><input type="checkbox" id="ifBess"'+(b.on?" checked":"")+'> BESS</label>'+
-    '<div class="grid2">'+f("mw","Мощност (MW)",b.mw,1,"b")+f("mwh","Енергия (MWh)",b.mwh,1,"b")+f("cmwh","Контейнер (MWh)",b.cmwh,0.001,"b")+f("pcsN","Контейнера на PCS/СН станция",b.pcsN,1,"b")+
+    '<div class="grid2">'+f("mw","Мощност (MW)",b.mw,1,"b")+f("mwh","Енергия (MWh, 0 = колкото се събира)",b.mwh,1,"b")+f("cmwh","Контейнер (MWh)",b.cmwh,0.001,"b")+f("pcsN","Контейнера на PCS/СН станция",b.pcsN,1,"b")+
     f("cw","Дължина контейнер (m)",b.cw,0.001,"b")+f("cl","Ширина контейнер (m)",b.cl,0.001,"b")+f("gap","Разстояние между контейнери (m)",b.gap,0.5,"b")+f("aisle","Проход между редовете (m)",b.aisle,0.5,"b")+
-    f("margin","Отстъп до оградата (m)",b.margin,0.5,"b")+f("ang","Ориентация (°)",b.ang,1,"b")+'</div>'+
-    '<p class="note">Влачи етикетите „ПС“ и „BESS“ на картата, за да ги преместиш.</p>';
+    f("margin","Отстъп до граница/ПС (m)",b.margin,0.5,"b")+f("ang","Ориентация (°)",b.ang,1,"b")+f("fill","",b.fill,0,"b")+'</div>'+
+    '<p class="note">'+(b.fill==="block"?"Влачи етикетите „ПС“ и „BESS“ на картата, за да ги преместиш.":"Контейнерите запълват свободната площ, като започват от най-близо до ПС. Влачи „ПС“, за да промениш разположението.")+'</p>';
   $("ifSs").onchange=function(){S.ss.on=this.checked;if(S.ss.on&&S.subs&&S.subs.length>1){var n=0;S.subs.forEach(function(sb,i){if(i!==S.subIdx&&sb.state&&sb.state.ss&&sb.state.ss.on&&!sb.state.noPV){sb.state.ss.on=false;delete sb.res;n++}});if(n)toast("Изключих собствената ПС в "+n+" PV подобекта – те се присъединяват към тази ПС.",5000)}save();calcInfra(true)};
   $("ifBess").onchange=function(){S.bess=Object.assign(bessP(),{on:this.checked});save();calcInfra(true)};
+  Array.prototype.forEach.call(box.querySelectorAll("select[data-k]"),function(e){e.onchange=function(){S.bess=bessP();S.bess[e.dataset.k]=e.value;save();infraForm();calcInfra(true)}});
   Array.prototype.forEach.call(box.querySelectorAll("input[data-k]"),function(e){e.onchange=function(){var v=parseFloat(e.value);if(!isFinite(v))return;
     if(e.dataset.o==="ss")S.ss[e.dataset.k]=Math.max(0,v);else{S.bess=bessP();S.bess[e.dataset.k]=e.dataset.k==="ang"?v:Math.max(0,v)}save();calcInfra(true)}});
 }
