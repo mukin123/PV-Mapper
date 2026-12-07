@@ -4913,6 +4913,7 @@ function collectSubs(done){
     sh.name=sb.name;sh.col=SUBC[i%SUBC.length];
     function fin(){out.push(item);i++;setTimeout(next,100)}
     if(!S.noPV&&last){
+      var rp2=last.plan;if(rp2&&rp2.monthly&&!(parseFloat(S.prm.yover)>0))item.mon=rp2.monthly.map(function(v){return rp2.kwp*v/1000});
       var h="";try{h=reportHTML(true)}catch(e){h=""}
       var a=h.indexOf("Обект и разположение</h2>"),b=h.indexOf("Финансов анализ</h2>");
       if(a>0&&b>a){item.html=h.slice(h.lastIndexOf("<section",a),h.lastIndexOf("<section",b))}
@@ -6905,10 +6906,12 @@ function countryMapSVG(lat,lng,label){
   o+='<text x="'+(+q[0]+12)+'" y="'+(+q[1]-10)+'" font-size="13" font-weight="700" fill="#0b2a5b">'+esc(label||"Обект")+'</text></svg>';
   return o;
 }
-function reportHTML(mapOk){
+function reportHTML(mapOk,RS){
   var roof=!!last.roof,E=energyInfo(),inv=curInv(),B=S.bat,F=S.fin,ctx=last.ctx,rp=roof?last:last.plan,pan=curPanel(),LF=lastFin,EA=energyFin();
   var sysName={roof:"Покрив, собствено потребление",ground:"Земя, собствено потребление",utility:"Земя, продажба към мрежата"}[S.sys];
   var mount=roof?"Покрив със скатове":MODE_NAME[S.prm.mode];
+  var KNM={fixed:"Фиксирана, юг",ew:"Изток–запад",track:"Тракер",bess:"BESS",empty:"Празен",roof:"Покрив"};
+  if(RS){var ks=[];RS.forEach(function(d){var n=KNM[d.kind]||d.kind;if(d.kind!=="empty"&&ks.indexOf(n)<0)ks.push(n)});mount=ks.join(" + ")}
   var kwp=roof?last.kwp:last.plan.kwp,cnt=roof?last.total:last.plan.count,area=roof?last.roofA:ctx.area;
   function P(v){return kwp>=1000?nf(v/1000,2)+" MWp":nf(v,1)+" kWp"}
   function tbl(rows,cls){return'<table class="rt'+(cls?" "+cls:"")+'">'+rows.filter(Boolean).map(function(r){return"<tr><td>"+esc(r[0])+"</td><td>"+esc(r[1])+"</td></tr>"}).join("")+"</table>"}
@@ -6928,6 +6931,26 @@ function reportHTML(mapOk){
     '<div class="rmeta"><div><span>Дата</span>'+today+'</div><div><span>Координати</span>'+ctx.lat0.toFixed(5)+", "+ctx.lng0.toFixed(5)+'</div><div><span>Статус</span>Предварителна оценка</div></div></section>';
   /* ===== обобщение ===== */
   h+='<section class="rpage"><h2 class="pb"><i>—</i>Обобщение</h2>';
+  if(RS){
+    /* обобщение за целия проект: всички подобекти */
+    var T2={kwp:0,ac:0,inv:0,tp:0,area:0,ann:0,poaW:0,bmw:0,bmwh:0,bp:0,bc:0,ss:null},mon2=[0,0,0,0,0,0,0,0,0,0,0,0],hasMon=false;
+    RS.forEach(function(d){var r=d.res||{};T2.area+=r.area||0;
+      if(r.infra){T2.bmw+=r.bessMW||0;T2.bmwh+=r.bessMWh||0;T2.bc+=r.nCont||0;if(r.ssMVA)T2.ss=d;return}
+      T2.kwp+=r.kwp||0;T2.ac+=r.acKW||0;T2.inv+=r.nInv||0;T2.tp+=r.nTP||0;T2.ann+=r.annual||0;if(r.poa)T2.poaW+=(r.kwp||0)*r.poa;if(r.ssMVA&&!T2.ss)T2.ss=d;
+      if(d.mon){hasMon=true;for(var k=0;k<12;k++)mon2[k]+=d.mon[k]}});
+    var pr2=T2.poaW>0?T2.ann/T2.poaW*100:null,ssr=T2.ss&&T2.ss.res;
+    function Pk(v){return v>=1000?nf(v/1000,2)+" MWp":nf(v,1)+" kWp"}
+    h+='<div class="rcols"><div><h4>Техника – целият проект</h4>'+tbl([["Система",sysName],["Подобекти",RS.map(function(d){return d.name+" ("+(KNM[d.kind]||d.kind)+")"}).join("; ")],
+      T2.kwp?["PV мощност DC / AC",Pk(T2.kwp)+" / "+(T2.ac>=1000?nf(T2.ac/1000,2)+" MW":nf(T2.ac)+" kW")]:null,T2.inv?["Инвертори",nf(T2.inv)+" бр."]:null,T2.tp?["Трафопостове",nf(T2.tp)+" бр."]:null,
+      T2.bmwh?["BESS",nf(T2.bmw,1)+" MW / "+nf(T2.bmwh,0)+" MWh ("+nf(T2.bmw>0?T2.bmwh/T2.bmw:0,1)+" h), "+nf(T2.bc)+" контейнера"]:null,
+      ssr?["Подстанция",S.ss.mv+"/"+S.ss.hv+" kV, "+nf(ssr.ssMVA)+" MVA – в „"+T2.ss.name+"“"]:null,["Обща площ",nf(T2.area/10000,2)+" ха"]],"rsm")+
+      '</div><div><h4>Добив и икономика – целият проект</h4>'+tbl([["Годишен добив PV",nf(T2.ann/1000,1)+" MWh"],["Специфичен добив",T2.kwp?nf(T2.ann/T2.kwp,0)+" kWh/kWp":"—"],["Performance ratio (претеглен)",pr2?nf(pr2,1)+" %":"—"],
+      LF?["CAPEX",eur(LF.capex)+(T2.kwp?" ("+nf(LF.capex/(T2.kwp*1000),2)+" EUR/Wp)":"")]:null,LF?["Приход / спестяване г. 1",eur(LF.y1)]:null,LF?["IRR / NPV",(LF.irr==null?"—":nf(LF.irr*100,1)+" %")+" / "+eur(LF.npv)]:null,LF?["LCOE / откупуване",(LF.lcoe==null?"—":nf(LF.lcoe,0)+" EUR/MWh")+" / "+(LF.pay==null?"над "+LF.life+" г.":nf(LF.pay,1)+" г.")]:null],"rsm")+'</div></div>';
+    var names2=["Яну","Фев","Мар","Апр","Май","Юни","Юли","Авг","Сеп","Окт","Ное","Дек"];
+    if(hasMon){var mx2=Math.max.apply(null,mon2),sv='<svg viewBox="0 0 360 120" class="rsvg">';mon2.forEach(function(v,i){var bh=mx2>0?v/mx2*80:0,x=i*30+4;sv+='<rect x="'+x+'" y="'+(95-bh)+'" width="22" height="'+bh+'" fill="#0b5cad"/><text x="'+(x+11)+'" y="'+(91-bh)+'" font-size="7" text-anchor="middle" fill="#333">'+nf(v,v<100?1:0)+'</text><text x="'+(x+11)+'" y="108" font-size="8" text-anchor="middle" fill="#555">'+names2[i]+'</text>'});
+      h+='<div class="rcols"><div><h4>Добив по месеци – всички PV подобекти, MWh</h4>'+sv+'</svg></div><div><h4>Подобекти</h4>'+subTableHTML(true)+'</div></div>'}
+    else h+='<h4>Подобекти</h4>'+subTableHTML(true);
+  }else{
   var t=rp.tree||(roof&&last.facets[0]&&last.facets[0].tree);
   h+='<div class="rcols"><div>'+'<h4>Техника</h4>'+tbl([["Система",sysName],["Монтаж",mount],["Панели",nf(cnt)+" × "+pan.name],["Мощност DC / AC",P(kwp)+" / "+(E.acKW>=1000?nf(E.acKW/1000,2)+" MW":nf(E.acKW)+" kW")],["Инвертори",nf(E.nInv)+" × "+inv.name],
     !roof&&rp.infra&&S.sys==="utility"?["Трафопостове",rp.infra.nTP+" × "+nf(rp.infra.tpK)+" kVA"]:null,!roof&&rp.infra&&rp.infra.ss?["Подстанция",S.ss.mv+"/"+S.ss.hv+" kV, "+rp.infra.ss.nTr+" × "+nf(rp.infra.ss.mva,1)+" MVA"]:null,[roof?"Площ на скатовете":"Площ на терена",roof?nf(area)+" m²":nf(area/10000,2)+" ха"]],"rsm")+
@@ -6938,7 +6961,7 @@ function reportHTML(mapOk){
   var names=["Яну","Фев","Мар","Апр","Май","Юни","Юли","Авг","Сеп","Окт","Ное","Дек"];
   function monSVG(){var mx=Math.max.apply(null,mon),s='<svg viewBox="0 0 360 120" class="rsvg">';mon.forEach(function(v,i){var bh=v/mx*80,x=i*30+4;s+='<rect x="'+x+'" y="'+(95-bh)+'" width="22" height="'+bh+'" fill="#0b5cad"/><text x="'+(x+11)+'" y="'+(91-bh)+'" font-size="7" text-anchor="middle" fill="#333">'+nf(v,v<100?1:0)+'</text><text x="'+(x+11)+'" y="108" font-size="8" text-anchor="middle" fill="#555">'+names[i]+'</text>'});return s+'</svg>'}
   if(mon)h+='<div class="rcols"><div><h4>Добив по месеци, MWh</h4>'+monSVG()+'</div><div><h4>Основни загуби</h4>'+(t?treeTable(t,true):"")+'</div></div>';
-  if(S.subs&&S.subs.length>1)h+='<h4>Подобекти</h4>'+subTableHTML(true);
+  }
   h+='<p class="rn">Оценката е предварителна и служи за избор на вариант. Всички входни данни и допускания са описани в техническата част.</p></section>';
   /* ===== техническа част ===== */
   h+='<section class="rpage">'+H("Обект и разположение");
@@ -7095,7 +7118,7 @@ function openReport(){
       R.hidden=false;
       $("rbody").innerHTML='<p>Подготвям отчета…</p>';
       (RS?function(cb){drawShapesMap(RS.map(function(d){return d.shapes}),function(cv,ok){if(!cv){cv=document.createElement("canvas");cv.width=10;cv.height=10}cb(cv,ok)})}:rptMap)(function(cv,ok){
-        var hh=reportHTML(ok);if(RS)hh=subsReport(hh,RS);
+        var hh=reportHTML(ok,RS);if(RS)hh=subsReport(hh,RS);
         $("rbody").innerHTML=hh;
         cv.style.width="100%";cv.style.height="auto";
         $("rmap").appendChild(cv);
