@@ -1041,7 +1041,7 @@ table.rt td:first-child{width:38%;color:#445}
     <div id="map"></div>
     <div id="toolbar">
       <div id="searchbox">
-        <input id="q" type="search" placeholder="Адрес, координати или имот (10135.1504.5)" aria-label="Търсене на място" autocomplete="off">
+        <input id="q" type="search" placeholder="Адрес, координати или имот (10135.1504.5 · 000450 Дъбово)" aria-label="Търсене на място" autocomplete="off">
         <div id="results"></div>
       </div>
       <button id="btnDraw" class="tb primary" type="button">Добави петно</button>
@@ -3933,8 +3933,10 @@ function search(){
     if(Math.abs(la)<=90&&Math.abs(lo)<=180){map.setView([la,lo],18);$("results").style.display="none";return}
   }
   showResults([],"Търся…");
+  var q2=cleanPlace(q)||q;
   fetch("https://nominatim.openstreetmap.org/search?format=json&limit=6&accept-language=bg&q="+encodeURIComponent(q))
     .then(function(r){return r.json()})
+    .then(function(a){if(a.length||q2===q)return a;return fetch("https://nominatim.openstreetmap.org/search?format=json&limit=6&countrycodes=bg&accept-language=bg&q="+encodeURIComponent(q2)).then(function(r){return r.json()})})
     .then(function(a){
       if(!a.length)return showResults([],"Няма резултати.");
       showResults(a.map(function(x){return{name:x.display_name,lat:parseFloat(x.lat),lng:parseFloat(x.lon),zoom:17}}));
@@ -6156,7 +6158,55 @@ function showCadResults(fs,title){
     row.appendChild(b);row.appendChild(a);box.appendChild(row);
   });
 }
+/* номер по КВС (000450 = масив 0, имот 450), масив.имот или само имот */
+function parseNum(t){
+  var m;
+  if(/^\d{6}$/.test(t))return{m:+t.slice(0,3),i:+t.slice(3)};
+  if((m=t.match(/^(\d{1,4})\.(\d{1,5})$/)))return{m:+m[1],i:+m[2]};
+  if(/^\d{1,5}$/.test(t))return{i:+t};
+  return null;
+}
+function envOf(b){return"&geometry="+[b[0],b[1],b[2],b[3]].map(function(v){return(+v).toFixed(5)}).join(",")+"&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects"}
+function cadNumSearch(N,env,where0,label){
+  var w1=N.m!=null?"id_localid LIKE '%."+N.m+"."+N.i+"'":"id_localid LIKE '%."+N.i+"'";
+  showResults([],"Търся имот "+label+"…");
+  return cadQuery("where="+encodeURIComponent(w1)+env+"&resultRecordCount=300").then(function(fs){
+    if(fs.length||N.m==null)return{fs:fs,exact:true};
+    return cadQuery("where="+encodeURIComponent("id_localid LIKE '%."+N.i+"'")+env+"&resultRecordCount=300").then(function(f2){return{fs:f2,exact:false}});
+  }).then(function(r){
+    if(!r.fs.length){showResults([],"Няма имот с номер "+N.i+" в "+label+". В кадастралната карта старите номера по КВС често са сменени. Включи слоя „Кадастър“ и кликни върху имота, за да видиш новия му номер.");return}
+    showCadResults(r.fs,(r.exact?"Имот "+label:"Няма масив "+N.m+"; имоти №"+N.i+" в "+label+" (номерът може да е сменен)")+(r.fs.length>1?" ("+r.fs.length+")":""));
+    var bb=fBounds(r.fs);if(bb.isValid())map.fitBounds(bb,{padding:[60,60],maxZoom:18});
+    cadHighlight(r.fs);if(!map.hasLayer(cad))cad.addTo(map);
+  }).catch(function(){showResults([],"Кадастърът не отговаря. Опитай пак.")});
+}
+/* „с. Дъбово, общ. Мъглиж“ → „Дъбово, Мъглиж“ */
+function cleanPlace(q){
+  return q.replace(/(^|[\s,])(с|гр|общ|обл|община|област|село|град|кв|ж\.?к)\.?(?=[\s,]|$)/gi,"$1").replace(/\s*,\s*/g,", ").replace(/\s+/g," ").replace(/^[,\s]+|[,\s]+$/g,"").replace(/,\s*,/g,",").trim();
+}
 function cadSearch(q){
+  /* „000450 с. Дъбово, общ. Мъглиж“ или „Дъбово 68.450“ */
+  if(/[А-Яа-яA-Za-z]{3,}/.test(q)){
+    var tk=q.replace(/№/g," ").split(/[\s,;]+/).filter(Boolean),N=null,rest=[];
+    tk.forEach(function(t){var n=!N&&parseNum(t);if(n)N=n;else rest.push(t)});
+    if(!N)return false;
+    var place=cleanPlace(rest.join(" ").replace(/(^|\s)(имот|ПИ|УПИ)\.?(?=\s|$)/gi," "));
+    if(place.length<3)return false;
+    var lab=(N.m!=null?String(N.m).padStart(3,"0")+String(N.i).padStart(3,"0")+" ("+N.m+"."+N.i+")":N.i)+" в "+place;
+    showResults([],"Търся "+place+"…");
+    fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=bg&accept-language=bg&q="+encodeURIComponent(place))
+      .then(function(r){return r.json()}).then(function(a){
+        if(!a.length){showResults([],"Не намирам „"+place+"“. Опитай само името на селото и общината, например „Дъбово Мъглиж“.");return}
+        var bx=a[0].boundingbox;/* [s,n,w,e] */
+        cadNumSearch(N,envOf([bx[2],bx[0],bx[3],bx[1]]),null,lab+" ("+a[0].display_name.split(",").slice(0,2).join(",")+")");
+      }).catch(function(){showResults([],"Търсенето не отговаря.")});
+    return true;
+  }
+  if(/^\d{6}$/.test(q.trim())){
+    var b0=map.getBounds().pad(.5);
+    cadNumSearch(parseNum(q.trim()),envOf([b0.getWest(),b0.getSouth(),b0.getEast(),b0.getNorth()]),null,q.trim()+" в района на картата");
+    return true;
+  }
   var ids=q.split(/[\s,;]+/).filter(Boolean),where,geo="",title;
   var full=ids.every(function(x){return/^\d{5}\.\d+\.\d+(\.\d+)*$/.test(x)});
   if(full){where="id_localid IN ("+ids.map(function(x){return"'"+x+"'"}).join(",")+")";title=ids.length>1?"Имоти":"Имот"}
