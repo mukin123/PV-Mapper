@@ -936,6 +936,7 @@ body.sh-full .touchdraw #xhair{display:none}
 #stepnav{display:flex;gap:8px;margin:4px 0 6px}#stepnav button{flex:1;min-height:44px}#stepnav[hidden]{display:none}
 #app:not(.st-site).hasplots #btnDraw,#app:not(.st-site).hasplots #btnParcel,#app:not(.st-site).hasplots #btnZone,#app:not(.st-site).hasplots #btnEdit,#app:not(.st-site).hasplots #btnClear{display:none}
 #app:not(.st-elec) #btnTpMap,#app:not(.st-elec) #btnGateMap{display:none}
+#subbar{display:flex;gap:6px;margin-bottom:8px}#subbar select{flex:1;min-width:0}#subbar button{padding:4px 10px}#subbar button[hidden]{display:none}
 #tabbar{position:sticky;top:var(--shh,60px);z-index:4;margin:0 0 10px;padding:8px;border:1px solid var(--line);border-radius:14px;background:var(--panel-solid);box-shadow:0 6px 16px rgba(0,0,0,.35)}
 #kpi{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;margin:0 0 8px;padding:7px 10px;border-radius:10px;font:600 13px var(--font);text-align:left;color:var(--good);border:1px solid var(--line);background:transparent}
 #kpi i{font-style:normal;color:var(--muted);font-size:16px}
@@ -1108,6 +1109,7 @@ table.rt td:first-child{width:38%;color:#445}
     <div id="sidehead"><div id="grip" role="button" aria-label="Размер на панела"></div><b>PV Планер</b><span><button id="btnTheme" type="button" title="Светла / тъмна тема" aria-label="Смени темата">☀</button> <button id="btnFull2" type="button" title="Цял екран">⛶ Цял екран</button> <button id="btnHide" type="button">Скрий ›</button></span><div id="sumline"></div></div>
 
     <div id="tabbar">
+      <div id="subbar"><select id="subSel" aria-label="Подобект"></select><button type="button" id="subAdd" title="Нов подобект с отделна конфигурация">+ Подобект</button><button type="button" id="subRen" title="Преименувай">✎</button><button type="button" id="subDel" title="Изтрий подобекта">×</button></div>
       <button type="button" id="kpi" title="Към пълните резултати"><span id="kpiTxt">Начертай терен, за да видиш резултата</span><i>›</i></button>
       <div id="tabs">
         <button type="button" data-go="res">Резултат</button>
@@ -1280,6 +1282,11 @@ table.rt td:first-child{width:38%;color:#445}
       <button id="yRetry" type="button" hidden style="margin-top:8px">Опитай пак</button>
       <div class="tiles" id="radOut" style="margin-top:10px"></div>
       <div class="bars" id="bars" aria-label="Добив по месеци"></div>
+    </section>
+    <section class="card" data-tab="res" id="subCard" style="display:none">
+      <h2>Подобекти – обобщение</h2>
+      <div id="subSum"></div>
+      <button type="button" id="subAll" style="width:100%;margin-top:8px">Преизчисли всички подобекти</button>
     </section>
     <section class="card" data-tab="res" id="plotCard" style="display:none">
       <h2>Резултат по парцели</h2>
@@ -4231,6 +4238,82 @@ function impForm(){
   };
 }
 
+/* ---------- подобекти: различни конфигурации в един проект ---------- */
+var SUBK=["plots","plotInfo","zones","facets","prm","sel","elec","roads","terr","ss","tpPos","tpExtra","gatePos","poi","loss"];
+function subSnap(){var o={};SUBK.forEach(function(k){if(S[k]!==undefined)o[k]=JSON.parse(JSON.stringify(S[k]))});return o}
+function subLoad(st){SUBK.forEach(function(k){if(st[k]!==undefined)S[k]=JSON.parse(JSON.stringify(st[k]))})}
+function subUI(){
+  var bar=$("subbar");if(!bar)return;
+  var has=S.subs&&S.subs.length>1;
+  var sel=$("subSel");sel.innerHTML="";
+  (S.subs&&S.subs.length?S.subs:[{name:"Обект"}]).forEach(function(sb,i){var o=document.createElement("option");o.value=i;o.textContent=sb.name+(sb.res&&sb.res.kwp?" · "+(sb.res.kwp>=1000?nf(sb.res.kwp/1000,2)+" MWp":nf(sb.res.kwp,0)+" kWp"):"");sel.appendChild(o)});
+  sel.value=S.subIdx||0;
+  $("subRen").hidden=$("subDel").hidden=!has;
+  renderSubSum();drawOtherSubs();
+}
+function subSwitch(i){
+  if(!S.subs||i===S.subIdx||!S.subs[i])return;
+  if(drawing)cancelDraw();
+  S.subs[S.subIdx].state=subSnap();
+  S.subIdx=i;subLoad(S.subs[i].state);
+  writePrm();buildForms();renderLib();renderPoly();renderFacetUI();applyModeUI();save();schedule(true);subUI();
+  toast("Подобект: "+S.subs[i].name,2000);
+}
+function subAdd(){
+  if(!S.subs||!S.subs.length){S.subs=[{name:"Подобект 1",state:subSnap()}];S.subIdx=0}
+  subStore();
+  var st=subSnap();st.plots=[];st.plotInfo=[];st.zones=[];st.facets=[];st.tpPos=[];st.tpExtra=[];st.gatePos=[];st.poi=null;st.roads=Object.assign({},st.roads,{manual:{},rot:{},del:{}});
+  S.subs.push({name:"Подобект "+(S.subs.length+1),state:st});
+  subSwitch(S.subs.length-1);
+  toast("Нов подобект. Начертай или избери площите му и задай конфигурацията.",4000);
+}
+function subStore(){
+  /* резултатът на текущия подобект, за обобщението */
+  if(!S.subs||!S.subs.length||!last)return;
+  var E=energyInfoCur(),M=last.roof?last:last.plan;if(!E)return;
+  S.subs[S.subIdx].res={t:Date.now(),kwp:E.kwp,annual:E.annual,spec:E.spec,acKW:E.acKW,nInv:E.nInv,count:last.roof?last.total:M.count,area:last.roof?last.roofA:last.ctx.area,
+    mode:last.roof?"Покрив":MODE_NAME[S.prm.mode],panel:curPanel().name,inv:curInv().name,poa:M.poa||null,pr:M.poa&&E.spec?E.spec/M.poa:null,
+    nTP:M.infra?M.infra.nTP:0,tpK:M.infra?M.infra.tpK:0,ssMVA:M.infra&&M.infra.ss?M.infra.ss.nTr*M.infra.ss.mva:0};
+  S.subs[S.subIdx].state=subSnap();
+  try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+  subUI();
+}
+function subTotals(){
+  var t={kwp:0,annual:0,acKW:0,nInv:0,count:0,area:0,nTP:0,ok:true};
+  (S.subs||[]).forEach(function(sb){var r=sb.res;if(!r||r.annual==null){t.ok=false;return}t.kwp+=r.kwp;t.annual+=r.annual;t.acKW+=r.acKW;t.nInv+=r.nInv;t.count+=r.count;t.area+=r.area;t.nTP+=r.nTP||0});
+  t.spec=t.kwp>0?t.annual/t.kwp:null;return t;
+}
+function subTableHTML(light){
+  if(!S.subs||S.subs.length<2)return"";
+  var t=subTotals(),h='<table class="'+(light?"rt rsm":"cmp")+'"><thead><tr><th>Подобект</th><th>Монтаж</th><th>MWp</th><th>MWh/г</th><th>kWh/kWp</th></tr></thead><tbody>';
+  S.subs.forEach(function(sb,i){var r=sb.res||{};h+='<tr'+(i===S.subIdx&&!light?' class="cur"':'')+'><td>'+esc(sb.name)+'</td><td>'+esc(r.mode||"—")+'</td><td>'+(r.kwp?nf(r.kwp/1000,3):"—")+'</td><td>'+(r.annual!=null?nf(r.annual/1000,0):"—")+'</td><td>'+(r.spec?nf(r.spec,0):"—")+'</td></tr>'});
+  h+='<tr class="cur"><td><b>Общо</b></td><td></td><td><b>'+nf(t.kwp/1000,3)+'</b></td><td><b>'+nf(t.annual/1000,0)+'</b></td><td><b>'+(t.spec?nf(t.spec,0):"—")+'</b></td></tr></tbody></table>';
+  if(!t.ok)h+='<p class="note">Някои подобекти още нямат резултат – отвори ги или натисни „Преизчисли всички“.</p>';
+  return h;
+}
+function renderSubSum(){
+  var c=$("subCard");if(!c)return;var sh=S.subs&&S.subs.length>1;c.style.display=sh?"":"none";if(!sh)return;
+  $("subSum").innerHTML=subTableHTML(false);
+}
+var subLayer=null;
+function drawOtherSubs(){
+  if(subLayer){map.removeLayer(subLayer);subLayer=null}
+  if(!S.subs||S.subs.length<2)return;
+  subLayer=L.layerGroup().addTo(map);
+  S.subs.forEach(function(sb,i){if(i===S.subIdx||!sb.state)return;(sb.state.plots||[]).forEach(function(p){
+    L.polygon(p,{color:"#a78bfa",weight:2,dashArray:"6 5",fillOpacity:0.06,interactive:true}).bindTooltip(sb.name,{sticky:true}).on("click",function(){subSwitch(i)}).addTo(subLayer)})});
+}
+function subRecalcAll(){
+  if(!S.subs||S.subs.length<2)return;
+  var i=0,start=S.subIdx,btn=$("subAll");btn.disabled=true;
+  function next(){
+    if(i>=S.subs.length){btn.disabled=false;subSwitch(start);toast("Всички подобекти са преизчислени.",3000);return}
+    var t0=Date.now();subSwitch(i);if(i===S.subIdx&&S.subs.length&&i===start){schedule(true)}
+    (function wait(){var r=S.subs[i].res;if(r&&r.t>t0&&r.annual!=null||Date.now()-t0>40000){i++;setTimeout(next,200)}else setTimeout(wait,400)})();
+  }
+  next();
+}
+
 function refreshYield(){
   setTimeout(renderHorizon,0);setModel();
   var prm=S.prm,loss=dcLossParam(),corr=1+prm.corr/100,ov=parseFloat(prm.yover),clip=1/Math.max(0.5,S.elec.ratio);lossInfo();
@@ -4255,6 +4338,7 @@ function refreshYield(){
     setRad(R.ghi,R.poa,ov>0?ov:(has?E/R.kwp:null));
     if(W.state==="ok")$("yStatus").textContent=srcStatus();
     renderBars(ov>0||!has?null:mon.map(function(v){return v/R.kwp}));
+    setTimeout(subStore,0);
     if(has&&R.facets[0]&&R.facets[0].tree){var tf=Object.assign({},R.facets[0].tree,{spec:E/R.kwp,poa:R.poa,pr:R.poa>0?E/R.kwp/R.poa:0});renderTree({tree:tf,mode:"roof"})}
     renderCompare();renderElec();recalcFin();return;
   }
@@ -4300,7 +4384,7 @@ function refreshYield(){
     p.tree={ghi:y.ghi,poa:p.poa,sh:p.btLoss||0,iam:ir.gS>0?1-ir.gI/ir.gS:0,temp:ir.gI>0?1-ir.eT/ir.gI:0,bif:pnB.bif>0&&S.sys!=="roof"?(+S.loss.bifg||0)/100:0,terr:p.terrEff,clip:y.clipLoss||0,steps:lc.steps,spec:p.spec,pr:p.poa>0?p.spec/p.poa:0};
   });
   var cur=plans[prm.mode];
-  renderTree(cur);setTimeout(renderPlots,0);
+  renderTree(cur);setTimeout(renderPlots,0);setTimeout(subStore,0);
   setYieldTiles(cur.kwp,ov>0?ov:cur.spec,ov>0);
   setRad(W.data?cur.ghi:null,W.data?cur.poa:null,ov>0?ov:cur.spec);
   if(W.state==="ok")$("yStatus").textContent=srcStatus()+(S.src==="pvgis"&&cur.mode==="track"&&Math.abs(((cur.angle%180)+180)%180-90)>20?" Внимание: PVGIS смята тракера с ос север–юг, а твоите редове са завъртени.":"");
@@ -5144,7 +5228,11 @@ setInterval(function(){
   $("modeX").textContent=m.lbl||"Отказ";modeCur=m;c.hidden=false;c.classList.toggle("drw",!!drawing);
 },250);
 $("modeX").onclick=function(){if(modeCur)modeCur.x()};
-$("btnFull2").onclick=function(){$("btnFull").click()};$("btnXlsx").onclick=exportXlsx;$("btnImp").onclick=impForm;$("btnRoadReset").onclick=function(){S.roads.manual={};S.roads.rot={};S.roads.del={};S.roads.ang=0;buildForm("fRoad",SPEC_ROAD);save();schedule(true);toast("Пътищата са върнати в автоматично положение.")};
+$("btnFull2").onclick=function(){$("btnFull").click()};$("btnXlsx").onclick=exportXlsx;
+$("subSel").onchange=function(){subSwitch(+this.value)};$("subAdd").onclick=subAdd;$("subAll").onclick=subRecalcAll;
+$("subRen").onclick=function(){var sb=S.subs&&S.subs[S.subIdx];if(!sb)return;var n=prompt("Име на подобекта",sb.name);if(n&&n.trim()){sb.name=n.trim().slice(0,60);save();subUI()}};
+$("subDel").onclick=function(){if(!S.subs||S.subs.length<2)return;var sb=S.subs[S.subIdx];if(!confirm("Да изтрия ли подобект „"+sb.name+"“?"))return;S.subs.splice(S.subIdx,1);S.subIdx=0;subLoad(S.subs[0].state);if(S.subs.length===1){S.subs[0].state=subSnap()}writePrm();buildForms();renderLib();renderPoly();renderFacetUI();save();schedule(true);subUI()};
+setTimeout(subUI,200);$("btnImp").onclick=impForm;$("btnRoadReset").onclick=function(){S.roads.manual={};S.roads.rot={};S.roads.del={};S.roads.ang=0;buildForm("fRoad",SPEC_ROAD);save();schedule(true);toast("Пътищата са върнати в автоматично положение.")};
 new MutationObserver(function(){$("btnFull2").hidden=$("btnFull").hidden}).observe($("btnFull"),{attributes:true,attributeFilter:["hidden"]});
 loadLossSrv();lossInfo();loadFinSrv();finTplInfo();$("btnFinTpl").onclick=finForm;
 document.addEventListener("input",onPathEvent);
@@ -5704,7 +5792,15 @@ function simulate(Wd,pv,cfg,bat){
   var y=Wd.years;
   return{bill:bill/y,impDay:imp[0]/y,impNight:imp[1]/y,exp:exp/y,load:load/y,pv:pvT/y};
 }
-function energyInfo(){
+function energyInfo(){return energyInfoCur()}
+/* за финансите: при подобекти – сбор от всички */
+function energyFin(){
+  var E=energyInfoCur();if(!E||!S.subs||S.subs.length<2)return E;
+  var t=subTotals();if(!t.ok||!(t.annual>0))return E;
+  var f=E.annual>0?t.annual/E.annual:1,pv=null;if(E.pv){pv=new Float32Array(E.pv.length);for(var i=0;i<pv.length;i++)pv[i]=E.pv[i]*f}
+  return Object.assign({},E,{kwp:t.kwp,annual:t.annual,spec:t.spec,acKW:t.acKW,nInv:t.nInv,pv:pv,agg:true});
+}
+function energyInfoCur(){
   if(!last)return null;
   var list=last.roof?last.facets:[last.plan],kwp=0,spec=null;
   list.forEach(function(p){kwp+=p.kwp});
@@ -5734,7 +5830,7 @@ function irr(cf){
 function eur(v){return nf(v,0)+" €"}
 function recalcFin(){
   var out=$("finOut");
-  var E=energyInfo(),F=S.fin,B=S.bat,sys=S.sys;
+  var E=energyFin(),F=S.fin,B=S.bat,sys=S.sys;
   if(!E||!(E.kwp>0)){out.innerHTML='<p class="note">Начертай площ в „Проект“, за да се изчисли анализът.</p>';return}
   if(E.annual==null){out.innerHTML='<p class="note">Чакам метеоданните или въведи собствен специфичен добив в „Проект“ → „Добив“.</p>';return}
   var adder=E.mode==="track"?F.adTrk:(E.mode==="ew"?F.adEw:0);
@@ -5885,7 +5981,7 @@ $("pFileIn").onchange=function(){
 $("pName").value=S.pname||"";
 $("pName").addEventListener("input",function(){S.pname=this.value.trim();save()});
 /* статус на проекта: запазен / има промени */
-function projSig(){var c={};Object.keys(S).forEach(function(k){if(k!=="ui"&&k!=="view"&&k!=="tab")c[k]=S[k]});try{var t=JSON.stringify(c),h=0;for(var i=0;i<t.length;i++)h=(h*31+t.charCodeAt(i))|0;return String(h)}catch(e){return""}}
+function projSig(){var c={};Object.keys(S).forEach(function(k){if(k!=="ui"&&k!=="view"&&k!=="tab")c[k]=S[k]});try{var t=JSON.stringify(c,function(k,v){return k==="res"||(k==="state"&&this&&this.res!==undefined)?undefined:v}),h=0;for(var i=0;i<t.length;i++)h=(h*31+t.charCodeAt(i))|0;return String(h)}catch(e){return""}}
 var sigT=null;
 function projStatus(){
   var e=$("pStatus");if(!e)return;
@@ -6139,7 +6235,7 @@ function countryMapSVG(lat,lng,label){
   return o;
 }
 function reportHTML(mapOk){
-  var roof=!!last.roof,E=energyInfo(),inv=curInv(),B=S.bat,F=S.fin,ctx=last.ctx,rp=roof?last:last.plan,pan=curPanel(),LF=lastFin;
+  var roof=!!last.roof,E=energyInfo(),inv=curInv(),B=S.bat,F=S.fin,ctx=last.ctx,rp=roof?last:last.plan,pan=curPanel(),LF=lastFin,EA=energyFin();
   var sysName={roof:"Покрив, собствено потребление",ground:"Земя, собствено потребление",utility:"Земя, продажба към мрежата"}[S.sys];
   var mount=roof?"Покрив със скатове":MODE_NAME[S.prm.mode];
   var kwp=roof?last.kwp:last.plan.kwp,cnt=roof?last.total:last.plan.count,area=roof?last.roofA:ctx.area;
@@ -6155,8 +6251,8 @@ function reportHTML(mapOk){
   var h='<section class="rpage rcov"><div class="rband"><span>PV ПЛАНЕР</span><span>ТЕХНИКО-ИКОНОМИЧЕСКА ОЦЕНКА</span></div>'+
     '<div class="rct"><div class="rkind">'+esc(sysName)+' · '+esc(mount)+'</div><h1>'+esc(S.pname||"Фотоволтаичен проект")+'</h1><div class="rloc">'+esc(place)+'</div></div>'+
     '<div class="rmapc">'+countryMapSVG(ctx.lat0,ctx.lng0,(rptAddr||"").split(",")[0]||"Обект")+'</div>'+
-    '<div class="kpis">'+kpi("Инсталирана мощност",P(kwp),nf(cnt)+" панела")+kpi("Годишен добив",E&&E.annual!=null?nf(E.annual/1000,E.annual<1e5?1:0)+" MWh":"—","година 1")+
-    kpi("Специфичен добив",E&&E.spec?nf(E.spec,0)+" kWh/kWp":"—",pr?"PR "+nf(pr,1)+" %":"")+kpi("CAPEX",LF?eur(LF.capex):"—",LF?nf(LF.capex/(kwp*1000),2)+" EUR/Wp":"")+
+    '<div class="kpis">'+kpi("Инсталирана мощност",P(EA.kwp),EA.agg?S.subs.length+" подобекта":nf(cnt)+" панела")+kpi("Годишен добив",EA&&EA.annual!=null?nf(EA.annual/1000,EA.annual<1e5?1:0)+" MWh":"—","година 1")+
+    kpi("Специфичен добив",EA&&EA.spec?nf(EA.spec,0)+" kWh/kWp":"—",!EA.agg&&pr?"PR "+nf(pr,1)+" %":"")+kpi("CAPEX",LF?eur(LF.capex):"—",LF?nf(LF.capex/(EA.kwp*1000),2)+" EUR/Wp":"")+
     kpi("IRR / NPV",LF&&LF.irr!=null?nf(LF.irr*100,1)+" %":"—",LF?"NPV "+eur(LF.npv):"")+kpi("LCOE",LF&&LF.lcoe!=null?nf(LF.lcoe,0)+" EUR/MWh":"—",LF?(LF.pay==null?"":"откупуване "+nf(LF.pay,1)+" г."):"")+'</div>'+
     '<div class="rmeta"><div><span>Дата</span>'+today+'</div><div><span>Координати</span>'+ctx.lat0.toFixed(5)+", "+ctx.lng0.toFixed(5)+'</div><div><span>Статус</span>Предварителна оценка</div></div></section>';
   /* ===== обобщение ===== */
@@ -6171,6 +6267,7 @@ function reportHTML(mapOk){
   var names=["Яну","Фев","Мар","Апр","Май","Юни","Юли","Авг","Сеп","Окт","Ное","Дек"];
   function monSVG(){var mx=Math.max.apply(null,mon),s='<svg viewBox="0 0 360 120" class="rsvg">';mon.forEach(function(v,i){var bh=v/mx*80,x=i*30+4;s+='<rect x="'+x+'" y="'+(95-bh)+'" width="22" height="'+bh+'" fill="#0b5cad"/><text x="'+(x+11)+'" y="'+(91-bh)+'" font-size="7" text-anchor="middle" fill="#333">'+nf(v,v<100?1:0)+'</text><text x="'+(x+11)+'" y="108" font-size="8" text-anchor="middle" fill="#555">'+names[i]+'</text>'});return s+'</svg>'}
   if(mon)h+='<div class="rcols"><div><h4>Добив по месеци, MWh</h4>'+monSVG()+'</div><div><h4>Основни загуби</h4>'+(t?treeTable(t,true):"")+'</div></div>';
+  if(S.subs&&S.subs.length>1)h+='<h4>Подобекти</h4>'+subTableHTML(true)+'<p class="rn">Техническата част по-долу описва подобект „'+esc(S.subs[S.subIdx].name)+'“. Финансовият анализ е за целия проект.</p>';
   h+='<p class="rn">Оценката е предварителна и служи за избор на вариант. Всички входни данни и допускания са описани в техническата част.</p></section>';
   /* ===== техническа част ===== */
   h+='<section class="rpage">'+H("Обект и разположение");
