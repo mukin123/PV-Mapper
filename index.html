@@ -4411,7 +4411,7 @@ function impForm(){
 }
 
 /* ---------- подобекти: различни конфигурации в един проект ---------- */
-var SUBK=["plots","plotInfo","zones","facets","prm","sel","elec","roads","terr","ss","tpPos","tpExtra","gatePos","poi","loss","noPV","bessOn","bGate","bTarget","bBorder","bToSS","ssPos"],SUBOPT=["noPV","bessOn","bGate","bTarget","bBorder","bToSS","ssPos"];
+var SUBK=["plots","plotInfo","zones","facets","prm","sel","elec","roads","terr","ss","tpPos","tpExtra","gatePos","poi","loss","noPV","bessOn","bGate","bTarget","bP","bE","bBorder","bToSS","ssPos"],SUBOPT=["noPV","bessOn","bGate","bTarget","bP","bE","bBorder","bToSS","ssPos"];
 function subSnap(){var o={};SUBK.forEach(function(k){if(S[k]!==undefined)o[k]=JSON.parse(JSON.stringify(S[k]))});return o}
 function subLoad(st){SUBK.forEach(function(k){if(st[k]!==undefined)S[k]=JSON.parse(JSON.stringify(st[k]));else if(SUBOPT.indexOf(k)>=0)delete S[k]});if(typeof infraUI==="function")infraUI()}
 function subUI(){
@@ -4492,6 +4492,7 @@ var BREG_F=[["c2cS","Между контейнери – къси страни"]
 var BREG_N={BG:"България",RO:"Румъния",HU:"Унгария",OTHER:"Друга"};
 var BAT_DEF={man:"Примерен",model:"Контейнер 20 ft 5 MWh",mwh:5.016,mw:2.508,l:6.058,w:2.438,sF:3,sB:0.5,sS:0.5};
 var PCS_DEF={man:"Примерен",model:"PCS + СН станция 2,5 MW",kw:2500,l:6.058,w:2.438,sF:2,sB:1,sS:1};
+var PHC=["#f59e0b","#a855f7","#22d3ee","#84cc16","#f43f5e","#14b8a6"];
 function bregAll(){
   if(!S.breg){var g=null;try{g=JSON.parse(localStorage.getItem("pvplaner.breg")||"null")}catch(e){}S.breg=g||{BG:{},RO:{},HU:{},OTHER:{}}}
   return S.breg;
@@ -4503,43 +4504,66 @@ function bregion(){
 }
 function bR(){return bregAll()[bregion()]||{}}
 function mx(){var m=null;for(var i=0;i<arguments.length;i++){var v=arguments[i];if(v!=null&&v!==""&&isFinite(+v))m=m==null?+v:Math.max(m,+v)}return m}
-/* изисквания за типов лейаут: max(наредба, производител) */
-function treq(t){var R=bR(),b=t.bat||BAT_DEF,p=t.pcs||PCS_DEF;
-  return{gx:mx(R.c2cS,b.sS),gy:mx(R.c2cL,b.sB),gp:mx(R.c2p,b.sS,p.sS),gB:mx(R.c2cS,b.sS,p.sS),gR:mx(R.c2cL,b.sB,p.sB),road:mx(R.road),toRoad:mx(R.toRoad,b.sF,p.sF),border:mx(R.toBorder),toSS:mx(R.toSS)}}
-var TPL_F=[["gx","Между контейнери в реда (къси страни)"],["gy","Между двата реда в блока (дълги страни)"],["gp","Контейнер – PCS"],["gB","Между блокове в реда"],["gR","Между редове блокове без път"],["road","Ширина на пътя"],["toRoad","Блок – път"]];
-var TPL_FB={gx:0.5,gy:1,gp:1,gB:3,gR:3,road:4,toRoad:2};
-function tplNew(){var t={id:"T"+Date.now().toString(36),name:"Блок "+((S.btpl||[]).length+1),bat:Object.assign({},BAT_DEF),pcs:Object.assign({},PCS_DEF),n:4,rows:2,pcsPos:"end",roadEvery:2,ang:0};
-  var q=treq(t);TPL_F.forEach(function(f){t[f[0]]=q[f[0]]!=null?q[f[0]]:TPL_FB[f[0]]});return t}
-function btpls(){if(!S.btpl||!S.btpl.length){var g=null;try{g=JSON.parse(localStorage.getItem("pvplaner.btpl")||"null")}catch(e){}S.btpl=g&&g.length?g:[tplNew()]}return S.btpl}
+/* полета на типовия лейаут: [ключ, етикет, вид] */
+var TPL_G=[["gx","Между контейнери в групата"],["gPair","Между групите контейнери"],["gy","Между редовете контейнери"],["gp","Контейнер – PCS"],["gPcs","Между PCS в стека"],["gB","Между блокове в реда"],["gR","Между редове блокове без път"],["road","Ширина на пътя"],["toRoad","Блок – път"],["rf","Радиус на завоите"]];
+var TPL_FB={gx:1.5,gPair:10,gy:3,gp:6,gPcs:0.7,gB:6,gR:6,road:3.5,toRoad:6,rf:8};
+function treq(t){var R=bR(),b=t.bat||BAT_DEF,p=t.pcs||PCS_DEF,ac=t.cOr==="across";
+  /* при напречни контейнери дългите страни гледат една към друга в групата */
+  return{gx:ac?mx(R.c2cL,b.sB):mx(R.c2cS,b.sS),gPair:ac?mx(R.c2cL,b.sF):mx(R.c2cS,b.sS),gy:ac?mx(R.c2cS,b.sS):mx(R.c2cL,b.sB),gp:mx(R.c2p,b.sS,p.sS,ac?b.sF:null),gPcs:mx(p.sS),
+    gB:mx(R.c2cS,b.sS,p.sS),gR:mx(R.c2cL,b.sB,p.sB),road:mx(R.road),toRoad:mx(R.toRoad,b.sF,p.sF),border:mx(R.toBorder),toSS:mx(R.toSS)}}
+function tplUp(t){
+  if(t.v===3)return t;
+  if(t.cols==null){var rows=Math.max(1,Math.round(t.rows||1)),n=Math.max(1,Math.round(t.n||4));t.cols=Math.ceil(n/rows);t.rows=rows;t.grp=t.cols;t.gPair=t.gx}
+  t.cOr=t.cOr||"along";t.pOr=t.pOr||"along";t.nPcs=t.nPcs||1;t.pcsPos=t.pcsPos==="mid"?"mid":(t.pcsPos==="left"?"left":"right");
+  t.mirror=!!t.mirror;t.colRoad=t.colRoad||0;t.ring=!!t.ring;t.aux=t.aux||0;t.auxS=t.auxS||1.2;t.color=t.color||PHC[0];
+  TPL_G.forEach(function(f){if(t[f[0]]==null)t[f[0]]=TPL_FB[f[0]]});t.v=3;return t;
+}
+function tplNew(preset){
+  var T=S.btpl||[],t={id:"T"+Date.now().toString(36),name:"Блок "+(T.length+1),bat:Object.assign({},BAT_DEF),pcs:Object.assign({},PCS_DEF),
+    cols:2,rows:2,grp:2,cOr:"along",pOr:"along",nPcs:1,pcsPos:"right",mirror:false,roadEvery:2,colRoad:0,ring:false,aux:0,auxS:1.2,ang:0,color:PHC[T.length%PHC.length],v:3};
+  var q=treq(t);TPL_G.forEach(function(f){t[f[0]]=q[f[0]]!=null?q[f[0]]:TPL_FB[f[0]]});
+  if(preset==="pairs"){Object.assign(t,{name:"2 PCS + 4 колони по двойки",cols:4,rows:4,grp:2,cOr:"across",pOr:"across",nPcs:2,pcsPos:"left",mirror:true,roadEvery:1,colRoad:2,ring:true,aux:2,
+    pcs:Object.assign({},PCS_DEF,{model:"PCS станция 12 m (примерна)",kw:5000,l:12.192})});
+    var q2=treq(t);Object.assign(t,{gx:Math.max(1.5,q2.gx||0),gPair:Math.max(10,q2.gPair||0),gy:Math.max(3,q2.gy||0),gp:Math.max(6,q2.gp||0),gPcs:Math.max(0.7,q2.gPcs||0),road:Math.max(3.5,q2.road||0),toRoad:Math.max(6,q2.toRoad||0)})}
+  return t;
+}
+function btpls(){if(!S.btpl||!S.btpl.length){var g=null;try{g=JSON.parse(localStorage.getItem("pvplaner.btpl")||"null")}catch(e){}S.btpl=g&&g.length?g:[tplNew()]}S.btpl.forEach(tplUp);return S.btpl}
 function tplSaveGlobal(){try{localStorage.setItem("pvplaner.btpl",JSON.stringify(S.btpl))}catch(e){}}
-function tplWarn(t){var q=treq(t),w=[];TPL_F.forEach(function(f){var k=f[0];if(q[k]!=null&&+t[k]<q[k]-1e-9)w.push(f[1]+": "+nf(+t[k],2)+" m < изискване "+nf(q[k],2)+" m")});
+function tplWarn(t){var q=treq(t),w=[];TPL_G.forEach(function(f){var k=f[0];if(q[k]!=null&&+t[k]<q[k]-1e-9)w.push(f[1]+": "+nf(+t[k],2)+" m < изискване "+nf(q[k],2)+" m")});
   var bo=S.bBorder!=null?+S.bBorder:null;if(q.border!=null&&bo!=null&&bo<q.border)w.push("До границата: "+nf(bo,1)+" m < "+nf(q.border,1)+" m");
   return w}
-/* геометрия на един блок (m), x по дължината на контейнерите */
+/* геометрия на блок (m): x – по реда, y – напречно */
 function tplBlock(t){
-  var b=t.bat,p=t.pcs,n=Math.max(1,Math.round(t.n)),rows=Math.max(1,Math.min(4,Math.round(t.rows))),cnt=Math.ceil(n/rows),it=[];
-  var H=rows*b.w+(rows-1)*t.gy,ph=p.w,HH=Math.max(H,ph),yo=(HH-H)/2;
-  function rowsAt(x0,c0,c1){var k=0;for(var r=0;r<rows;r++)for(var c=c0;c<c1;c++){var idx=r*cnt+c;if(idx>=n)continue;it.push({x:x0+(c-c0)*(b.l+t.gx),y:yo+r*(b.w+t.gy),w:b.l,h:b.w,k:"b"});k++}return k}
+  tplUp(t);var b=t.bat,p=t.pcs,cols=Math.max(1,Math.round(t.cols)),rows=Math.max(1,Math.round(t.rows)),grp=Math.max(1,Math.round(t.grp||cols)),nP=Math.max(1,Math.round(t.nPcs));
+  var cw=t.cOr==="across"?b.w:b.l,ch=t.cOr==="across"?b.l:b.w,pw=t.pOr==="across"?p.w:p.l,ph=t.pOr==="across"?p.l:p.w,as=+t.auxS||1.2,na=Math.max(0,Math.min(2,Math.round(t.aux||0)));
+  var cx=[],x=0;for(var c=0;c<cols;c++){if(c>0)x+=c%grp===0?t.gPair:t.gx;cx.push(x);x+=cw}var gridW=x,gridH=rows*ch+(rows-1)*t.gy;
+  var unitH=ph+na*(as+1),stackH=nP*unitH+(nP-1)*t.gPcs,H=Math.max(gridH,stackH),it=[];
+  function grid(x0,c0,c1){var dx=c0<cols?cx[c0]:0;for(var r=0;r<rows;r++)for(var c=c0;c<c1;c++)it.push({x:x0+cx[c]-dx,y:(H-gridH)/2+r*(ch+t.gy),w:cw,h:ch,k:"b"})}
+  function stack(x0){var y=(H-stackH)/2;for(var k=0;k<nP;k++){if(na>=1){it.push({x:x0+(pw-as)/2,y:y,w:as,h:as,k:"a"});y+=as+1}it.push({x:x0,y:y,w:pw,h:ph,k:"p",n:k});y+=ph;if(na>=2){y+=1;it.push({x:x0+(pw-as)/2,y:y,w:as,h:as,k:"a"});y+=as}y+=t.gPcs}}
   var W;
-  if(t.pcsPos==="mid"&&cnt>1){var a=Math.ceil(cnt/2),la=a*b.l+(a-1)*t.gx;rowsAt(0,0,a);var px=la+t.gp;it.push({x:px,y:(HH-ph)/2,w:p.l,h:ph,k:"p"});var x2=px+p.l+t.gp;rowsAt(x2,a,cnt);W=x2+(cnt-a)*b.l+(cnt-a-1)*t.gx}
-  else{var lr=cnt*b.l+(cnt-1)*t.gx;rowsAt(0,0,cnt);it.push({x:lr+t.gp,y:(HH-ph)/2,w:p.l,h:ph,k:"p"});W=lr+t.gp+p.l}
-  return{W:W,H:HH,items:it,n:n,mwh:n*b.mwh,mw:p.kw/1000}
+  if(t.pcsPos==="left"){stack(0);grid(pw+t.gp,0,cols);W=pw+t.gp+gridW}
+  else if(t.pcsPos==="mid"&&cols>1){var half=Math.ceil(Math.ceil(cols/grp)/2)*grp;half=Math.min(cols-1,Math.max(1,half));var lw=cx[half-1]+cw;grid(0,0,half);stack(lw+t.gp);var x2=lw+t.gp+pw+t.gp;grid(x2,half,cols);W=x2+(gridW-cx[half])}
+  else{grid(0,0,cols);stack(gridW+t.gp);W=gridW+t.gp+pw}
+  return{W:W,H:H,items:it,n:cols*rows,mwh:cols*rows*b.mwh,mw:nP*p.kw/1000,nP:nP}
 }
 function tplSVG(t){
-  var B=tplBlock(t),sc=Math.min(300/B.W,110/B.H),h='<svg viewBox="-4 -4 '+(B.W*sc+8)+' '+(B.H*sc+8)+'" style="width:100%;max-height:140px;background:rgba(148,163,184,.08);border-radius:8px">';
-  B.items.forEach(function(i){h+='<rect x="'+i.x*sc+'" y="'+i.y*sc+'" width="'+i.w*sc+'" height="'+i.h*sc+'" fill="'+(i.k==="p"?"#0ea5e9":"#f59e0b")+'" stroke="#0008"/>'});
-  return h+'</svg><p class="note">Блок '+nf(B.W,1)+' × '+nf(B.H,1)+' m · '+nf(B.n)+' × '+nf(t.bat.mwh,2)+' MWh = '+nf(B.mwh,1)+' MWh · PCS '+nf(B.mw,2)+' MW</p>';
+  var B=tplBlock(t),sc=Math.min(300/B.W,130/B.H),h='<svg viewBox="-4 -4 '+(B.W*sc+8)+' '+(B.H*sc+8)+'" style="width:100%;max-height:160px;background:rgba(148,163,184,.08);border-radius:8px">';
+  B.items.forEach(function(i){h+='<rect x="'+i.x*sc+'" y="'+i.y*sc+'" width="'+i.w*sc+'" height="'+i.h*sc+'" fill="'+(i.k==="p"?"#0ea5e9":(i.k==="a"?"#22c55e":t.color))+'" stroke="#0008"/>'});
+  return h+'</svg><p class="note">Блок '+nf(B.W,1)+' × '+nf(B.H,1)+' m · '+nf(B.n)+' × '+nf(t.bat.mwh,2)+' MWh = '+nf(B.mwh,1)+' MWh · '+nf(B.nP)+' PCS = '+nf(B.mw,2)+' MW · C '+nf(B.mwh>0?B.mw/B.mwh:0,2)+'</p>';
 }
+/* заоблен правоъгълник и закръгление при пресичане на пътища (в локални координати) */
+function rrect(x0,y0,x1,y1,r){r=Math.max(0,Math.min(r,(x1-x0)/2,(y1-y0)/2));if(r<0.01)return[[x0,y0],[x1,y0],[x1,y1],[x0,y1]];var o=[];
+  [[x1-r,y0+r,-90],[x1-r,y1-r,0],[x0+r,y1-r,90],[x0+r,y0+r,180]].forEach(function(c){for(var k=0;k<=6;k++){var a=(c[2]+k*15)*PI/180;o.push([c[0]+r*Math.cos(a),c[1]+r*Math.sin(a)])}});return o}
+function fillet(ex,ey,sx,sy,r){var cx=ex+sx*r,cy=ey+sy*r,a1=Math.atan2(-sy,0),a2=Math.atan2(0,-sx),d=a2-a1;while(d>PI)d-=2*PI;while(d<-PI)d+=2*PI;var o=[[ex,ey],[ex+sx*r,ey]];for(var k=1;k<8;k++){var a=a1+d*k/8;o.push([cx+r*Math.cos(a),cy+r*Math.sin(a)])}o.push([ex,ey+sy*r]);return o}
 /* ---------- самонареждане по зони ---------- */
 var bessRes=null;
 function bessFill(cen,mLat,mLng,rect,inPlots,info){
   var T=btpls(),tById={};T.forEach(function(t){tById[t.id]=t});
   S.plotInfo=S.plotInfo||[];while(S.plotInfo.length<S.plots.length)S.plotInfo.push(null);
-  var target=+S.bTarget>0?+S.bTarget:0,border=S.bBorder!=null?+S.bBorder:(bR().toBorder!=null?+bR().toBorder:5),toSS=S.bToSS!=null?+S.bToSS:(bR().toSS!=null?+bR().toSS:10);
-  /* вход */
-  if(!S.bGate||!inPlotsNear(S.bGate)){var g=null,ref=S.ss.on&&S.ssPos?S.ssPos:projSSPos(),bd=1e18;S.plots.forEach(function(p){p.forEach(function(q,i){var r=p[(i+1)%p.length];for(var k=0;k<=10;k++){var pt=[q[0]+(r[0]-q[0])*k/10,q[1]+(r[1]-q[1])*k/10],d=ref?Math.pow((pt[0]-ref[0])*mLat,2)+Math.pow((pt[1]-ref[1])*mLng,2):-pt[0];if(d<bd){bd=d;g=pt}}})});S.bGate=g}
-  function inPlotsNear(ll){var ok=false;S.plots.forEach(function(p){p.forEach(function(q,i){var r=p[(i+1)%p.length],dx=(r[1]-q[1])*mLng,dy=(r[0]-q[0])*mLat,px=(ll[1]-q[1])*mLng,py=(ll[0]-q[0])*mLat,L2=dx*dx+dy*dy,t=L2?Math.max(0,Math.min(1,(px*dx+py*dy)/L2)):0;if(Math.hypot(px-t*dx,py-t*dy)<30)ok=true})});return ok||inPlots(ll)}
-  var all=[],roads=[],warnT={},used={},plotSpine={};
+  var tP=+S.bP>0?+S.bP:0,tE=+S.bE>0?+S.bE:(+S.bTarget>0?+S.bTarget:0),target=tE,border=S.bBorder!=null?+S.bBorder:(bR().toBorder!=null?+bR().toBorder:5),toSS=S.bToSS!=null?+S.bToSS:(bR().toSS!=null?+bR().toSS:10);
+  function onEdgeNear(ll){var ok=false;S.plots.forEach(function(p){p.forEach(function(q,i){var r=p[(i+1)%p.length],dx=(r[1]-q[1])*mLng,dy=(r[0]-q[0])*mLat,px=(ll[1]-q[1])*mLng,py=(ll[0]-q[0])*mLat,L2=dx*dx+dy*dy,t=L2?Math.max(0,Math.min(1,(px*dx+py*dy)/L2)):0;if(Math.hypot(px-t*dx,py-t*dy)<30)ok=true})});return ok||inPlots(ll)}
+  if(!S.bGate||!onEdgeNear(S.bGate)){var g=null,ref=S.ss.on&&S.ssPos?S.ssPos:projSSPos(),bd=1e18;S.plots.forEach(function(p){p.forEach(function(q,i){var r=p[(i+1)%p.length];for(var k=0;k<=10;k++){var pt=[q[0]+(r[0]-q[0])*k/10,q[1]+(r[1]-q[1])*k/10],d=ref?Math.pow((pt[0]-ref[0])*mLat,2)+Math.pow((pt[1]-ref[1])*mLng,2):-pt[0];if(d<bd){bd=d;g=pt}}})});S.bGate=g}
+  var all=[],warnT={},PL=[];
   S.plots.forEach(function(plot,pi){
     var inf=S.plotInfo[pi]||(S.plotInfo[pi]={id:"Зона "+(pi+1)}),t=tById[inf.bt]||T[0];inf.bt=t.id;
     var B=tplBlock(t),a=(t.ang||0)*PI/180,cs=Math.cos(a),sn=Math.sin(a);
@@ -4547,75 +4571,130 @@ function bessFill(cen,mLat,mLng,rect,inPlots,info){
     var P=plot.map(toXY),ZN=S.zones.filter(function(z){return z.length>=3}).map(function(z){return z.map(toXY)});
     (S.subs||[]).forEach(function(sb,k){if(k!==S.subIdx&&sb.state)(sb.state.plots||[]).forEach(function(q){ZN.push(q.map(toXY))})});
     function pin(r,x,y){var c2=false;for(var i=0,j=r.length-1;i<r.length;j=i++){var A=r[i],B2=r[j];if((A[1]>y)!==(B2[1]>y)&&x<(B2[0]-A[0])*(y-A[1])/(B2[1]-A[1])+A[0])c2=!c2}return c2}
-    function boxOK(ex,poly){var pts=[[ex[0],ex[2]],[ex[1],ex[2]],[ex[1],ex[3]],[ex[0],ex[3]],[(ex[0]+ex[1])/2,ex[2]],[(ex[0]+ex[1])/2,ex[3]],[ex[0],(ex[2]+ex[3])/2],[ex[1],(ex[2]+ex[3])/2]];
-      for(var k=0;k<pts.length;k++)if(!pin(poly,pts[k][0],pts[k][1]))return false;for(var k2=0;k2<poly.length;k2++){var q=poly[k2];if(q[0]>ex[0]&&q[0]<ex[1]&&q[1]>ex[2]&&q[1]<ex[3])return false}return true}
-    function boxFree(ex){for(var z=0;z<ZN.length;z++){var r=ZN[z];if(pin(r,(ex[0]+ex[1])/2,(ex[2]+ex[3])/2)||pin(r,ex[0],ex[2])||pin(r,ex[1],ex[2])||pin(r,ex[1],ex[3])||pin(r,ex[0],ex[3]))return false;for(var k=0;k<r.length;k++){var q=r[k];if(q[0]>ex[0]&&q[0]<ex[1]&&q[1]>ex[2]&&q[1]<ex[3])return false}}return true}
+    function boxOK(ex){var pts=[[ex[0],ex[2]],[ex[1],ex[2]],[ex[1],ex[3]],[ex[0],ex[3]],[(ex[0]+ex[1])/2,ex[2]],[(ex[0]+ex[1])/2,ex[3]],[ex[0],(ex[2]+ex[3])/2],[ex[1],(ex[2]+ex[3])/2]];
+      for(var k=0;k<pts.length;k++)if(!pin(P,pts[k][0],pts[k][1]))return false;for(var k2=0;k2<P.length;k2++){var q=P[k2];if(q[0]>ex[0]&&q[0]<ex[1]&&q[1]>ex[2]&&q[1]<ex[3])return false}
+      for(var z=0;z<ZN.length;z++){var r=ZN[z];if(pin(r,(ex[0]+ex[1])/2,(ex[2]+ex[3])/2))return false;for(k=0;k<4;k++)if(pin(r,pts[k][0],pts[k][1]))return false;for(k2=0;k2<r.length;k2++){q=r[k2];if(q[0]>ex[0]&&q[0]<ex[1]&&q[1]>ex[2]&&q[1]<ex[3])return false}}return true}
+    function inside(x,y){if(!pin(P,x,y))return false;for(var z=0;z<ZN.length;z++)if(pin(ZN[z],x,y))return false;return true}
     var sx=null;if(S.ss.on&&S.ssPos){var sc=toXY(S.ssPos),sw2=(+S.ss.w||SSI_DEF.w)/2,sl2=(+S.ss.l||SSI_DEF.l)/2;sx=[sc[0]-sw2-toSS,sc[0]+sw2+toSS,sc[1]-sl2-toSS,sc[1]+sl2+toSS]}
     var x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;P.forEach(function(q){x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);y0=Math.min(y0,q[1]);y1=Math.max(y1,q[1])});
-    var G=toXY(S.bGate),corrW=t.road+2*t.toRoad;
-    /* ленти: ред блокове / коридор */
-    var bands=[],y=y0+border,k=0,every=Math.max(1,Math.round(t.roadEvery||1));
-    while(y<y1){
-      bands.push({t:"r",y:y,h:B.H,i:bands.length});y+=B.H;k++;
-      if(k%every===0||every===1){bands.push({t:"c",y:y,h:corrW});y+=corrW}else{y+=t.gR}
-      if(every===2&&k%2===1){/* втори ред гледа към същия коридор */}
+    var G=toXY(S.bGate),corrW=t.road+2*t.toRoad,ringW=t.ring?t.road+t.toRoad:0,in0=border+ringW;
+    /* ленти по y: ред блокове / коридор */
+    var bands=[],y=y0+in0,every=Math.max(1,Math.round(t.roadEvery||1)),k=0;
+    while(y<y1){bands.push({t:"r",y:y,h:B.H});y+=B.H;k++;if(every===1||k%2===1){bands.push({t:"c",y:y,h:corrW});y+=corrW}else y+=t.gR}
+    /* колони по x: блокове и (по избор) пътища между колоните */
+    var cr=Math.max(0,Math.round(t.colRoad||0)),xs=[],vcor=[],x=x0+in0,ci=0;
+    while(x+B.W<=x1){xs.push({x:x,ci:ci});x+=B.W;ci++;if(cr>0&&ci%cr===0){vcor.push(x+t.toRoad);x+=corrW}else x+=t.gB}
+    /* гръбнак, ако няма пътища между колоните */
+    var spine=null;
+    if(!vcor.length){
+      var cc=bands.filter(function(b2){return b2.t==="c"}).map(function(b2){return b2.y+corrW/2}).sort(function(p2,q2){return Math.abs(p2-G[1])-Math.abs(q2-G[1])});
+      var gy=Math.max(y0+1,Math.min(y1-1,G[1])),bestX=G[0],bestN=-1,bestD=1e18;
+      for(var sxx=x0+in0+corrW/2;sxx<=x1-in0-corrW/2;sxx+=2){var n2=0;for(var c3=0;c3<cc.length;c3++){var ok2=true,ya=Math.min(gy,cc[c3]),yb=Math.max(gy,cc[c3]);for(var yy=ya;yy<=yb;yy+=4)if(!inside(sxx,yy)){ok2=false;break}if(!ok2)break;n2++}
+        var dd=Math.abs(sxx-G[0]);if(n2>bestN||(n2===bestN&&dd<bestD)){bestN=n2;bestD=dd;bestX=sxx}}
+      spine=bestX;vcor=[bestX-t.road/2];
     }
-    /* при every=2: ред, коридор, ред, gR, ред, коридор ... */
-    if(every===2){bands=[];y=y0+border;var ph=0;while(y<y1){if(ph===0){bands.push({t:"r",y:y,h:B.H});y+=B.H;bands.push({t:"c",y:y,h:corrW});y+=corrW;bands.push({t:"r",y:y,h:B.H});y+=B.H+t.gR}ph=0}}
-    /* гръбнак: вертикален път от входа, който стига до най-много коридори през площта */
-    function inside(x,y){if(!pin(P,x,y))return false;for(var z=0;z<ZN.length;z++)if(pin(ZN[z],x,y))return false;return true}
-    var cc=bands.filter(function(b2){return b2.t==="c"}).map(function(b2){return b2.y+corrW/2}).sort(function(p2,q2){return Math.abs(p2-G[1])-Math.abs(q2-G[1])});
-    var gy=Math.max(y0+1,Math.min(y1-1,G[1])),bestX=G[0],bestN=-1,bestD=1e18;
-    for(var sxx=x0+border+corrW/2;sxx<=x1-border-corrW/2;sxx+=2){var n2=0;
-      for(var ci=0;ci<cc.length;ci++){var ok2=true,ya=Math.min(gy,cc[ci]),yb=Math.max(gy,cc[ci]);for(var yy=ya;yy<=yb;yy+=4)if(!inside(sxx,yy)){ok2=false;break}if(!ok2)break;n2++}
-      var dd=Math.abs(sxx-G[0]);if(n2>bestN||(n2===bestN&&dd<bestD)){bestN=n2;bestD=dd;bestX=sxx}}
-    var spine=[bestX-corrW/2,bestX+corrW/2];
-    plotSpine[pi]={x:bestX,gy:gy};
     bands.forEach(function(bd,bi){if(bd.t!=="r")return;
-      for(var x=x0+border;x+B.W<=x1-border;){
-        if(x<spine[1]&&x+B.W>spine[0]){x=spine[1];continue}
-        var ex=[x-border,x+B.W+border,bd.y-border,bd.y+B.H+border],ok=boxOK(ex,P)&&boxFree(ex);
-        if(ok&&sx&&!(x+B.W<=sx[0]||x>=sx[1]||bd.y+B.H<=sx[2]||bd.y>=sx[3]))ok=false;
-        if(ok){var cx=x+B.W/2,cy=bd.y+B.H/2,u=cx*cs+cy*sn,v=-cx*sn+cy*cs;all.push({pi:pi,t:t,B:B,x:x,y:bd.y,bi:bi,band:bands,d:Math.hypot(cx-G[0],cy-G[1]),cs:cs,sn:sn,toXY:toXY})}
-        x+=B.W+t.gB;
-      }});
+      xs.forEach(function(col){var xx=col.x;
+        if(spine!=null&&xx<spine+corrW/2&&xx+B.W>spine-corrW/2)return;
+        var ex=[xx-border,xx+B.W+border,bd.y-border,bd.y+B.H+border];if(!boxOK(ex))return;
+        if(sx&&!(xx+B.W<=sx[0]||xx>=sx[1]||bd.y+B.H<=sx[2]||bd.y>=sx[3]))return;
+        var cxm=xx+B.W/2,cym=bd.y+B.H/2;
+        all.push({pi:pi,t:t,B:B,x:xx,y:bd.y,bi:bi,ci:col.ci,mir:t.mirror&&col.ci%2===1,d:Math.round(Math.abs(cym-G[1])/(B.H+1))*1e6+Math.abs(cxm-G[0])});
+      })});
+    PL[pi]={t:t,bands:bands,vcor:vcor,corrW:corrW,G:G,toXY:toXY,inside:inside,a:t.ang||0,spineX:spine};
     var w=tplWarn(t);if(w.length)warnT[t.name]=w;
   });
   all.sort(function(p,q){return p.d-q.d});
-  var E=0,sel=[];for(var i=0;i<all.length;i++){if(target>0&&E>=target-1e-9)break;sel.push(all[i]);E+=all[i].B.mwh}
-  /* чертане */
-  var nB=0,nP=0,MW=0,MWH=0,road=0,per={};
-  function poly(x,y,w,h,ang,st){L.polygon(rect(cen,x,y,w,h,ang),st).addTo(infraOnly)}
-  sel.forEach(function(s){var a=(s.t.ang||0);s.B.items.forEach(function(it){poly(s.x+it.x,s.y+it.y,it.w,it.h,a,{color:it.k==="p"?"#0ea5e9":"#f59e0b",weight:1,fillColor:it.k==="p"?"#0ea5e9":"#f59e0b",fillOpacity:.8,interactive:false})});
-    nB+=s.B.n;nP++;MW+=s.B.mw;MWH+=s.B.mwh;var k=s.t.name;per[k]=per[k]||{n:0,b:0,mwh:0,mw:0};per[k].n++;per[k].b+=s.B.n;per[k].mwh+=s.B.mwh;per[k].mw+=s.B.mw;
-    var key=s.pi+"|"+s.t.id;(used[key]=used[key]||{s:s,list:[]}).list.push(s)});
-  /* пътища: по коридорите + гръбнак към входа */
-  var RS={color:"#94a3b8",weight:0,fillColor:"#94a3b8",fillOpacity:.55,interactive:false},RR=[];
-  Object.keys(used).forEach(function(key){var U=used[key],t=U.s.t,a=t.ang||0,bands=U.s.band,corrW=t.road+2*t.toRoad,G=U.s.toXY(S.bGate),SP=plotSpine[U.s.pi]||{x:G[0],gy:G[1]},xs=SP.x,yTop=SP.gy,yBot=SP.gy;
-    if(Math.abs(G[0]-xs)>0.5)RR.push(rect(cen,Math.min(G[0],xs),SP.gy-t.road/2,Math.abs(G[0]-xs)+t.road/2,t.road,a));
-    bands.forEach(function(bd,bi){if(bd.t!=="c")return;var adj=U.list.filter(function(s){return s.bi===bi-1||s.bi===bi+1});if(!adj.length)return;
-      var xa=Math.min(xs,Math.min.apply(null,adj.map(function(s){return s.x}))),xb=Math.max(xs,Math.max.apply(null,adj.map(function(s){return s.x+s.B.W}))),yc=bd.y+t.toRoad;
-      RR.push(rect(cen,xa,yc,xb-xa,t.road,a));yTop=Math.max(yTop,yc+t.road);yBot=Math.min(yBot,yc)});
-    if(yTop>yBot)RR.push(rect(cen,xs-t.road/2,yBot,t.road,yTop-yBot,a));
+  /* система: мощност и енергия определят броя PCS и контейнери (не повече от нужното) */
+  var sel=[],remE=tE,remP=tP;
+  for(var i=0;i<all.length;i++){var s0=all[i],bt=s0.t.bat,pc=s0.t.pcs;
+    if(!tE&&!tP){s0.k=s0.B.n;s0.kp=s0.B.nP;sel.push(s0);continue}
+    var k=tE?Math.min(s0.B.n,Math.max(0,Math.ceil(remE/bt.mwh-1e-9))):s0.B.n,kp=tP?Math.min(s0.B.nP,Math.max(0,Math.ceil(remP/(pc.kw/1000)-1e-9))):s0.B.nP;
+    if(tE&&!tP&&k===0)break;if(tP&&!tE&&kp===0)break;if(tE&&tP&&k===0&&kp===0)break;
+    s0.k=k;s0.kp=kp;remE-=k*bt.mwh;remP-=kp*pc.kw/1000;sel.push(s0)}
+  /* чертане на блоковете */
+  var per={},pcsN=0,nB=0,MW=0,MWH=0,RR=[];
+  function L2(x,y,a){var r=rect(cen,x,y,0,0,a);return r[0]}
+  function polyL(pts,a){return pts.map(function(q){return L2(q[0],q[1],a)})}
+  sel.sort(function(p,q){return p.pi-q.pi||p.y-q.y||p.x-q.x});
+  sel.forEach(function(s){var t=s.t,a=t.ang||0;
+    var kb=0,kq=0,kaLim=0;
+    s.B.items.forEach(function(it){if(it.k==="b"){if(kb>=s.k)return;kb++}else if(it.k==="p"){if(kq>=s.kp)return;kq++}
+      var ix=s.mir?s.B.W-it.x-it.w:it.x,col=it.k==="p"?"#0ea5e9":(it.k==="a"?"#22c55e":t.color);
+      var pg=L.polygon(rect(cen,s.x+ix,s.y+it.y,it.w,it.h,a),{color:"#0009",weight:.6,fillColor:col,fillOpacity:.85,interactive:it.k==="p"}).addTo(infraOnly);
+      if(it.k==="p"){pcsN++;pg.bindTooltip("PCS-"+pcsN+" · "+esc(t.name))}});
+    var em=s.k*t.bat.mwh,pm=s.kp*t.pcs.kw/1000;nB+=s.k;MW+=pm;MWH+=em;var r=per[t.id]=per[t.id]||{t:t,n:0,b:0,p:0,mwh:0,mw:0,cmw:0};r.n++;r.b+=s.k;r.p+=s.kp;r.mwh+=em;r.mw+=pm;r.cmw+=s.k*(+t.bat.mw||0)});
+  /* пътища */
+  var byPlot={};sel.forEach(function(s){(byPlot[s.pi]=byPlot[s.pi]||[]).push(s)});
+  Object.keys(byPlot).forEach(function(pk){var U=byPlot[pk],D=PL[pk],t=D.t,a=D.a,rw=t.road,cw=D.corrW,H=[],V=[],polys=[];
+    var bx0=Math.min.apply(null,U.map(function(s){return s.x})),bx1=Math.max.apply(null,U.map(function(s){return s.x+s.B.W})),by0=Math.min.apply(null,U.map(function(s){return s.y})),by1=Math.max.apply(null,U.map(function(s){return s.y+s.B.H}));
+    var ex0=bx0-t.toRoad-(t.ring?rw:0),ex1=bx1+t.toRoad+(t.ring?rw:0);
+    /* вертикални пътища: само до използвани блокове */
+    var vUsed=[];D.vcor.forEach(function(vx){
+      var adjB=D.spineX!=null?U:U.filter(function(s2){return Math.abs(s2.x+s2.B.W-(vx-t.toRoad))<0.6||Math.abs(s2.x-(vx+rw+t.toRoad))<0.6});
+      if(adjB.length)vUsed.push({x:vx,b:adjB})});
+    D.bands.forEach(function(bd,bi){if(bd.t!=="c")return;var adj=U.filter(function(s2){return s2.bi===bi-1||s2.bi===bi+1});if(!adj.length)return;
+      var yc=bd.y+t.toRoad,xa=Math.min.apply(null,adj.map(function(s2){return s2.x})),xb=Math.max.apply(null,adj.map(function(s2){return s2.x+s2.B.W}));
+      if(t.ring){xa=ex0;xb=ex1}
+      else if(vUsed.length){var near=null,nd=1e18;vUsed.forEach(function(v){var d=v.x<xa?xa-v.x:(v.x>xb?v.x-xb:0);if(d<nd){nd=d;near=v}});if(near){xa=Math.min(xa,near.x);xb=Math.max(xb,near.x+rw)}}
+      H.push([xa,yc,xb,yc+rw])});
+    vUsed.forEach(function(v){var ya,yb;
+      if(D.spineX!=null){ya=Math.min(D.G[1],H.length?Math.min.apply(null,H.map(function(h){return h[1]})):D.G[1]);yb=Math.max(D.G[1],H.length?Math.max.apply(null,H.map(function(h){return h[3]})):D.G[1])}
+      else{ya=Math.min.apply(null,v.b.map(function(s2){return s2.y}))-t.toRoad-rw;yb=Math.max.apply(null,v.b.map(function(s2){return s2.y+s2.B.H}))+t.toRoad+rw}
+      if(t.ring){ya=Math.max(ya,by0-t.toRoad-rw);yb=Math.min(yb,by1+t.toRoad+rw)}
+      V.push([v.x,ya,v.x+rw,yb])});
+    if(t.ring){var o=[bx0-t.toRoad-rw,by0-t.toRoad-rw,bx1+t.toRoad+rw,by1+t.toRoad+rw],ii=[bx0-t.toRoad,by0-t.toRoad,bx1+t.toRoad,by1+t.toRoad];
+      polys.push({o:rrect(o[0],o[1],o[2],o[3],t.rf+rw),h:rrect(ii[0],ii[1],ii[2],ii[3],t.rf)});
+      V.push([o[0],o[1],ii[0],o[3]]);V.push([ii[2],o[1],o[2],o[3]]);H.push([o[0],o[1],o[2],ii[1]]);H.push([o[0],ii[3],o[2],o[3]]);}
+    /* вход → най-близкия път */
+    var G=D.G,best=null,bdst=1e18;H.concat(V).forEach(function(r){var qx=Math.max(r[0],Math.min(r[2],G[0])),qy=Math.max(r[1],Math.min(r[3],G[1])),d=Math.hypot(qx-G[0],qy-G[1]);if(d<bdst){bdst=d;best=[qx,qy]}});
+    if(best&&bdst>0.5){if(Math.abs(best[0]-G[0])>Math.abs(best[1]-G[1]))H.push([Math.min(G[0],best[0]),best[1]-rw/2,Math.max(G[0],best[0]),best[1]+rw/2]);else V.push([best[0]-rw/2,Math.min(G[1],best[1]),best[0]+rw/2,Math.max(G[1],best[1])])}
+    var drawH=H;
+    var drawV=V;
+    /* при пръстен страните му се чертаят заоблени, затова не се чертаят като правоъгълници */
+    if(t.ring){drawV=V.filter(function(v){return!(Math.abs(v[1]-(by0-t.toRoad-rw))<1e-6&&Math.abs(v[3]-(by1+t.toRoad+rw))<1e-6&&(Math.abs(v[0]-(bx0-t.toRoad-rw))<1e-6||Math.abs(v[2]-(bx1+t.toRoad+rw))<1e-6))});
+      drawH=H.filter(function(h){return!(Math.abs(h[0]-(bx0-t.toRoad-rw))<1e-6&&Math.abs(h[2]-(bx1+t.toRoad+rw))<1e-6&&(Math.abs(h[1]-(by0-t.toRoad-rw))<1e-6||Math.abs(h[3]-(by1+t.toRoad+rw))<1e-6))})}
+    drawH.concat(drawV).forEach(function(r){RR.push(polyL([[r[0],r[1]],[r[2],r[1]],[r[2],r[3]],[r[0],r[3]]],a))});
+    polys.forEach(function(pp){RR.push({ring:polyL(pp.o,a),hole:polyL(pp.h,a)})});
+    /* закръгления при пресичанията */
+    var rf=+t.rf||0;
+    if(rf>0.2)H.forEach(function(h){V.forEach(function(v){
+      if(h[2]<v[0]-0.01||h[0]>v[2]+0.01||v[3]<h[1]-0.01||v[1]>h[3]+0.01)return;
+      [-1,1].forEach(function(sx2){var hx=sx2>0?h[2]>v[2]+rf*0.5:h[0]<v[0]-rf*0.5;if(!hx)return;
+        [-1,1].forEach(function(sy2){var vy=sy2>0?v[3]>h[3]+rf*0.5:v[1]<h[1]-rf*0.5;if(!vy)return;
+          RR.push(polyL(fillet(sx2>0?v[2]:v[0],sy2>0?h[3]:h[1],sx2,sy2,rf),a))})})})});
   });
-  /* пътищата се изрязват по площта */
+  var RS={color:"#94a3b8",weight:0,fillColor:"#c084fc",fillOpacity:.55,interactive:false},road=0;
   if(RR.length){
-    var rp=RR.map(function(r){var q=r.map(function(z){return[z[1],z[0]]});q.push(q[0]);return[q]}),pl=S.plots.map(function(p){var q=p.map(function(z){return[z[1],z[0]]});q.push(q[0]);return[q]}),res=null;
+    function ring(r){var q=r.map(function(z){return[z[1],z[0]]});q.push(q[0]);return q}
+    var rp=RR.map(function(r){return r.ring?[ring(r.ring),ring(r.hole).reverse()]:[ring(r)]}),pl=S.plots.map(function(p){return[ring(p)]}),res=null;
     var ob=S.zones.filter(function(z){return z.length>=3});(S.subs||[]).forEach(function(sb,k){if(k!==S.subIdx&&sb.state)(sb.state.plots||[]).forEach(function(q){ob.push(q)})});
     try{res=polygonClipping.intersection(polygonClipping.union.apply(null,rp),polygonClipping.union.apply(null,pl));
-      if(res&&ob.length)res=polygonClipping.difference(res,polygonClipping.union.apply(null,ob.map(function(p){var q=p.map(function(z){return[z[1],z[0]]});q.push(q[0]);return[q]})))}catch(e){res=null}
-    if(res){res.forEach(function(pg){L.polygon(pg.map(function(r){return r.map(function(z){return[z[1],z[0]]})}),RS).addTo(infraOnly);var A=0;pg.forEach(function(r,k){var a2=0;for(var i=0;i<r.length-1;i++){a2+=(r[i][0]*mLng)*(r[i+1][1]*mLat)-(r[i+1][0]*mLng)*(r[i][1]*mLat)}A+=(k?-1:1)*Math.abs(a2)/2});road+=A})}
-    else RR.forEach(function(r){L.polygon(r,RS).addTo(infraOnly)});
-    var tr0=btpls()[0];road=road/Math.max(1,(tr0&&tr0.road)||4);
+      if(res&&ob.length)res=polygonClipping.difference(res,polygonClipping.union.apply(null,ob.map(function(p){return[ring(p)]})))}catch(e){res=null}
+    if(res){res.forEach(function(pg){L.polygon(pg.map(function(r){return r.map(function(z){return[z[1],z[0]]})}),RS).addTo(infraOnly);pg.forEach(function(r,k){var a2=0;for(var i=0;i<r.length-1;i++)a2+=(r[i][0]*mLng)*(r[i+1][1]*mLat)-(r[i+1][0]*mLng)*(r[i][1]*mLat);road+=(k?-1:1)*Math.abs(a2)/2})})}
   }
+  var rwAvg=(T[0]&&T[0].road)||4;road=road/rwAvg;
   var gm=L.marker(S.bGate,{draggable:true,icon:L.divIcon({className:"poim",html:"Вход",iconSize:[44,22],iconAnchor:[22,11]})}).addTo(infraOnly);
   gm.on("dragend",function(){var p=gm.getLatLng();S.bGate=[p.lat,p.lng];save();calcInfra(true)});
-  info.push("BESS: "+nf(nP)+" блока · "+nf(nB)+" контейнера · "+nf(MWH,1)+" MWh · PCS "+nf(MW,1)+" MW · пътища ≈ "+nf(road,0)+" m");
-  Object.keys(per).forEach(function(k){var r=per[k];info.push("  „"+k+"“: "+nf(r.n)+" блока, "+nf(r.b)+" контейнера, "+nf(r.mwh,1)+" MWh")});
-  if(target>0&&MWH<target-1e-6)info.push("⚠ Място има за "+nf(MWH,1)+" от "+nf(target,0)+" MWh.");
+  info.push("BESS: "+nf(pcsN)+" PCS · "+nf(nB)+" контейнера · "+nf(MW,1)+" MW / "+nf(MWH,1)+" MWh · пътища ≈ "+nf(road,0)+" m");
+  if(tE&&MWH<tE-1e-6)info.push("⚠ Място има за "+nf(MWH,1)+" от "+nf(tE,0)+" MWh.");
+  if(tP&&MW<tP-1e-6)info.push("⚠ PCS: "+nf(MW,1)+" от "+nf(tP,1)+" MW – няма място за още PCS или лейаутът има малко PCS на блок.");
+  if(tP&&tE){var cm=0;Object.keys(per).forEach(function(k){cm+=per[k].cmw});if(cm>0&&cm<tP-1e-6)info.push("⚠ Контейнерите дават до "+nf(cm,1)+" MW (C-rate) – под исканите "+nf(tP,1)+" MW. Нужни са още контейнери или друг модел.");
+    var used2=Object.keys(per).map(function(k){return per[k]}),freeSlots=0;sel.forEach(function(s){freeSlots+=(s.B.n-s.k)+(s.B.nP-s.kp)});
+    var blk=sel.length?sel[0].B.n+sel[0].B.nP:0;if(freeSlots>blk)info.push("Част от местата в блоковете остават празни: съотношението контейнери/PCS на лейаута не съвпада с "+nf(tE/tP,2)+" h. Препоръка: около "+nf(tE/tP*(used2[0]?used2[0].t.pcs.kw/1000:1)/((used2[0]&&used2[0].t.bat.mwh)||1),1)+" контейнера на PCS.")}
   Object.keys(warnT).forEach(function(k){warnT[k].forEach(function(w){info.push("⚠ „"+k+"“ – "+w)})});
-  bessRes={mw:MW,mwh:MWH,nB:nB,nP:nP,road:road};
+  bessRes={mw:MW,mwh:MWH,nB:nB,nP:pcsN,road:road,per:per};
   return bessRes;
+}
+/* обобщителна таблица като на чертежите */
+function bessTable(){
+  if(!bessRes||!bessRes.per)return"";var P=Object.keys(bessRes.per).map(function(k){return bessRes.per[k]});if(!P.length)return"";
+  var cols=P.concat(P.length>1?[{tot:1}]:[]);
+  function cell(r,f){if(r.tot){if(f==="mw")return nf(bessRes.mw,1);if(f==="mwh")return nf(bessRes.mwh,0);if(f==="p")return nf(bessRes.nP);if(f==="b")return nf(bessRes.nB);if(f==="c")return nf(bessRes.mwh>0?bessRes.mw/bessRes.mwh:0,2)+"C";return"—"}
+    var t=r.t;return{mw:nf(r.mw,1),mwh:nf(r.mwh,0),pt:esc((t.pcs.man?t.pcs.man+" ":"")+t.pcs.model),p:nf(r.p),pu:nf(t.pcs.kw/1000,2),bt:esc((t.bat.man?t.bat.man+" ":"")+t.bat.model),b:nf(r.b),c:nf(r.mwh>0?r.mw/r.mwh:0,2)+"C"}[f]}
+  var rows=[["Мощност заряд/разряд, MW","mw"],["Енергия, MWh","mwh"],["Тип PCS","pt"],["PCS, бр.","p"],["Мощност на PCS, MW","pu"],["Тип батериен контейнер","bt"],["Контейнери, бр.","b"],["C-rate","c"]];
+  return'<table class="tbl rt rsm" style="width:100%"><tr><th></th>'+cols.map(function(r){return'<th>'+(r.tot?"Общо":'<span style="display:inline-block;width:9px;height:9px;background:'+r.t.color+';margin-right:4px"></span>'+esc(r.t.name))+'</th>'}).join("")+'</tr>'+
+    rows.map(function(rr){return'<tr><td>'+rr[0]+'</td>'+cols.map(function(r){return'<td>'+cell(r,rr[1])+'</td>'}).join("")+'</tr>'}).join("")+'</table>';
 }
 function projSSPos(){var p=null;(S.subs||[]).forEach(function(sb,i){if(i!==S.subIdx&&sb.state&&sb.state.ss&&sb.state.ss.on&&sb.state.ssPos)p=sb.state.ssPos});return p}
 /* ---------- вид на подобекта и ПС ---------- */
@@ -4652,19 +4731,26 @@ function bessUI(){
     '<button type="button" class="openLib" data-k="bat" style="width:100%;margin:4px 0 8px">Избери батерия от библиотеката</button>'+
     '<div class="selbox"><b>PCS: '+esc((t.pcs.man?t.pcs.man+" ":"")+t.pcs.model)+'</b><p class="note">'+nf(t.pcs.kw)+' kW · '+nf(t.pcs.l,2)+' × '+nf(t.pcs.w,2)+' m · отстъпи '+nf(t.pcs.sF,1)+'/'+nf(t.pcs.sB,1)+'/'+nf(t.pcs.sS,1)+' m</p></div>'+
     '<button type="button" class="openLib" data-k="pcs" style="width:100%;margin:4px 0 8px">Избери PCS от библиотеката</button>'+
-    '<div class="grid2"><label>Контейнери на PCS<input type="number" min="1" step="1" data-t="n" value="'+t.n+'"></label><label>Редове в блока<select data-t="rows">'+[1,2,3,4].map(function(r){return'<option'+(+t.rows===r?" selected":"")+'>'+r+'</option>'}).join("")+'</select></label>'+
-    '<label>Място на PCS<select data-t="pcsPos"><option value="end"'+(t.pcsPos!=="mid"?" selected":"")+'>В края на реда</option><option value="mid"'+(t.pcsPos==="mid"?" selected":"")+'>В средата</option></select></label>'+
-    '<label>Път между<select data-t="roadEvery"><option value="1"'+(+t.roadEvery===1?" selected":"")+'>всеки ред блокове</option><option value="2"'+(+t.roadEvery!==1?" selected":"")+'>два реда (общ път)</option></select></label>'+
+    '<div class="row" style="gap:6px;margin:4px 0"><button type="button" id="tPre">Шаблон: 2 PCS + колони по двойки</button><label style="display:flex;align-items:center;gap:6px;margin:0">Цвят<input type="color" data-t="color" value="'+t.color+'" style="width:44px;padding:0"></label></div>'+
+    '<div class="grid2">'+
+    '<label>Колони контейнери<input type="number" min="1" step="1" data-t="cols" value="'+t.cols+'"></label><label>Редове контейнери<input type="number" min="1" step="1" data-t="rows" value="'+t.rows+'"></label>'+
+    '<label>Колони в група<input type="number" min="1" step="1" data-t="grp" value="'+t.grp+'"></label><label>Контейнерите са<select data-t="cOr"><option value="along"'+(t.cOr!=="across"?" selected":"")+'>надлъжно (по реда)</option><option value="across"'+(t.cOr==="across"?" selected":"")+'>напречно</option></select></label>'+
+    '<label>PCS в стека<input type="number" min="1" max="6" step="1" data-t="nPcs" value="'+t.nPcs+'"></label><label>PCS са<select data-t="pOr"><option value="along"'+(t.pOr!=="across"?" selected":"")+'>надлъжно</option><option value="across"'+(t.pOr==="across"?" selected":"")+'>напречно</option></select></label>'+
+    '<label>Място на PCS<select data-t="pcsPos"><option value="left"'+(t.pcsPos==="left"?" selected":"")+'>отляво</option><option value="right"'+(t.pcsPos==="right"?" selected":"")+'>отдясно</option><option value="mid"'+(t.pcsPos==="mid"?" selected":"")+'>в средата</option></select></label>'+
+    '<label>Спомагателни трафа на PCS<select data-t="aux">'+[0,1,2].map(function(v){return'<option'+(+t.aux===v?" selected":"")+'>'+v+'</option>'}).join("")+'</select></label>'+
+    '<label class="chk"><input type="checkbox" data-c="mirror"'+(t.mirror?" checked":"")+'> Огледално всеки втори блок</label><label class="chk"><input type="checkbox" data-c="ring"'+(t.ring?" checked":"")+'> Път около двора</label>'+
+    '<label>Път между редове блокове<select data-t="roadEvery"><option value="1"'+(+t.roadEvery===1?" selected":"")+'>след всеки ред</option><option value="2"'+(+t.roadEvery!==1?" selected":"")+'>общ за два реда</option></select></label>'+
+    '<label>Път между колони блокове (0 = само главен)<input type="number" min="0" step="1" data-t="colRoad" value="'+(t.colRoad||0)+'"></label>'+
     '<label>Ориентация (°)<input type="number" step="1" data-t="ang" value="'+(t.ang||0)+'"></label></div>';
   var q=treq(t);
-  h+='<div class="grid2" style="margin-top:6px">'+TPL_F.map(function(f){var bad=q[f[0]]!=null&&+t[f[0]]<q[f[0]]-1e-9;return'<label'+(bad?' style="color:#f87171"':'')+'>'+f[1]+' (m)'+(q[f[0]]!=null?' · мин. '+nf(q[f[0]],2):'')+'<input type="number" step="0.1" min="0" data-t="'+f[0]+'" value="'+t[f[0]]+'"'+(bad?' style="border-color:#f87171"':'')+'></label>'}).join("")+'</div>'+
+  h+='<div class="grid2" style="margin-top:6px">'+TPL_G.map(function(f){var bad=q[f[0]]!=null&&+t[f[0]]<q[f[0]]-1e-9;return'<label'+(bad?' style="color:#f87171"':'')+'>'+f[1]+' (m)'+(q[f[0]]!=null?' · мин. '+nf(q[f[0]],2):'')+'<input type="number" step="0.1" min="0" data-t="'+f[0]+'" value="'+t[f[0]]+'"'+(bad?' style="border-color:#f87171"':'')+'></label>'}).join("")+'</div>'+
     '<button type="button" id="tReq" style="width:100%;margin-top:6px">Задай минималните отстъпи</button>'+tplSVG(t);
   var w=tplWarn(t);if(w.length)h+='<div class="note" style="color:#f87171">'+w.map(function(x){return"⚠ "+esc(x)}).join("<br>")+'</div>';
   h+='</section>';
-  h+='<section class="card"><h2>Зони и подреждане</h2><div class="grid2"><label>Цел (MWh, 0 = колкото се събира)<input type="number" min="0" step="1" id="bTarget" value="'+(+S.bTarget||0)+'"></label><label>До границата (m)<input type="number" min="0" step="0.5" id="bBorder" value="'+(S.bBorder!=null?S.bBorder:(R.toBorder!=null?R.toBorder:5))+'"></label><label>До ПС (m)<input type="number" min="0" step="0.5" id="bToSS" value="'+(S.bToSS!=null?S.bToSS:(R.toSS!=null?R.toSS:10))+'"></label></div>';
+  h+='<section class="card"><h2>Зони и подреждане</h2><div class="grid2"><label>Мощност на системата (MW)<input type="number" min="0" step="1" id="bP" value="'+(+S.bP||0)+'"></label><label>Енергия (MWh)<input type="number" min="0" step="1" id="bE" value="'+(+S.bE||+S.bTarget||0)+'"></label><label>Часове (h)<input type="number" min="0" step="0.5" id="bH" value="'+(+S.bP>0&&+S.bE>0?Math.round(S.bE/S.bP*100)/100:0)+'"></label><label>До границата (m)<input type="number" min="0" step="0.5" id="bBorder" value="'+(S.bBorder!=null?S.bBorder:(R.toBorder!=null?R.toBorder:5))+'"></label><label>До ПС (m)<input type="number" min="0" step="0.5" id="bToSS" value="'+(S.bToSS!=null?S.bToSS:(R.toSS!=null?R.toSS:10))+'"></label></div>';
   if(!S.plots.length)h+='<p class="note">Начертай или импортирай площ (петно) в 1 Обект. Всяко петно е зона с отделен типов лейаут.</p>';
   else h+='<table class="tbl" style="width:100%;margin-top:6px"><tr><th>Зона</th><th>ха</th><th>Типов лейаут</th></tr>'+S.plots.map(function(p,i){var inf=S.plotInfo[i]||{};return'<tr><td>'+esc(inf.id||("Зона "+(i+1)))+'</td><td>'+nf(areaLL(p)/1e4,2)+'</td><td><select class="zSel" data-i="'+i+'">'+T.map(function(x){return'<option value="'+x.id+'"'+(inf.bt===x.id?" selected":"")+'>'+esc(x.name)+'</option>'}).join("")+'</select></td></tr>'}).join("")+'</table>';
-  h+='<p class="note">Нарежда блоковете от входа навътре. Влачи „Вход“ на картата. За смесени конфигурации начертай отделни петна и им дай различни лейаути.</p><div id="bessOut" class="note"></div></section>';
+  h+='<p class="note">Задай две от трите: мощност, енергия, часове. Те определят точно колко PCS и контейнери се слагат – не повече. 0 = колкото се събира. Контейнерите може да се ползват за повече часове от номиналните. Нарежда блоковете от входа навътре. Влачи „Вход“ на картата. За смесени конфигурации (напр. фази) начертай отделни петна и им дай различни лейаути.</p><div id="bessOut" class="note"></div>'+(+S.bP>0&&+S.bE>0?'<button type="button" id="bFit" style="width:100%;margin-top:6px">Нагласи броя контейнери в лейаутите по часовете</button>':'')+'<div id="bessTbl" style="margin-top:8px"></div></section>';
   box.innerHTML=h;
   function redo(){save();bessUI();calcInfra(true)}
   $("bReg").onchange=function(){S.bregion=this.value;redo()};
@@ -4674,10 +4760,15 @@ function bessUI(){
   $("tCopy").onclick=function(){var c=JSON.parse(JSON.stringify(t));c.id="T"+Date.now().toString(36);c.name=t.name+" (копие)";T.push(c);tplCur=T.length-1;tplSaveGlobal();redo()};
   $("tDel").onclick=function(){if(T.length<2||!confirm("Да изтрия ли „"+t.name+"“?"))return;T.splice(tplCur,1);tplCur=0;tplSaveGlobal();redo()};
   $("tName").onchange=function(){t.name=this.value.trim().slice(0,40)||t.name;tplSaveGlobal();redo()};
-  $("tReq").onclick=function(){var q2=treq(t);TPL_F.forEach(function(f){if(q2[f[0]]!=null)t[f[0]]=q2[f[0]]});tplSaveGlobal();redo()};
-  Array.prototype.forEach.call(box.querySelectorAll("[data-t]"),function(e){e.onchange=function(){var k=e.dataset.t;t[k]=k==="pcsPos"?e.value:Math.max(k==="ang"?-360:0,parseFloat(e.value)||0);tplSaveGlobal();redo()}});
+  $("tReq").onclick=function(){var q2=treq(t);TPL_G.forEach(function(f){if(q2[f[0]]!=null)t[f[0]]=q2[f[0]]});tplSaveGlobal();redo()};
+  Array.prototype.forEach.call(box.querySelectorAll("[data-t]"),function(e){e.onchange=function(){var k=e.dataset.t;t[k]=["pcsPos","cOr","pOr","color"].indexOf(k)>=0?e.value:Math.max(k==="ang"?-360:0,parseFloat(e.value)||0);tplSaveGlobal();redo()}});
+  Array.prototype.forEach.call(box.querySelectorAll("[data-c]"),function(e){e.onchange=function(){t[e.dataset.c]=e.checked;tplSaveGlobal();redo()}});
+  $("tPre").onclick=function(){var p2=tplNew("pairs");p2.id=t.id;p2.color=t.color;T[tplCur]=p2;tplSaveGlobal();redo()};
   Array.prototype.forEach.call(box.querySelectorAll(".zSel"),function(e){e.onchange=function(){var i=+e.dataset.i;S.plotInfo[i]=S.plotInfo[i]||{id:"Зона "+(i+1)};S.plotInfo[i].bt=e.value;redo()}});
-  $("bTarget").onchange=function(){S.bTarget=Math.max(0,parseFloat(this.value)||0);redo()};
+  if($("bFit"))$("bFit").onclick=function(){T.forEach(function(t2){var rec=S.bE/S.bP*(t2.pcs.kw/1000)/t2.bat.mwh,nb=Math.max(1,Math.round(rec*t2.nPcs));t2.cols=Math.max(1,Math.ceil(nb/Math.max(1,t2.rows)));if(t2.grp>t2.cols)t2.grp=t2.cols});tplSaveGlobal();toast("Лейаутите са нагласени за "+nf(S.bE/S.bP,2)+" h",3500);redo()};
+  $("bP").onchange=function(){S.bP=Math.max(0,parseFloat(this.value)||0);var hh=parseFloat($("bH").value)||0;if(S.bP>0&&hh>0&&!(+S.bE>0))S.bE=S.bP*hh;redo()};
+  $("bE").onchange=function(){S.bE=Math.max(0,parseFloat(this.value)||0);delete S.bTarget;redo()};
+  $("bH").onchange=function(){var hh=Math.max(0,parseFloat(this.value)||0);if(+S.bP>0)S.bE=S.bP*hh;delete S.bTarget;redo()};
   $("bBorder").onchange=function(){S.bBorder=Math.max(0,parseFloat(this.value)||0);redo()};
   $("bToSS").onchange=function(){S.bToSS=Math.max(0,parseFloat(this.value)||0);redo()};
 }
@@ -4736,7 +4827,7 @@ function calcInfra(final){
   }
   if(!S.bessOn&&!S.ss.on)info.push("Празен подобект – само площ. Избери „Подстанция в подобект“, ако ПС е тук.");
   var html=info.map(function(t){return"<div>"+esc(t)+"</div>"}).join("");
-  if($("infraOut"))$("infraOut").innerHTML=html;if($("bessOut"))$("bessOut").innerHTML=html;
+  if($("infraOut"))$("infraOut").innerHTML=html;if($("bessOut"))$("bessOut").innerHTML=html;if($("bessTbl"))$("bessTbl").innerHTML=S.bessOn?bessTable():"";
   $("kpiTxt").textContent=(S.bessOn?"BESS":"Празен")+" · "+[S.bessOn&&bessRes?nf(bessRes.mw,1)+" MW / "+nf(bessRes.mwh,0)+" MWh":"",S.ss.on?"ПС "+nf(M.n*M.mva)+" MVA":""].filter(Boolean).join(" · ");
   try{renderShapeList()}catch(_){}
   if(final&&S.subs&&S.subs.length){
@@ -4818,7 +4909,7 @@ function collectSubs(done){
     (function wait(){var r=S.subs[i].res;if(r&&r.t>t0&&r.annual!=null||Date.now()-t0>40000){setTimeout(grab,300)}else setTimeout(wait,400)})();
   }
   function grab(){
-    var sb=S.subs[i],sh=subShapes(),item={i:i,name:sb.name,kind:subKindOf(),res:sb.res,shapes:sh,info:$("infraOut")?$("infraOut").innerText:"",html:null,img:null};
+    var sb=S.subs[i],sh=subShapes(),item={i:i,name:sb.name,kind:subKindOf(),res:sb.res,shapes:sh,info:$("infraOut")?$("infraOut").innerText:"",html:null,img:null,tbl:S.bessOn?bessTable():""};
     sh.name=sb.name;sh.col=SUBC[i%SUBC.length];
     function fin(){out.push(item);i++;setTimeout(next,100)}
     if(!S.noPV&&last){
@@ -4852,7 +4943,7 @@ function subsReport(h,data){
       mid+=x+'</section>';
     }else{
       mid+=(d.info?'<ul class="rn">'+d.info.split("\n").filter(Boolean).map(function(l){return"<li>"+esc(l)+"</li>"}).join("")+'</ul>':'')+
-        (d.img?'<img src="'+d.img+'" style="width:100%" alt="Разположение">':'')+'</section>';
+        (d.tbl?'<h4>Обобщение на BESS</h4>'+d.tbl:'')+(d.img?'<img src="'+d.img+'" style="width:100%" alt="Разположение">':'')+'</section>';
     }
   });
   h=h.slice(0,a)+mid+h.slice(b);
