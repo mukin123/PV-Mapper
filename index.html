@@ -1212,6 +1212,7 @@ table.rt td:first-child{width:38%;color:#445}
         <label style="grid-column:1/3">Добави имот по идентификатор<input id="parcelId" type="text" inputmode="decimal" placeholder="напр. 10135.1504.5, 10135.1504.6"></label>
         <button id="btnParcelId" type="button" style="grid-column:1/3">Добави имотите</button>
       <button type="button" id="btnImp" style="width:100%;margin-top:6px">Импорт: координати (Stereo 70, БГС2005, UTM…) или файл KML/DXF/GeoJSON</button>
+      <button type="button" id="btnReas" style="width:100%;margin-top:6px">Разпредели площите по подобекти</button>
       </div>
       <p class="note">Имотите идват от кадастралната карта на АГКК (услуга INSPIRE). „Имот от кадастъра“: кликай върху имоти, за да ги добавиш; клик върху вече добавен имот го маха. Слоят „Кадастър (АГКК)“ в менюто на слоевете показва границите при приближение. Съседните имоти може да слееш в едно петно, иначе всеки има собствен отстъп от границата. Очертанието е информативно, не е официална скица. Можеш да добавиш няколко петна за строене. „Забранена зона“ е място, на което не се слагат панели (дере, дърво, сграда). Точки: натисни „✎ Точки“ горе, за да се покажат. Влачи за преместване, кликни върху малкия кръг между две точки за нова, двоен или десен клик върху точка за изтриване.</p>
     </section>
@@ -4235,22 +4236,29 @@ function impAdd(polys,src){
 }
 /* разпределяне на импортирани площи по подобекти */
 var impPrev=null;
-function impAssign(polys,src){
+function subReassign(){
+  if(!S.subs||!S.subs.length){S.subs=[{name:"Подобект 1",state:subSnap()}];S.subIdx=0}
+  S.subs[S.subIdx].state=subSnap();
+  var all=[];S.subs.forEach(function(sb,k){(sb.state.plots||[]).forEach(function(p,i){var q=p.map(function(z){return[z[0],z[1]]}),inf=(sb.state.plotInfo||[])[i];q.nm=inf&&inf.id||("Площ "+(i+1));q.grp=sb.name;q.from=k;q.info=inf;all.push(q)})});
+  if(all.length<2){toast("Трябват поне 2 площи.",3000);return}
+  impAssign(all,"Площ",true);
+}
+function impAssign(polys,src,reas){
   var o=$("lossv");o.hidden=false;o.querySelector(".rbar b").textContent="Разпредели площите по подобекти";
   if(!S.subs||!S.subs.length){S.subs=[{name:"Подобект 1",state:subSnap()}];S.subIdx=0}
   var subs=S.subs,grps=[];polys.forEach(function(p,i){p.nm=p.nm||(src+" "+(i+1));if(p.grp&&grps.indexOf(p.grp)<0)grps.push(p.grp)});
   var NEW=["Нов A","Нов B","Нов C","Нов D","Нов E","Нов F","Нов G","Нов H"];
   function opts(){return subs.map(function(sb,i){return'<option value="s'+i+'">'+esc(sb.name)+(i===S.subIdx?" (текущ)":"")+'</option>'}).join("")+NEW.map(function(n,k){return'<option value="n'+k+'">'+n+'</option>'}).join("")+'<option value="x">– пропусни –</option>'}
   var cols=["#22d3ee","#f472b6","#a3e635","#fbbf24","#a78bfa","#fb7185","#34d399","#60a5fa","#f97316","#e879f9"];
-  var h='<p class="note">Намерих '+polys.length+' площи. Избери за всяка към кой подобект отива.</p>'+
-    '<div class="row" style="flex-wrap:wrap;gap:6px;margin-bottom:8px"><button type="button" id="iaCur">Всички в текущия</button><button type="button" id="iaEach">Всяка в нов подобект</button>'+(grps.length>1?'<button type="button" id="iaGrp">По папки ('+grps.length+')</button>':'')+'</div>'+
+  var h='<p class="note">'+(reas?polys.length+' площи. Подобекти без площи ще бъдат премахнати.':'Намерих '+polys.length+' площи.')+' Избери за всяка към кой подобект отива.</p>'+
+    '<div class="row" style="flex-wrap:wrap;gap:6px;margin-bottom:8px"><button type="button" id="iaCur">Всички в текущия</button><button type="button" id="iaEach">Всяка в нов подобект</button>'+(grps.length>1&&!reas?'<button type="button" id="iaGrp">По папки ('+grps.length+')</button>':'')+'</div>'+
     '<div style="max-height:46vh;overflow:auto"><table class="tbl" style="width:100%"><tr><th>#</th><th>Име</th><th>ха</th><th>Подобект</th></tr>'+
     polys.map(function(p,i){return'<tr><td><b style="color:'+cols[i%cols.length]+'">'+(i+1)+'</b></td><td>'+esc(p.nm)+(p.grp?'<br><span class="note">'+esc(p.grp)+'</span>':'')+'</td><td>'+nf(areaLL(p)/1e4,2)+'</td><td><select data-i="'+i+'" class="iaSel">'+opts()+'</select></td></tr>'}).join("")+'</table></div>'+
     '<label style="display:block;margin-top:8px">Имена на новите подобекти<select id="iaNm"><option value="g">по папка / име на площта</option><option value="n">Подобект 2, 3, …</option></select></label>'+
     '<div class="row" style="margin-top:8px"><button type="button" class="primary" id="iaGo">Добави</button><button type="button" id="iaX">Отказ</button></div>';
   $("lossBody").innerHTML=h;
   var sels=Array.prototype.slice.call(document.querySelectorAll(".iaSel"));
-  sels.forEach(function(x){x.value="s"+S.subIdx});
+  sels.forEach(function(x,i){x.value="s"+(reas?polys[i].from:S.subIdx)});
   if(impPrev)map.removeLayer(impPrev);impPrev=L.layerGroup().addTo(map);var b=L.latLngBounds([]);
   polys.forEach(function(p,i){var c=cols[i%cols.length],pl=L.polygon(p,{color:c,weight:2,dashArray:"4 4",fillOpacity:.15}).addTo(impPrev);p.forEach(function(q){b.extend(q)});
     L.marker(pl.getBounds().getCenter(),{icon:L.divIcon({className:"",html:'<div style="background:'+c+';color:#000;font:700 13px sans-serif;border-radius:10px;padding:1px 7px">'+(i+1)+'</div>'})}).addTo(impPrev)});
@@ -4263,16 +4271,22 @@ function impAssign(polys,src){
   $("iaGo").onclick=function(){
     var cur=S.subIdx,byNew={},nmMode=$("iaNm").value,tot=0,nNew=0;
     S.subs[cur].state=subSnap();
-    sels.forEach(function(x,i){var v=x.value,p=polys[i],st;if(v==="x")return;
+    var V=sels.map(function(x){return x.value});
+    if(reas){var ch={};V.forEach(function(v,i){if(v!=="s"+polys[i].from){ch[polys[i].from]=1;if(v[0]==="s")ch[+v.slice(1)]=1}});
+      S.subs.forEach(function(sb,k){if(ch[k]){sb.state.plots=[];sb.state.plotInfo=[];sb.state.roads=Object.assign({},sb.state.roads,{manual:{},rot:{},del:{}});delete sb.res}});
+      V.forEach(function(v,i){if(!ch[polys[i].from]&&v==="s"+polys[i].from)V[i]="keep"});}
+    V.forEach(function(v,i){var p=polys[i],st;if(v==="x"||v==="keep")return;
       if(v[0]==="s")st=S.subs[+v.slice(1)].state;
       else{if(!byNew[v]){var t=JSON.parse(JSON.stringify(S.subs[cur].state));t.plots=[];t.plotInfo=[];t.zones=[];t.facets=[];t.tpPos=[];t.tpExtra=[];t.gatePos=[];t.poi=null;t.roads=Object.assign({},t.roads,{manual:{},rot:{},del:{}});
-        var nm=nmMode==="g"?(p.grp||p.nm):"Подобект "+(S.subs.length+1);
+        var nm=nmMode==="g"?(reas?p.nm:(p.grp||p.nm)):"Подобект "+(S.subs.length+1);
         S.subs.push({name:String(nm).slice(0,60),state:t});byNew[v]=t;nNew++}st=byNew[v]}
-      var q=p.map(function(z){return[z[0],z[1]]});st.plots=st.plots||[];st.plotInfo=st.plotInfo||[];st.plots.push(q);st.plotInfo.push({id:p.nm,a:areaLL(q)});tot++;
+      var q=p.map(function(z){return[z[0],z[1]]});st.plots=st.plots||[];st.plotInfo=st.plotInfo||[];st.plots.push(q);st.plotInfo.push(p.info||{id:p.nm,a:areaLL(q)});tot++;
       if(v[0]==="s"&&+v.slice(1)!==cur)delete S.subs[+v.slice(1)].res;
     });
+    if(reas){for(var k=S.subs.length-1;k>=0;k--)if(S.subs.length>1&&!(S.subs[k].state.plots||[]).length){S.subs.splice(k,1);if(cur>=k&&cur>0)cur--}S.subIdx=cur}
     subLoad(S.subs[cur].state);close();
     writePrm();buildForms();renderPoly();save();schedule(true);subUI();
+    if(reas){toast("Площите са разпределени"+(nNew?" · "+nNew+" нови подобекта":"")+". Натисни „Преизчисли всички“ в Резултат.",6000);return}
     toast("Добавени "+tot+" площи"+(nNew?" · "+nNew+" нови подобекта. Задай конфигурацията им и натисни „Преизчисли всички“.":""),6000);
   };
 }
@@ -5288,6 +5302,7 @@ setInterval(function(){
 },250);
 $("modeX").onclick=function(){if(modeCur)modeCur.x()};
 $("btnFull2").onclick=function(){$("btnFull").click()};$("btnXlsx").onclick=exportXlsx;
+$("btnReas").onclick=subReassign;
 $("subSel").onchange=function(){subSwitch(+this.value)};$("subAdd").onclick=subAdd;$("subAll").onclick=subRecalcAll;
 $("subRen").onclick=function(){var sb=S.subs&&S.subs[S.subIdx];if(!sb)return;var n=prompt("Име на подобекта",sb.name);if(n&&n.trim()){sb.name=n.trim().slice(0,60);save();subUI()}};
 $("subDel").onclick=function(){if(!S.subs||S.subs.length<2)return;var sb=S.subs[S.subIdx];if(!confirm("Да изтрия ли подобект „"+sb.name+"“?"))return;S.subs.splice(S.subIdx,1);S.subIdx=0;subLoad(S.subs[0].state);if(S.subs.length===1){S.subs[0].state=subSnap()}writePrm();buildForms();renderLib();renderPoly();renderFacetUI();save();schedule(true);subUI()};
