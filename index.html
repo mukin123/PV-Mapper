@@ -3915,7 +3915,7 @@ function elecCalc(p){
   var central=iv.kind==="central";
   /* DC */
   if(r&&r.ok&&p.pitch>0&&p.du>0){
-    var rCu=(R_CU[L.dcSec]||3.08)*TFAC/1000,B=central?24:r.strInv,blk=strBlock(p,r,B);
+    var rCu=(R_CU[L.dcSec]||3.08)*TFAC/1000,B=central?24:Math.max(1,Math.round(r.avg||r.strInv)),blk=strBlock(p,r,B);
     var pStr=r.n*pn.wp,Ploss=0;blk.strs.forEach(function(s){Ploss+=pn.imp*pn.imp*rCu*s.L});
     var rel=Ploss/(blk.strs.length*pStr);
     o.dc={blk:blk,sec:L.dcSec,avg:blk.avg,len:blk.avg*Math.ceil(kwp*1000/pn.wp/r.n),rel:rel};
@@ -4178,7 +4178,7 @@ function exportXlsx(){
   var sum=[["Показател","Стойност","Единица"],["Проект",S.pname||""],["Координати",last.ctx.lat0.toFixed(5)+", "+last.ctx.lng0.toFixed(5)],["Вид система",{roof:"Покрив",ground:"Земя, собствено потребление",utility:"Земя, продажба към мрежата"}[S.sys]],
     ["Монтаж",last.roof?"Покрив":MODE_NAME[S.prm.mode]],["Панел",pn.name],["Брой панели",last.roof?last.total:M.count,"бр."],["Инсталирана мощност DC",round(E.kwp,1),"kWp"],["Инвертор",iv.name],["Брой инвертори",E.nInv,"бр."],["Мощност AC",round(E.acKW,1),"kW"],
     ["Годишен добив",round(E.annual/1000,1),"MWh"],["Специфичен добив",round(E.annual/E.kwp,0),"kWh/kWp"],["Лъчение в равнината (POA)",round(M.poa,0),"kWh/m²"],["Performance ratio",M.poa?round(E.annual/E.kwp/M.poa*100,1):"","%"],["Площ",round(last.ctx.area/10000,3),"ха"]];
-  if(r&&r.ok){sum.push(["Панели в стринг",r.n,"бр."],["Стрингове на инвертор",r.strInv,"бр."],["Voc на стринга при "+S.elec.tmin+" °C",round(r.vocC*r.n,0),"V"])}
+  if(r&&r.ok){sum.push(["Панели в стринг",r.n,"бр."],["Стрингове на инвертор (средно)",Math.round(r.avg*100)/100,"бр."],["Voc на стринга при "+S.elec.tmin+" °C",round(r.vocC*r.n,0),"V"])}
   if(F){sum.push(["CAPEX",round(F.capex,0),"EUR"],["IRR",F.irr==null?"":round(F.irr*100,2),"%"],["NPV",round(F.npv,0),"EUR"],["LCOE",F.lcoe==null?"":round(F.lcoe,1),"EUR/MWh"],["Откупуване",F.pay==null?"":round(F.pay,1),"години"])}
   var mn=["Януари","Февруари","Март","Април","Май","Юни","Юли","Август","Септември","Октомври","Ноември","Декември"],mons=[["Месец","kWh/kWp","MWh"]],mm=last.roof?null:M.monthly;
   if(mm)mm.forEach(function(v,i){mons.push([mn[i],round(v,1),round(v*E.kwp/1000,1)])});
@@ -5248,7 +5248,7 @@ Array.prototype.forEach.call(document.querySelectorAll("#tabs button,#bnav butto
 
 /* ---------- генератор на форми ---------- */
 function invOptions(){return S.invLib.map(function(i){return[i.id,i.name+" · "+nf(i.kw)+" kW"]})}
-var SPEC_STR=[{p:"elec.ns",l:"Панели в стринг (0 = препоръчано)",min:0,step:1},{p:"elec.nsi",l:"Стрингове на инвертор (0 = препоръчано)",min:0,step:1},{p:"elec.tmin",adv:1,l:"Мин. температура на въздуха (°C)",min:-40,max:15,step:1},{p:"elec.tcmax",adv:1,l:"Макс. температура на клетките (°C)",min:40,max:95,step:1}];
+var SPEC_STR=[{p:"elec.ns",l:"Панели в стринг (0 = препоръчано)",min:0,step:1},{p:"elec.nsi",l:"Стрингове на инвертор – средно, може дробно (0 = препоръчано)",min:0,step:0.1},{p:"elec.tmin",adv:1,l:"Мин. температура на въздуха (°C)",min:-40,max:15,step:1},{p:"elec.tcmax",adv:1,l:"Макс. температура на клетките (°C)",min:40,max:95,step:1}];
 var SPEC_INV=[
   {p:"elec.ratio",l:"DC/AC съотношение",min:0.8,step:0.05}
 ];
@@ -5425,8 +5425,12 @@ function renderInvInfo(){var i=curInv();if($("invName2"))$("invName2").textConte
 /* брой инвертори: по стринговете, ако има данни, иначе по DC/AC */
 function invCount(kwp){
   var iv=curInv(),pn=curPanel(),r=strSize(pn,iv);
-  if(r&&r.ok&&r.strInv>0)return Math.max(1,Math.ceil(kwp*1000/pn.wp/(r.n*r.strInv)-1e-9));
+  if(r&&r.ok&&r.strInv>0)return Math.max(1,Math.ceil(Math.max(1,Math.floor(kwp*1000/pn.wp/r.n+1e-6))/r.strInv-1e-9));
   return Math.max(1,Math.ceil(kwp/(iv.kw*S.elec.ratio)));
+}
+function strTxt(r,short){
+  if(!r)return"";if(r.lo===r.hi||!r.nInv)return nf(r.hi);
+  return nf(r.avg,1)+(short?" ср.":" средно ("+nf(r.nLo)+" × "+nf(r.lo)+" + "+nf(r.nHi)+" × "+nf(r.hi)+")");
 }
 function strSize(pn,iv){
   if(!pn||!iv||!(pn.voc>0&&pn.vmp>0&&pn.imp>0)||!(iv.vdcmax>0&&iv.vmin>0&&iv.vmax>0))return null;
@@ -5440,8 +5444,14 @@ function strSize(pn,iv){
   if(n*vmpH<iv.vmin)r.warn.push("Vmp при "+tmax+" °C е под долната граница на MPPT ("+nf(iv.vmin)+" V).");
   if(n*vmpC>iv.vmax)r.warn.push("Vmp при студ е над горната граница на MPPT – загуба на мощност.");
   var strP=n*pn.wp/1000,target=iv.kw*S.elec.ratio;
-  r.strRec=Math.max(1,Math.round(target/strP));r.strInv=+S.elec.nsi>0?Math.round(+S.elec.nsi):r.strRec;r.dcac=r.strInv*strP/iv.kw;
-  var np=Math.max(1,iv.nmppt||1);r.perM=Math.ceil(r.strInv/np);r.iM=r.perM*pn.imp;r.iscM=r.perM*(pn.isc||pn.imp*1.06)*1.25;
+  /* стрингове на инвертор = средна стойност (може дробна): общо стрингове / брой инвертори */
+  r.strRec=Math.max(1,target/strP);r.strInv=+S.elec.nsi>0?+S.elec.nsi:r.strRec;
+  var cnt=last?(last.roof?last.total:last.plan&&last.plan.count):0;
+  r.nStr=cnt?Math.floor(cnt/n):0;
+  if(r.nStr>0){r.nInv=Math.max(1,Math.ceil(r.nStr/r.strInv-1e-9));r.avg=r.nStr/r.nInv}else{r.nInv=0;r.avg=r.strInv}
+  r.lo=Math.floor(r.avg+1e-9);r.hi=Math.ceil(r.avg-1e-9);r.nHi=r.nInv?r.nStr-r.lo*r.nInv:0;r.nLo=r.nInv-r.nHi;
+  r.dcac=r.avg*strP/iv.kw;
+  var np=Math.max(1,iv.nmppt||1);r.perM=Math.ceil(r.hi/np);r.iM=r.perM*pn.imp;r.iscM=r.perM*(pn.isc||pn.imp*1.06)*1.25;
   if(iv.imppt>0&&r.iM>iv.imppt)r.warn.push("Токът на MPPT ("+nf(r.iM,1)+" A) е над допустимия "+nf(iv.imppt,1)+" A. Намали стринговете или DC/AC.");
   return r;
 }
@@ -5454,7 +5464,7 @@ function renderStr(){
   tile("Voc при "+nf(S.elec.tmin)+" °C",nf(r.vocC*r.n,0)+" V","≤ "+nf(iv.vdcmax)+" V DC",r.vocC*r.n>iv.vdcmax);
   tile("Vmp при "+nf(S.elec.tcmax)+" °C",nf(r.vmpH*r.n,0)+" V","≥ "+nf(iv.vmin)+" V (MPPT)",r.vmpH*r.n<iv.vmin);
   if(r.ok){
-    tile("Стрингове на инвертор",nf(r.strInv),(+S.elec.nsi>0?"ръчно · препоръчано "+nf(r.strRec)+" · ":"")+"DC/AC "+nf(r.dcac,2));
+    tile("Стрингове на инвертор",strTxt(r,true),(r.lo!==r.hi&&r.nInv?nf(r.nLo)+" инв. × "+nf(r.lo)+" + "+nf(r.nHi)+" × "+nf(r.hi)+" · ":"")+(+S.elec.nsi>0?"ръчно · препоръчано "+nf(r.strRec,1)+" · ":"")+"DC/AC "+nf(r.dcac,2));
     tile("На MPPT",nf(r.perM)+" стр.",nf(r.iM,1)+" A (макс. "+nf(iv.imppt,1)+" A)",iv.imppt>0&&r.iM>iv.imppt);
     var cnt=last?(last.roof?last.total:last.plan&&last.plan.count):0;
     if(cnt)tile("Общо стрингове",nf(Math.floor(cnt/r.n)),cnt%r.n?nf(cnt%r.n)+" панела извън стринг":"без остатък");
@@ -6463,7 +6473,7 @@ function reportHTML(mapOk){
   h+='<section class="rpage">'+H("Електрическа част");
   var sz=strSize(pan,inv),f=E.infra;
   h+=H3("Инвертори и стрингове")+tbl([["Инвертор",inv.name+" · "+nf(inv.kw)+" kW AC"],inv.vmin?["MPPT / макс. DC",nf(inv.vmin)+"–"+nf(inv.vmax)+" V / "+nf(inv.vdcmax)+" V · "+nf(inv.nmppt)+" × "+nf(inv.imppt,1)+" A"]:null,["Брой инвертори / AC",nf(E.nInv)+" бр. · "+(E.acKW>=1000?nf(E.acKW/1000,2)+" MW":nf(E.acKW)+" kW")+" · DC/AC "+nf(kwp/E.acKW,2)],
-    sz&&sz.ok?["Стринг",sz.n+" панела · Voc "+nf(sz.vocC*sz.n,0)+" V при "+S.elec.tmin+" °C · Vmp "+nf(sz.vmpH*sz.n,0)+" V при "+S.elec.tcmax+" °C"]:null,sz&&sz.ok?["Стрингове на инвертор",sz.strInv+" ("+sz.perM+" на MPPT, "+nf(sz.iM,1)+" A)"]:null],"rsm");
+    sz&&sz.ok?["Стринг",sz.n+" панела · Voc "+nf(sz.vocC*sz.n,0)+" V при "+S.elec.tmin+" °C · Vmp "+nf(sz.vmpH*sz.n,0)+" V при "+S.elec.tcmax+" °C"]:null,sz&&sz.ok?["Стрингове на инвертор",strTxt(sz)+" ("+sz.perM+" на MPPT, "+nf(sz.iM,1)+" A)"]:null],"rsm");
   var lc=rp.lc&&rp.lc.e;
   if(lc){var st={};rp.lc.steps.forEach(function(s){st[s.k]=s.v});var cr=[["Елемент","Количество","Сечение / параметри","Загуба"]];
     if(lc.dc&&!lc.dc.fallback)cr.push(["DC стрингови кабели (Cu)",nf(lc.dc.len/1000,1)+" km",lc.dc.sec+" mm²",nf(st.dcw*100,2)+" %"]);
@@ -7021,7 +7031,7 @@ function sldSVG(light){
         Ln(fx,yy,fx,yy+8);Tr(fx,yy+22);
         T(fx+14,yy+18,"ТП"+(t.i+1),{a:"start",s:9,b:1});T(fx+14,yy+28,nf(tpk)+" kVA",{a:"start",s:8,c:mut});
         Ln(fx,yy+36,fx-26,yy+48,ink,1);Inv(fx-34,yy+56);
-        T(fx-18,yy+70,perTP+" × "+nf(inv.kw)+" kW"+(szS&&szS.ok?" · "+szS.strInv+"×"+szS.n:""),{a:"start",s:7.5,c:pv});
+        T(fx-18,yy+70,perTP+" × "+nf(inv.kw)+" kW"+(szS&&szS.ok?" · "+strTxt(szS,true)+"×"+szS.n:""),{a:"start",s:7.5,c:pv});
         if(q<list.length-1)Ln(fx,yy+36,fx,yy+70);
         yy+=70;
       });
@@ -7030,7 +7040,7 @@ function sldSVG(light){
     H2=Math.max(H2,yF+120)+46;
     H2+=14;
     T(10,H2-46,"PV: "+nf(kwp/1000,2)+" MWp DC · "+nf(E.nInv)+" инвертора "+nf(inv.kw)+" kW ("+lv+" V) · AC "+nf(E.acKW/1000,2)+" MW · DC/AC "+nf(kwp/E.acKW,2),{a:"start",s:9});
-    if(szS&&szS.ok)T(10,H2-32,"Стрингове: "+szS.n+" панела × "+curPanel().wp+" Wp · "+szS.strInv+" стринга на инвертор ("+szS.perM+" на MPPT) · Voc "+nf(szS.vocC*szS.n,0)+" V при "+S.elec.tmin+" °C",{a:"start",s:9});
+    if(szS&&szS.ok)T(10,H2-32,"Стрингове: "+szS.n+" панела × "+curPanel().wp+" Wp · "+strTxt(szS)+" стринга на инвертор ("+szS.perM+" на MPPT) · Voc "+nf(szS.vocC*szS.n,0)+" V при "+S.elec.tmin+" °C",{a:"start",s:9});
     T(10,H2-18,"ТП "+lv/1000+"/"+ss.mv+" kV: "+nT+" × "+nf(tpk)+" kVA · СН кабел ≈ "+nf(f.lenMV/1000,1)+" km · изводи до ≈ "+nf(feedCap/1000,0)+" MVA",{a:"start",s:9});
     T(10,H2-4,"Блокова схема, генерирана автоматично за оценка. Не е работен проект.",{a:"start",s:8,c:mut});
   }else{
@@ -7041,7 +7051,7 @@ function sldSVG(light){
     Ln(cx2-110,y2,cx2-110,y2+20);Rc(cx2-150,y2+20,80,26,ink);T(cx2-110,y2+37,"Консуматори",{s:9});
     var nI=E.nInv,ix=cx2+40;
     Ln(ix,y2,ix,y2+14);Br(ix,y2+19);Ln(ix,y2+24,ix,y2+34);Inv(ix,y2+46);
-    T(ix+18,y2+44,nI+" × "+inv.name,{a:"start",s:8.5});T(ix+18,y2+55,nf(E.acKW)+" kW AC"+(szS&&szS.ok?" · "+szS.strInv+" стр. × "+szS.n+" пан.":""),{a:"start",s:8,c:mut});
+    T(ix+18,y2+44,nI+" × "+inv.name,{a:"start",s:8.5});T(ix+18,y2+55,nf(E.acKW)+" kW AC"+(szS&&szS.ok?" · "+strTxt(szS,true)+" стр. × "+szS.n+" пан.":""),{a:"start",s:8,c:mut});
     Ln(ix,y2+56,ix,y2+76);Rc(ix-40,y2+76,80,30,pv);T(ix,y2+90,"PV "+nf(kwp,1)+" kWp",{s:9,b:1});T(ix,y2+101,nf(E.kwp*1000/curPanel().wp)+" панела",{s:7.5,c:mut});
     if(S.bat.on){Ln(cx2+150,y2,cx2+150,y2+20);Rc(cx2+110,y2+20,80,30,acc);T(cx2+150,y2+34,"Батерия",{s:9,b:1});T(cx2+150,y2+45,nf(S.bat.cap)+" kWh / "+nf(S.bat.pwr)+" kW",{s:7.5,c:mut})}
     H2=y2+130;T(10,H2-6,"Блокова схема, генерирана автоматично за оценка. Не е работен проект.",{a:"start",s:8,c:mut});
