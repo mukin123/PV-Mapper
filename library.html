@@ -115,7 +115,7 @@ function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return
 function toast(t){var e=$("toast");e.textContent=t;e.style.display="block";clearTimeout(e._t);e._t=setTimeout(function(){e.style.display="none"},2600)}
 var FP=[["man","Производител","t"],["model","Модел","t"],["wp","Мощност (Wp)"],["l","Дължина (mm)"],["w","Ширина (mm)"],["voc","Voc (V)"],["isc","Isc (A)"],["vmp","Vmp (V)"],["imp","Imp (A)"],["muVoc","Темп. коеф. Voc (%/°C)"],["muIsc","Темп. коеф. Isc (%/°C)"],["muPmp","Темп. коеф. Pmax (%/°C)"],["bif","Бифациалност (0–1)"],["ncell","Брой клетки"]];
 var FT=[["model","Име на масата","t"],["mode","Вид конструкция","s",[["fixed","Фиксирана, на юг"],["ew","Изток–запад (двойна)"],["track","Тракер"]]],["orient","Ориентация на панелите","s",[["portrait","Портрет (P)"],["landscape","Пейзаж (L)"]]],["n","Панели напречно (по височина), напр. 2 за 2P"],["k","Панели по дължина на масата, напр. 28"],["tilt","Наклон (°), за тракер 0"],["tgap","Разстояние между масите в реда (m)"],["gu","Междина между панелите по дължина (mm)"],["gv","Междина между панелите напречно (mm)"]];
-var FR=[["man","Производител","t"],["model","Модел","t"],["kva","Мощност (kVA)"],["hv","СН (kV)"],["lv","НН (kV)"],["p0","Загуби на празен ход P0 (kW)"],["pk","Загуби от натоварване Pk (kW)"],["uk","Напрежение на к.с. uk (%)"],["w","Ширина (m)"],["l","Дължина (m)"]];
+var FR=[["man","Производител","t"],["model","Модел","t"],["kva","Мощност (kVA)"],["hv","СН (kV), напр. 20 или 33"],["lv","НН (kV или V), напр. 0,8 или 800"],["p0","P0 празен ход (kW) – празно = типично"],["pk","Pk натоварване (kW) – празно = типично"],["uk","uk (%) – празно = типично"],["w","Ширина (m)"],["l","Дължина (m)"]];
 var FORMS={pan:null,ond:null,tbl:null,tr:null};
 var FO=[["man","Производител","t"],["model","Модел","t"],["kw","Мощност AC (kW)"],["pmax","Макс. AC (kW)"],["pdc","Номинална DC (kW)"],["vmin","MPPT мин. (V)"],["vmax","MPPT макс. (V)"],["vdcmax","Макс. DC напрежение (V)"],["imppt","Макс. ток на MPPT (A)"],["nmppt","Брой MPPT"],["imax","Макс. DC ток общо (A)"],["eff","Макс. КПД (%)"],["vac","AC напрежение (V)"]];
 FORMS={pan:FP,ond:FO,tbl:FT,tr:FR};
@@ -226,7 +226,19 @@ function form(fields,it,id){
 }
 function readForm(id,base){var o=Object.assign({},base||{});Array.prototype.forEach.call($(id).querySelectorAll("[data-k]"),function(e){var k=e.getAttribute("data-k");o[k]=e.getAttribute("data-t")?e.value.trim():(e.value===""?null:parseFloat(e.value))});
   if(TYPE==="tbl"&&o.model!==undefined){o.man={fixed:"Фиксирана",ew:"Изток–запад",track:"Тракер"}[o.mode]||"Маса";if(!o.model)o.model=o.n+(o.orient==="landscape"?"L":"P")+(o.k?" × "+o.k:"")}
+  if(TYPE==="tr")trFix(o);
   return o}
+/* ТП: V → kV и типични загуби, ако не са зададени (мащабирано по най-близкия примерен ТП) */
+function trFix(o){
+  if(o.lv>40)o.lv=o.lv/1000;if(o.hv>100)o.hv=o.hv/1000;
+  var k=+o.kva;if(!(k>0))return;
+  var ref=(BUILT.tr||[]).slice().sort(function(a,b){return Math.abs(Math.log(a.kva/k))-Math.abs(Math.log(b.kva/k))})[0];
+  if(ref){var f=Math.pow(k/ref.kva,0.75);
+    if(o.p0==null||!(o.p0>0)){o.p0=Math.round(ref.p0*f*100)/100;o.est=1}
+    if(o.pk==null||!(o.pk>0)){o.pk=Math.round(ref.pk*f*10)/10;o.est=1}
+    if(o.uk==null||!(o.uk>0)){o.uk=k>6300?8:ref.uk;o.est=1}}
+  if(o.hv==null)o.hv=20;if(o.lv==null)o.lv=0.8;
+}
 function renderPend(){
   var box=$("pending");box.innerHTML="";
   PEND.forEach(function(p,i){
@@ -249,7 +261,8 @@ $("btnManual").onclick=function(){
   m.innerHTML='<h2>Нова '+{pan:"запис: панел",ond:"запис: инвертор",tbl:"маса (конструкция)",tr:"запис: трафопост"}[TYPE]+'</h2>'+form(FORMS[TYPE],TYPE==="tbl"?TBL0:{},"mf")+(TYPE==="tbl"?'<p class="note">Пример: 2P × 28 = 2 панела напречно в портрет и 28 по дължина = 56 панела на маса. 0 по дължина = непрекъснат ред.</p>':"")+'<div class="bar" style="margin-top:8px"><button type=button class=primary id=mSave>Запази в общата библиотека и използвай</button><button type=button id=mUse>Само използвай</button></div><p class="note" id=mMsg></p>';
   $("mUse").onclick=function(){use(TYPE,Object.assign(readForm("mf"),{src:"ръчно"}))};
   $("mSave").onclick=function(){var it=Object.assign(readForm("mf"),{src:"ръчно"});$("mMsg").textContent="Записвам…";
-    upload(TYPE,it).then(function(j){use(TYPE,j.item);m.hidden=true;load()}).catch(function(e){$("mMsg").innerHTML='<span class="err">Грешка: '+esc(e.message)+'. Провери задължителните полета: '+{pan:"модел, мощност и размери",ond:"модел и мощност AC",tbl:"име, панели по височина и по дължина",tr:"модел и kVA"}[TYPE]+'.</span>'})};
+    upload(TYPE,it).then(function(j){use(TYPE,j.item);m.hidden=true;load()}).catch(function(e){var fk=(/bad field: (\w+)/.exec(e.message)||[])[1],fl=fk&&(FORMS[TYPE]||[]).filter(function(f){return f[0]===fk})[0];if(fl){$("mMsg").innerHTML='<span class="err">Невалидна стойност в поле „'+esc(fl[1])+'“.</span>';return}
+      $("mMsg").innerHTML='<span class="err">Грешка: '+esc(e.message)+'. Провери задължителните полета: '+{pan:"модел, мощност и размери",ond:"модел и мощност AC",tbl:"име, панели по височина и по дължина",tr:"модел и kVA"}[TYPE]+'.</span>'})};
 };
 setType(TYPE);load();
 })();

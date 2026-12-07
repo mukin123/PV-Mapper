@@ -3944,7 +3944,7 @@ function elecCalc(p){
   /* ТП */
   if(util&&f){
     var tr=S.elec.tr&&+S.elec.tr.kva===+f.tpK?S.elec.tr:trDefault(f.tpK);
-    o.tp={n:f.nTP,kva:f.tpK,p0:+tr.p0,pk:+tr.pk,model:tr.model||"примерни стойности"};
+    var trd=trDefault(f.tpK);o.tp={n:f.nTP,kva:f.tpK,p0:+tr.p0>0?+tr.p0:trd.p0,pk:+tr.pk>0?+tr.pk:trd.pk,model:tr.model||"примерни стойности"};
     /* СН колектор: радиални изводи */
     var Umv=S.ss.mv,Itp=(acKW/f.nTP)/(Math.sqrt(3)*Umv),cap=Umv>=30?14000:(Umv>=20?9000:5000),nF=Math.max(1,Math.ceil(acKW/cap)),m=Math.ceil(f.nTP/nF),seg=f.lenMV/f.nTP/1000;
     var sm=autoSec(m*Itp,AMP_MV,L.mvSec),rM=(R_AL[sm.sec]||0.164)*TFAC/sm.par;
