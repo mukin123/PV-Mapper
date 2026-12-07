@@ -921,6 +921,7 @@ html.nlb #bnav{background:rgba(9,14,27,.97)}
 body.sh-full .touchdraw #xhair{display:none}
 .seg{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:6px}
 .seg[hidden]{display:none}
+.selbox{border:1px solid var(--line);border-radius:10px;padding:8px 10px}.selbox b{font-size:14px}.selbox .note{margin:4px 0 0}
 .seg button{padding:8px 4px;font-size:12px;line-height:1.25}
 .seg button.on{border-color:var(--accent);color:var(--accent);box-shadow:0 0 12px rgba(39,230,255,.35);background:rgba(39,230,255,.08)}
 #tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0}
@@ -1176,43 +1177,33 @@ table.rt td:first-child{width:38%;color:#445}
     </section>
     <section class="card" data-tab="mount">
       <h2>Панел</h2>
-      <label>Модел от библиотеката<select id="panelSel"></select></label>
-      <p class="note" id="panelInfo"></p>
-      <button type="button" class="openLib" data-k="pan" style="width:100%;margin:2px 0 8px">📚 Библиотека · качи PVsyst .PAN</button>
-      <details>
-        <summary>Библиотека с панели</summary>
-        <div class="lib" id="libList"></div>
-        <div class="grid2">
-          <label style="grid-column:1/3">Име<input id="fName" type="text" placeholder="напр. Jinko 580 Wp"></label>
-          <label>Мощност (Wp)<input id="fWp" type="number" step="any" min="1"></label>
-          <label>Дължина (mm)<input id="fL" type="number" step="any" min="1"></label>
-          <label>Ширина (mm)<input id="fW" type="number" step="any" min="1"></label>
-        </div>
-        <div class="row" style="margin-top:8px">
-          <button id="fSave" class="primary" type="button">Добави</button>
-          <button id="fNew" type="button">Нов</button>
-          <button id="fReset" type="button">Стандартни</button>
-        </div>
-        <p class="note">Стандартните записи са примерни габарити. Сверявай с datasheet на конкретния модел.</p>
-      </details>
+      <div class="selbox"><b id="panelName"></b><p class="note" id="panelInfo"></p></div>
+      <button type="button" class="openLib primary" data-k="pan" style="width:100%;margin-top:6px">Избери панел от библиотеката</button>
+      <div hidden><select id="panelSel"></select><div id="libList"></div><input id="fName"><input id="fWp"><input id="fL"><input id="fW"><button id="fSave" type="button"></button><button id="fNew" type="button"></button><button id="fReset" type="button"></button></div>
     </section>
 
     <section class="card" data-tab="mount">
       <h2>Маси и разположение</h2>
+      <div class="selbox only" data-m="fixed ew track"><b id="tblName"></b><p class="note" id="tblInfo"></p></div>
+      <button type="button" class="openLib primary only" data-m="fixed ew track" data-k="tbl" style="width:100%;margin:6px 0 10px">Избери маса от библиотеката</button>
       <div class="grid2">
-        <label>Ориентация на панела<select id="orient"><option value="portrait">Портрет</option><option value="landscape">Пейзаж</option></select></label>
-        <label class="only" data-m="fixed ew track">Панели по височина на маса<input id="nrows" type="number" step="1" min="1" max="8"></label>
         <label class="only" data-m="fixed ew"><span id="tiltLbl">Наклон (°)</span><input id="tilt" type="number" step="any" min="0" max="60"></label>
         <label class="only" data-m="track">GCR (покритие на терена)<input id="gcr" type="number" step="any" min="0.1" max="0.9"></label>
         <label>Отстъп от границата (m)<input id="margin" type="number" step="any" min="0"></label>
         <label class="only" data-m="roof">Височина на стрехата (m)<input id="eave" type="number" step="any" min="0"></label>
-        <label class="only" data-m="fixed ew track">Стъпка на редовете (m)<input id="pitch" type="number" step="any" min="0" placeholder="авто"></label>
-        <label class="only" data-m="fixed">Ъгъл на засенчване (°)<input id="shAng" type="number" step="any" min="5" max="60" placeholder="авто"></label>
+        <label class="only" data-m="fixed">Отстояние между редовете<select id="shMode"><option value="time">Без сянка на 21 дек. от час</option><option value="angle">По ъгъл на засенчване</option><option value="pitch">Зададена стъпка</option></select></label>
+        <label class="only" data-m="fixed" id="lShT">Без сянка от (слънчево време)<select id="shT"><option value="12">12:00 (само по обяд)</option><option value="11.5">11:30 до 12:30</option><option value="11">11:00 до 13:00</option><option value="10.5">10:30 до 13:30</option><option value="10">10:00 до 14:00</option><option value="9.5">9:30 до 14:30</option><option value="9">9:00 до 15:00</option></select></label>
+        <label class="only" data-m="fixed" id="lShAng">Ъгъл на засенчване (°)<input id="shAng" type="number" step="any" min="5" max="60" placeholder="напр. 20"></label>
+        <label class="only" data-m="fixed ew track" id="lPitch">Стъпка на редовете (m)<input id="pitch" type="number" step="any" min="0" placeholder="авто"></label>
       </div>
       <div class="note only" data-m="fixed ew track" id="rowInfo" style="margin-top:6px"></div>
       <details class="more" id="moreMount">
         <summary>Още настройки</summary>
         <div class="grid2">
+          <label>Ориентация на панела<select id="orient"><option value="portrait">Портрет</option><option value="landscape">Пейзаж</option></select></label>
+          <label class="only" data-m="fixed ew track">Панели по височина на маса<input id="nrows" type="number" step="1" min="1" max="8"></label>
+          <label class="only" data-m="fixed ew track">Панели по дължина на маса (0 = непрекъсната)<input id="tk" type="number" step="1" min="0" max="200"></label>
+          <label class="only" data-m="fixed ew track">Разстояние между масите (m)<input id="tgap" type="number" step="any" min="0"></label>
           <label class="only" data-m="ew">Проход между двойките (m)<input id="ewgap" type="number" step="any" min="0"></label>
           <label class="only" data-m="fixed ew track">Ъгъл на редовете (°)<input id="angle" type="number" step="any"></label>
           <label>Междина по ширина (mm)<input id="gu" type="number" step="any" min="0"></label>
@@ -2497,7 +2488,7 @@ var DEF_LIB=[
   {id:"p610",name:"N-type 610 Wp",wp:610,l:2382,w:1134,voc:55.3,isc:14.03,vmp:46.0,imp:13.27,muVoc:-0.25,muPmp:-0.30,bif:0.8},
   {id:"p710",name:"Голям формат 710 Wp",wp:710,l:2384,w:1303,voc:48.4,isc:18.6,vmp:40.5,imp:17.53,muVoc:-0.25,muPmp:-0.30,bif:0.8}
 ];
-var DEF_PRM={mode:"fixed",tiltF:30,tiltE:10,orient:"portrait",n:1,gu:20,gv:20,margin:1,pitch:"",angle:0,auto:true,gcr:0.35,ewgap:0.4,rmargin:0.4,eave:3,loss:14,corr:0,yover:""};
+var DEF_PRM={tk:0,tgap:0.5,tbl:"",shMode:"time",shT:"12",mode:"fixed",tiltF:30,tiltE:10,orient:"portrait",n:1,gu:20,gv:20,margin:1,pitch:"",angle:0,auto:true,gcr:0.35,ewgap:0.4,rmargin:0.4,eave:3,loss:14,corr:0,yover:""};
 var S={lib:DEF_LIB.map(function(x){return Object.assign({},x)}),sel:"p580",poly:[],facets:[],prm:Object.assign({},DEF_PRM),view:null,ui:{panel:true}};
 var DEF_INV=[
   {id:"s10",name:"Примерен стринг 10 kW (покрив)",kw:10,kind:"string",vmin:140,vmax:980,vdcmax:1100,imppt:16,nmppt:2},
@@ -2544,7 +2535,7 @@ try{
     if(Array.isArray(raw.plotInfo))S.plotInfo=raw.plotInfo;
     if(typeof raw.pname==="string")S.pname=raw.pname;
     if(Array.isArray(raw.facets)){S.facets=raw.facets;S.facets.forEach(function(f){if(f.auto===undefined)f.auto=false})}
-    if(raw.prm)S.prm=Object.assign({},DEF_PRM,raw.prm);
+    if(raw.prm){S.prm=Object.assign({},DEF_PRM,raw.prm);if(!raw.prm.shMode)S.prm.shMode=raw.prm.pitch?"pitch":(raw.prm.shAng?"angle":"time")}
     if(raw.view)S.view=raw.view;
     if(raw.ui)S.ui=Object.assign({panel:true},raw.ui);
   }
@@ -3241,7 +3232,7 @@ function layout(pts,th,g,offs){
       var band=E.filter(function(e){return e[5]>=lo&&e[4]<=hi});
       if(!band.length)continue;
       for(var j=0;;j++){
-        var u0=mnU+fu*stepU+j*stepU;
+        var u0=mnU+fu*stepU+j*stepU+(g.tk>0?Math.floor(j/g.tk)*(g.tg-g.gu):0);
         if(u0+w>mxU)break;
         if(fits(band,u0-m,lo,u0+w+m,hi)&&!(Z.length&&hitZ(u0,v0,u0+w,v0+d)))rects.push([u0,v0,pi]);
       }
@@ -3316,14 +3307,15 @@ function planMode(mode,ctx,final,single){
   var fp=mode==="ew"?2*half:half;
   var alt=Math.max(90-Math.abs(ctx.lat0)-23.44,5);
   var manual=cur?parseFloat(prm.pitch):NaN,shA=cur?parseFloat(prm.shAng):NaN,pitch,src="авто";
-  if(manual>0){pitch=manual;src="ръчна"}
-  else if(mode==="fixed"&&shA>=5&&beta>0){pitch=half+Ltab*Math.sin(beta)/Math.tan(Math.min(shA,80)*PI/180);src="по ъгъл "+nf(shA,1)+"°"}
+  if(manual>0&&(mode!=="fixed"||(cur&&prm.shMode==="pitch")||!prm.shMode)){pitch=manual;src="ръчна"}
+  else if(mode==="fixed"&&(cur?prm.shMode:"time")==="angle"&&shA>=5&&beta>0){pitch=half+Ltab*Math.sin(beta)/Math.tan(Math.min(shA,80)*PI/180);src="по ъгъл "+nf(shA,1)+"°"}
+  else if(mode==="fixed"&&beta>0){var tH=parseFloat(prm.shT)||12,ap=sunProjAlt(ctx.lat0,tH);pitch=half+Ltab*Math.sin(beta)/Math.tan(ap*PI/180);src=tH>=12?"без сянка 21 дек. 12:00":"без сянка 21 дек. "+hhmm(tH)+"–"+hhmm(24-tH)}
   else if(mode==="fixed")pitch=beta>0?half+Ltab*Math.sin(beta)/Math.tan(alt*PI/180):Ltab+0.02;
   else if(mode==="ew")pitch=fp+prm.ewgap;
   else pitch=Ltab/Math.max(0.1,Math.min(0.9,prm.gcr));
   var warn="";
   if(pitch<fp+0.005){pitch=fp+0.005;warn="Стъпката е по-малка от дълбочината на масата и е коригирана."}
-  var g={du:du,gu:gu,fp:fp,pitch:pitch,margin:prm.margin,zones:ctx.zones};
+  var g={du:du,gu:gu,fp:fp,pitch:pitch,margin:prm.margin,zones:ctx.zones,tk:prm.tk||0,tg:prm.tk>0?Math.max(gu,prm.tgap||0):gu};
   var th0=mode==="fixed"?0:90;
   var restrict=mode!=="fixed"||tiltDeg>0;
   var angle;
@@ -3839,7 +3831,7 @@ function renderCompare(){
 /* ---------- параметри ---------- */
 function num(id,def){var v=parseFloat($(id).value);return isNaN(v)?def:v}
 function clamp(v,a,b){return Math.min(b,Math.max(a,v))}
-function applyModeUI(){
+function applyModeUI(){setTimeout(function(){shUI();tblInfo()},0);
   var m=S.prm.mode;
   Array.prototype.forEach.call(document.querySelectorAll(".only"),function(el){
     el.hidden=el.getAttribute("data-m").split(" ").indexOf(m)<0;
@@ -3851,6 +3843,13 @@ function applyModeUI(){
   if(!drawing)$("btnDraw").textContent=drawLabel();
   applyVis();
 }
+/* видима височина на слънцето в равнина, перпендикулярна на редовете (изток–запад), 21 декември, слънчево време t */
+function sunProjAlt(lat,t){
+  var d=-23.44*PI/180,f=lat*PI/180,H=(t-12)*15*PI/180;
+  var z=Math.sin(f)*Math.sin(d)+Math.cos(f)*Math.cos(d)*Math.cos(H),south=-(Math.cos(f)*Math.sin(d)-Math.sin(f)*Math.cos(d)*Math.cos(H));
+  return Math.max(3,Math.atan2(z,Math.max(1e-6,south))*180/PI);
+}
+function hhmm(t){var h=Math.floor(t),m=Math.round((t-h)*60);return h+":"+(m<10?"0":"")+m}
 function rowInfo(p){
   var e=$("rowInfo");if(!e)return;
   if(!p||!(p.pitch>0)){e.textContent="";return}
@@ -3859,7 +3858,8 @@ function rowInfo(p){
     var sa=gap>0&&h>0?Math.atan(h/gap)*180/PI:null;
     t="Стъпка <b>"+nf(p.pitch,2)+" m</b> ("+esc(p.src)+") · дълбочина на масата "+nf(p.fp,2)+" m · свободно междуредие <b>"+nf(gap,2)+" m</b> · височина на горния ръб "+nf(h,2)+" m"+(sa?" · ъгъл на засенчване <b>"+nf(sa,1)+"°</b>":"")+" · GCR "+nf(p.Ltab/p.pitch,2);
     var alt=Math.max(90-Math.abs(last&&last.ctx?last.ctx.lat0:43)-23.44,5);
-    if(sa)t+="<br>Без сянка, докато слънцето е над "+nf(sa,1)+"°. На 21 декември по обяд то е на "+nf(alt,1)+"°"+(sa>alt+0.2?": тогава долните панели са в сянка.":".");
+    if(sa){var lat=last&&last.ctx?last.ctx.lat0:43,t0=null;for(var tt=6;tt<=12.001;tt+=0.05){if(sunProjAlt(lat,tt)>=sa-0.05){t0=tt;break}}
+      t+="<br>21 декември: "+(t0==null?"<b>засенчване и по обяд</b> (слънцето е на "+nf(alt,1)+"°)":"без сянка от <b>"+hhmm(Math.round(t0*12)/12)+"</b> до <b>"+hhmm(24-Math.round(t0*12)/12)+"</b> (слънчево време)");}
   }else if(p.mode==="ew"){
     t="Стъпка между билата <b>"+nf(p.pitch,2)+" m</b> · ширина на двойката "+nf(p.fp,2)+" m · проход <b>"+nf(gap,2)+" m</b>";
   }else{
@@ -3878,7 +3878,7 @@ function readPrm(){
   var mg=Math.max(0,num("margin",0));
   if(p.mode==="roof")p.rmargin=mg;else p.margin=mg;
   p.eave=Math.max(0,num("eave",3));
-  p.pitch=$("pitch").value.trim();p.shAng=$("shAng").value.trim();
+  p.pitch=$("pitch").value.trim();p.shAng=$("shAng").value.trim();p.shMode=$("shMode").value;p.shT=$("shT").value;p.tk=Math.max(0,Math.round(num("tk",0)));p.tgap=Math.max(0,num("tgap",0.5));shUI();
   p.gcr=clamp(num("gcr",0.35),0.1,0.9);
   p.ewgap=Math.max(0,num("ewgap",0.4));
   p.loss=clamp(num("loss",14),0,60);
@@ -3892,7 +3892,7 @@ function writePrm(){
   var p=S.prm;
   $("mode").value=p.mode;$("orient").value=p.orient;$("nrows").value=p.n;
   $("gu").value=p.gu;$("gv").value=p.gv;
-  $("pitch").value=p.pitch;$("shAng").value=p.shAng||"";$("angle").value=p.angle;$("auto").checked=p.auto;
+  $("pitch").value=p.pitch;$("shAng").value=p.shAng||"";$("shMode").value=p.shMode||(p.pitch?"pitch":(p.shAng?"angle":"time"));$("shT").value=p.shT||"12";$("tk").value=p.tk||0;$("tgap").value=p.tgap!=null?p.tgap:0.5;shUI();tblInfo();$("angle").value=p.angle;$("auto").checked=p.auto;
   $("gcr").value=p.gcr;$("ewgap").value=p.ewgap;
   $("loss").value=p.loss;$("corr").value=p.corr;$("yover").value=p.yover;
   $("angle").disabled=p.auto;
@@ -3909,10 +3909,13 @@ function onMode(){
 }
 $("mode").addEventListener("input",onMode);
 $("mode").addEventListener("change",onMode);
-/* стъпка и ъгъл на засенчване се изключват взаимно */
-$("pitch").addEventListener("input",function(){if($("pitch").value.trim())$("shAng").value=""});
-$("shAng").addEventListener("input",function(){if($("shAng").value.trim())$("pitch").value=""});
-["orient","tilt","nrows","gu","gv","margin","eave","pitch","shAng","angle","auto","gcr","ewgap","loss","corr","yover"].forEach(function(id){
+function shUI(){var m=$("shMode").value,fx=S.prm.mode==="fixed";$("lShT").style.display=fx&&m==="time"?"":"none";$("lShAng").style.display=fx&&m==="angle"?"":"none";$("lPitch").style.display=(!fx||m==="pitch")&&S.prm.mode!=="roof"?"":"none"}
+function tblInfo(){
+  var p=S.prm,MN={fixed:"фиксирана",ew:"изток–запад",track:"тракер"},nm=p.tbl||((p.n||1)+(p.orient==="landscape"?"L":"P")+(p.tk?" × "+p.tk:" непрекъсната"));
+  if($("tblName"))$("tblName").textContent=nm;
+  if($("tblInfo"))$("tblInfo").textContent=(MN[p.mode]||"")+" · "+(p.n||1)+" "+(p.orient==="landscape"?"пейзаж":"портрет")+" по височина"+(p.tk?" × "+p.tk+" по дължина = "+(p.tk*p.n*(p.mode==="ew"?2:1))+" панела · "+nf(p.tgap,1)+" m между масите":", непрекъснат ред")+" · междини "+p.gu+"/"+p.gv+" mm";
+}
+["orient","tilt","nrows","gu","gv","margin","eave","pitch","shAng","shMode","shT","tk","tgap","angle","auto","gcr","ewgap","loss","corr","yover"].forEach(function(id){
   var h=function(){readPrm();save();schedule(true)};
   $(id).addEventListener("input",h);
   $(id).addEventListener("change",h);
@@ -3921,7 +3924,7 @@ $("shAng").addEventListener("input",function(){if($("shAng").value.trim())$("pit
 /* ---------- библиотека ---------- */
 var editId=null;
 function panelInfo(){
-  var p=curPanel(),a=p.l*p.w/1e6;
+  var p=curPanel(),a=p.l*p.w/1e6;if($("panelName"))$("panelName").textContent=p.name;
   $("panelInfo").textContent=nf(p.l)+" × "+nf(p.w)+" mm · "+nf(a,2)+" m² · "+nf(p.wp)+" Wp · КПД "+nf(p.wp/(a*1000)*100,1)+" %"+(p.voc?" · Voc "+nf(p.voc,1)+" V · Isc "+nf(p.isc,2)+" A · Vmp "+nf(p.vmp,1)+" V · Imp "+nf(p.imp,2)+" A · γ "+nf(p.muPmp!=null?p.muPmp:-0.35,2)+" %/°C"+(p.bif?" · бифац. "+nf(p.bif,2):""):"");if(typeof renderStr==="function")renderStr();
 }
 function renderLib(){
@@ -4679,10 +4682,19 @@ function libMsg(m){
     var o={id:id,name:nm,wp:+it.wp,l:+it.l,w:+it.w};["voc","isc","vmp","imp","muVoc","muIsc","muPmp","bif","ncell"].forEach(function(k){if(it[k]!=null)o[k]=+it[k]});
     if(!(o.wp>0&&o.l>0&&o.w>0)){toast("Панелът няма мощност или размери.");return}
     S.lib=S.lib.filter(function(p){return p.id!==id});S.lib.push(o);S.sel=id;renderLib();toast("Избран панел: "+nm,3000);
-  }else{
+  }else if(m.type==="ond"){
     var q={id:id,name:nm,kw:+it.kw,kind:it.kind||(+it.kw>=1000?"central":"string")};["vmin","vmax","vdcmax","imppt","nmppt","pdc","eff"].forEach(function(k){if(it[k]!=null)q[k]=+it[k]});
     if(!(q.kw>0)){toast("Инверторът няма мощност.");return}
     S.invLib=S.invLib.filter(function(p){return p.id!==id});S.invLib.push(q);S.elec.invId=id;buildForm("fInv",SPEC_INV);applyVis();toast("Избран инвертор: "+nm,3000);
+  }else if(m.type==="tbl"){
+    var P=S.prm;
+    if(S.sys!=="roof"&&it.mode&&it.mode!==P.mode){P.mode=it.mode;P.angle=it.mode==="fixed"?0:90}
+    P.orient=it.orient||"portrait";P.n=Math.max(1,+it.n||1);P.tk=Math.max(0,+it.k||0);P.tgap=+it.tgap||0;P.gu=it.gu!=null?+it.gu:P.gu;P.gv=it.gv!=null?+it.gv:P.gv;
+    if(it.tilt!=null){if(P.mode==="ew")P.tiltE=+it.tilt;else if(P.mode==="fixed")P.tiltF=+it.tilt}
+    P.tbl=it.model||"";writePrm();renderPoly();toast("Избрана маса: "+P.tbl,3000);
+  }else if(m.type==="tr"){
+    S.elec.tr={model:nm,kva:+it.kva,hv:+it.hv||null,lv:+it.lv||null,p0:+it.p0||0,pk:+it.pk||0,uk:+it.uk||6};S.elec.tpKVA=+it.kva;if(+it.w)S.elec.tpW=+it.w;if(+it.l)S.elec.tpL=+it.l;
+    buildForm("fTp",SPEC_TP);applyVis();toast("Избран трафопост: "+nm,3000);
   }
   save();schedule(true);renderInvInfo();
 }
