@@ -1333,6 +1333,8 @@ table.rt td:first-child{width:38%;color:#445}
 
     <section class="card" data-tab="fin">
       <h2>Цени и финансиране (примерни, EUR)</h2>
+      <div class="selbox"><span class="note">Шаблон:</span> <b id="finTpl"></b></div>
+      <button type="button" class="primary" id="btnFinTpl" style="width:100%;margin:6px 0 10px">Финансови шаблони</button>
       <div class="grid2" id="fFin"></div>
       <p class="note">Всички стойности са примерни и редактируеми, не са оферта. Заложи реалните цени от оферти. Анализът е без данъци и без финансиране. Приходът през годините расте с „Ръст на цената“ и спада с деградацията.</p>
     </section>
@@ -2530,7 +2532,7 @@ S.elec={invId:"s100",ratio:1.2,tpKVA:2500,tpW:3.5,tpL:9,tmin:-15,tcmax:70,ns:0,n
 S.roads={perim:true,width:4,spacing:150,manual:{},gates:0,dir:"edge"};
 S.cons={m:[1500,1400,1300,1200,1200,1300,1500,1500,1200,1200,1400,1600],pDay:0.15,pNight:0.09,pExp:0.05,profile:"day",nf:22,nt:6};
 S.bat={on:false,cap:200,pwr:100,eta:90,life:12,cost:300,mode:"both",buy:50,sell:120,cyc:1};
-S.fin={ssEurMVA:45000,pvEurWp:0.65,adTrk:0.08,adEw:0.03,invEurKW:55,tpEurKVA:45,roadEurM:30,mvEurM:60,otherPct:8,opexKwp:12,landHa:0,batOpexPct:2,deg:0.5,esc:2,infl:2,disc:6,life:25,sellP:70};
+S.fin={mode:"wp",eurWp:0.75,tname:"",ssEurMVA:45000,pvEurWp:0.65,adTrk:0.08,adEw:0.03,invEurKW:55,tpEurKVA:45,roadEurM:30,mvEurM:60,otherPct:8,opexKwp:12,landHa:0,batOpexPct:2,deg:0.5,esc:2,infl:2,disc:6,life:25,sellP:70};
 S.terr={show:false,max:15,excl:false,on3d:true,exag:1,yld:true,view:false,cont:true,vslope:true,ci:0};S.ss={on:true,hv:110,mv:20,mva:0,nTr:0,w:60,l:45};S.tpPos=[];S.tpExtra=[];S.gatePos=[];S.poi=null;S.plots=[];S.plotInfo=[];S.zones=[];S.pname="";
 try{
   var raw=JSON.parse(localStorage.getItem(KEY)||"null");
@@ -2541,6 +2543,7 @@ try{
     if(Array.isArray(raw.invLib)&&raw.invLib.length)S.invLib=raw.invLib;
     S.invLib.forEach(function(p){var d=DEF_INV.filter(function(x){return x.id===p.id})[0];if(d&&p.vmin==null)["vmin","vmax","vdcmax","imppt","nmppt"].forEach(function(k){p[k]=d[k]})});
     ["elec","cons","bat","fin","terr","ss"].forEach(function(k){if(raw[k])S[k]=Object.assign({},S[k],raw[k])});
+    if(raw.fin&&raw.fin.eurWp==null)S.fin.eurWp={roof:0.95,ground:0.75,utility:0.55}[S.sys]||0.75;
     if(raw.roads)S.roads=Object.assign({},S.roads,raw.roads);
     if(!S.roads.manual||Array.isArray(S.roads.manual))S.roads.manual={};
     if(Array.isArray(raw.tpPos))S.tpPos=raw.tpPos;
@@ -3956,7 +3959,7 @@ function renderCables(){trInfo();
 /* ---------- форма за загубите ---------- */
 var LOSS_SRV=[];
 function lossForm(){
-  var o=$("lossv");o.hidden=false;
+  var o=$("lossv");o.hidden=false;o.querySelector(".rbar b").textContent="Загуби и кабели";
   function opts(){var a=LOSS_BUILT.concat(LOSS_SRV);return a.map(function(x,i){return'<option value="'+i+'">'+esc(x.name||x.model)+(x.src&&x.src!=="manual"?"":(i>=LOSS_BUILT.length?" ☁":""))+'</option>'}).join("")}
   var h='<div class="grid2"><label style="grid-column:1/3">Шаблон<select id="lsTpl"><option value="">— текущи стойности —</option>'+opts()+'</select></label>';
   LOSS_F.forEach(function(f){
@@ -3978,6 +3981,30 @@ function lossForm(){
 }
 var LIB_API="https://pv-planer.netlify.app/api/lib";
 function loadLossSrv(){fetch(LIB_API,{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){LOSS_SRV=(j.loss||[]).map(function(x){return Object.assign({},x,{name:x.model})})}).catch(function(){})}
+var FIN_F=[["eurWp","Обща цена EPC (EUR/Wp)"],["pvEurWp","Подробно: модули и монтаж (EUR/Wp)"],["invEurKW","Подробно: инвертори (EUR/kW)"],["tpEurKVA","Подробно: ТП (EUR/kVA)"],["roadEurM","Подробно: пътища (EUR/m)"],["mvEurM","Подробно: СН кабел (EUR/m)"],["ssEurMVA","Подстанция (EUR/MVA)"],["otherPct","Подробно: непредвидени (%)"],["adTrk","Добавка тракер (EUR/Wp)"],["adEw","Добавка изток–запад (EUR/Wp)"],["opexKwp","OPEX (EUR/kWp/г)"],["landHa","Аренда (EUR/ха/г)"],["batOpexPct","OPEX батерия (%)"],["deg","Деградация (%/г)"],["esc","Ръст на цената (%/г)"],["infl","Инфлация на OPEX (%/г)"],["disc","Дисконт (%)"],["life","Срок (години)"],["sellP","Цена на енергията (EUR/MWh)"]];
+var FIN_BUILT=[
+  {name:"Голяма централа (примерни)",eurWp:0.55,pvEurWp:0.45,invEurKW:40,tpEurKVA:45,roadEurM:30,mvEurM:60,ssEurMVA:45000,otherPct:8,adTrk:0.08,adEw:0.03,opexKwp:10,landHa:600,batOpexPct:2,deg:0.5,esc:2,infl:2,disc:7,life:30,sellP:70},
+  {name:"Земя, собствено потребление (примерни)",eurWp:0.75,pvEurWp:0.65,invEurKW:55,tpEurKVA:45,roadEurM:30,mvEurM:60,ssEurMVA:45000,otherPct:8,adTrk:0.08,adEw:0.03,opexKwp:12,landHa:0,batOpexPct:2,deg:0.5,esc:2,infl:2,disc:6,life:25,sellP:70},
+  {name:"Покрив (примерни)",eurWp:0.95,pvEurWp:0.8,invEurKW:70,tpEurKVA:45,roadEurM:0,mvEurM:0,ssEurMVA:0,otherPct:8,adTrk:0,adEw:0.03,opexKwp:15,landHa:0,batOpexPct:2,deg:0.5,esc:2,infl:2,disc:6,life:25,sellP:70}];
+var FIN_SRV=[];
+function loadFinSrv(){fetch(LIB_API,{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){FIN_SRV=(j.fin||[]).map(function(x){return Object.assign({},x,{name:x.model})})}).catch(function(){})}
+function finTplInfo(){if($("finTpl"))$("finTpl").textContent=(S.fin.tname||"собствени стойности")+" · "+(S.fin.mode==="detail"?"подробно":nf(S.fin.eurWp,3)+" EUR/Wp")}
+function finForm(){
+  var o=$("lossv");o.hidden=false;o.querySelector(".rbar b").textContent="Финансови шаблони";
+  var all=FIN_BUILT.concat(FIN_SRV),h='<div class="grid2"><label style="grid-column:1/3">Шаблон<select id="fsTpl"><option value="">— текущи стойности —</option>'+all.map(function(x,i){return'<option value="'+i+'">'+esc(x.name)+(i>=FIN_BUILT.length?" ☁":"")+'</option>'}).join("")+'</select></label>';
+  FIN_F.forEach(function(f){h+='<label>'+esc(f[1])+'<input type="number" step="any" data-fk="'+f[0]+'"></label>'});
+  h+='<label style="grid-column:1/3">Име на шаблона<input type="text" id="fsName"></label></div><div class="row" style="margin-top:10px"><button type="button" class="primary" id="fsApply">Приложи</button><button type="button" id="fsSave">Запази като шаблон (сървър)</button><button type="button" id="fsClose">Затвори</button></div><p class="note" id="fsMsg"></p>';
+  $("lossBody").innerHTML=h;
+  function fill(v){Array.prototype.forEach.call($("lossBody").querySelectorAll("[data-fk]"),function(e){var k=e.getAttribute("data-fk");e.value=v[k]!=null?v[k]:""});$("fsName").value=v.name||v.tname||""}
+  fill(Object.assign({},S.fin,{name:S.fin.tname}));
+  $("fsTpl").onchange=function(){var i=this.value;fill(i===""?Object.assign({},S.fin,{name:S.fin.tname}):all[+i])};
+  function read(){var v={};Array.prototype.forEach.call($("lossBody").querySelectorAll("[data-fk]"),function(e){if(e.value!=="")v[e.getAttribute("data-fk")]=parseFloat(e.value)});return v}
+  $("fsApply").onclick=function(){Object.assign(S.fin,read());S.fin.tname=$("fsName").value.trim();save();o.hidden=true;buildForm("fFin",SPEC_FIN);buildForm("fSell",SPEC_SELL);applyVis();finTplInfo();recalcFin()};
+  $("fsClose").onclick=function(){o.hidden=true};
+  $("fsSave").onclick=function(){var v=read(),nm=$("fsName").value.trim()||"Собствени";$("fsMsg").textContent="Записвам…";
+    fetch(LIB_API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({type:"fin",item:Object.assign({model:nm,man:"Финанси",src:"manual"},v)})}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||r.status);return j})})
+      .then(function(){$("fsMsg").textContent="Шаблонът е записан на сървъра.";loadFinSrv()}).catch(function(e){$("fsMsg").textContent="Грешка: "+e.message})};
+}
 function lossInfo(){
   var e=$("lossName");if(!e)return;var L=S.loss;
   e.textContent=L.name||"Собствени";
@@ -4698,7 +4725,7 @@ $("v3show").onclick=function(){
 };
 
 /* ---------- система, раздели, полета ---------- */
-var FIN_DEF={roof:{pvEurWp:0.8},ground:{pvEurWp:0.65},utility:{pvEurWp:0.45}};
+var FIN_DEF={roof:{pvEurWp:0.8,eurWp:0.95},ground:{pvEurWp:0.65,eurWp:0.75},utility:{pvEurWp:0.45,eurWp:0.55}};
 var DIM=[31,28.25,31,30,31,30,31,31,30,31,30,31];
 function getP(path){var a=path.split("."),o=S;for(var i=0;i<a.length;i++){if(o==null)return undefined;o=o[a[i]]}return o}
 function setP(path,v){var a=path.split("."),o=S;for(var i=0;i<a.length-1;i++)o=o[a[i]];o[a[a.length-1]]=v}
@@ -4803,15 +4830,17 @@ var SPEC_BAT=[
   {p:"bat.cyc",adv:1,l:"Цикъла на ден",min:0,step:0.1,s:"utility"}
 ];
 var SPEC_FIN=[
-  {p:"fin.pvEurWp",l:"PV: модули и монтаж (EUR/Wp)",min:0,step:0.01},
-  {p:"fin.adTrk",adv:1,l:"Добавка за тракер (EUR/Wp)",min:0,step:0.01},
-  {p:"fin.adEw",adv:1,l:"Добавка за изток–запад (EUR/Wp)",min:0,step:0.01},
-  {p:"fin.invEurKW",l:"Инвертори (EUR/kW AC)",min:0},
-  {p:"fin.tpEurKVA",adv:1,l:"Трафопостове (EUR/kVA)",min:0,s:"utility"},
-  {p:"fin.roadEurM",adv:1,l:"Пътища (EUR/m)",min:0,s:"utility"},
-  {p:"fin.mvEurM",adv:1,l:"СН кабел (EUR/m)",min:0,s:"utility"},
+  {p:"fin.mode",t:"select",l:"Как се смята CAPEX",full:true,o:[["wp","Обща цена EPC в EUR/Wp"],["detail","Подробно по компоненти"]]},
+  {p:"fin.eurWp",l:"Обща цена EPC (EUR/Wp)",min:0,step:0.01,when:function(){return S.fin.mode!=="detail"}},
+  {p:"fin.pvEurWp",l:"PV: модули и монтаж (EUR/Wp)",min:0,step:0.01,when:function(){return S.fin.mode==="detail"}},
+  {p:"fin.adTrk",adv:1,l:"Добавка за тракер (EUR/Wp)",min:0,step:0.01,when:function(){return S.fin.mode==="detail"}},
+  {p:"fin.adEw",adv:1,l:"Добавка за изток–запад (EUR/Wp)",min:0,step:0.01,when:function(){return S.fin.mode==="detail"}},
+  {p:"fin.invEurKW",l:"Инвертори (EUR/kW AC)",min:0,when:function(){return S.fin.mode==="detail"}},
+  {p:"fin.tpEurKVA",adv:1,l:"Трафопостове (EUR/kVA)",min:0,s:"utility",when:function(){return S.fin.mode==="detail"}},
+  {p:"fin.roadEurM",adv:1,l:"Пътища (EUR/m)",min:0,s:"utility",when:function(){return S.fin.mode==="detail"}},
+  {p:"fin.mvEurM",adv:1,l:"СН кабел (EUR/m)",min:0,s:"utility",when:function(){return S.fin.mode==="detail"}},
   {p:"fin.ssEurMVA",adv:1,l:"Подстанция (EUR/MVA)",min:0,s:"utility"},
-  {p:"fin.otherPct",adv:1,l:"Други и непредвидени (%)",min:0},
+  {p:"fin.otherPct",adv:1,l:"Други и непредвидени (%)",min:0,when:function(){return S.fin.mode==="detail"}},
   {p:"fin.opexKwp",l:"OPEX (EUR/kWp на година)",min:0},
   {p:"fin.landHa",adv:1,l:"Аренда (EUR/ха на година)",min:0,s:"utility"},
   {p:"fin.batOpexPct",adv:1,l:"OPEX батерия (% от цената)",min:0},
@@ -4896,7 +4925,7 @@ setInterval(function(){
 $("modeX").onclick=function(){if(modeCur)modeCur.x()};
 $("btnFull2").onclick=function(){$("btnFull").click()};
 new MutationObserver(function(){$("btnFull2").hidden=$("btnFull").hidden}).observe($("btnFull"),{attributes:true,attributeFilter:["hidden"]});
-loadLossSrv();lossInfo();
+loadLossSrv();lossInfo();loadFinSrv();finTplInfo();$("btnFinTpl").onclick=finForm;
 document.addEventListener("input",onPathEvent);
 document.addEventListener("change",onPathEvent);
 function onPathEvent(e){
@@ -4912,6 +4941,8 @@ function onPathEvent(e){
   if(path==="src"||path.indexOf("prm.pr")===0){refreshYield();return}
   if(path==="roads.dir")S.roads.manual={};
   if(path.indexOf("ss.")===0){if(path==="ss.on")buildForm("fSS",SPEC_SS);schedule(true);return}
+  if(path==="fin.mode"){buildForm("fFin",SPEC_FIN);applyVis()}
+  if(path.indexOf("fin.")===0)setTimeout(finTplInfo,0);
   if(path==="elec.tmin"||path==="elec.tcmax"){renderStr();renderSLD();return}
   if(path.indexOf("elec.")===0||path.indexOf("roads.")===0){renderInvInfo();schedule(true)}
   else finSoon();
@@ -5457,17 +5488,22 @@ function recalcFin(){
   if(E.annual==null){out.innerHTML='<p class="note">Чакам метеоданните или въведи собствен специфичен добив в „Проект“ → „Добив“.</p>';return}
   var adder=E.mode==="track"?F.adTrk:(E.mode==="ew"?F.adEw:0);
   var util=sys==="utility",f=E.infra;
-  var items=[];
+  var items=[],wpMode=F.mode!=="detail";
+  if(wpMode){
+    items.push(["EPC: модули, конструкция, инвертори, ел. част и строителство ("+nf(F.eurWp,3)+" EUR/Wp)",E.kwp*1000*F.eurWp]);
+    if(util&&f&&S.ss.on&&f.ss)items.push(["Подстанция "+S.ss.mv+"/"+S.ss.hv+" kV ("+f.ss.nTr+" × "+String(f.ss.mva).replace(".",",")+" MVA)",f.ss.nTr*f.ss.mva*F.ssEurMVA]);
+  }else{
   items.push(["PV модули и монтаж",E.kwp*1000*(F.pvEurWp+adder)]);
   items.push(["Инвертори",E.acKW*F.invEurKW]);
-  if(util&&f){
+  }
+  if(!wpMode&&util&&f){
     items.push(["Трафопостове",f.nTP*f.tpK*F.tpEurKVA]);
     items.push(["Пътища",f.lenRoads*F.roadEurM]);
     items.push(["СН кабел",f.lenMV*F.mvEurM]);
     if(S.ss.on&&f.ss)items.push(["Подстанция "+S.ss.mv+"/"+S.ss.hv+" kV ("+f.ss.nTr+" × "+String(f.ss.mva).replace(".",",")+" MVA)",f.ss.nTr*f.ss.mva*F.ssEurMVA]);
   }
   var subPv=0;items.forEach(function(x){subPv+=x[1]});
-  var other=subPv*F.otherPct/100;items.push(["Други и непредвидени",other]);
+  var other=wpMode?0:subPv*F.otherPct/100;if(!wpMode)items.push(["Други и непредвидени",other]);
   var capexPv=subPv+other,batCapex=B.on?B.cap*B.cost:0;
   if(B.on)items.push(["Батерия",batCapex]);
   var capex=capexPv+batCapex;
