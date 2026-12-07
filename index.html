@@ -1002,7 +1002,7 @@ table.rt tr.cur td{background:#eef4fb}
 #report table,#report svg,#report img,#report .tiles,#report .hist{break-inside:avoid}
 #report h2,#report h3{break-after:avoid}
 .rfoot{margin-top:24px;padding-top:6px;border-top:1px solid #ccd;color:#777;font-size:10px}
-#rmap canvas{border:1px solid #ccd;border-radius:4px;max-height:560px;object-fit:contain}
+#rmap canvas,.rimg canvas{border:1px solid #ccd;border-radius:4px;max-height:560px;object-fit:contain;width:100%;height:auto;break-inside:avoid}
 table.rt{width:100%;border-collapse:collapse}
 table.rt td{padding:5px 8px;border-bottom:1px solid #dde;vertical-align:top}
 table.rt td:first-child{width:38%;color:#445}
@@ -4805,7 +4805,37 @@ function buildInfra(ctx,rects,o){
   for(i=0;i<SEG.length;i++)for(j=i+1;j<SEG.length;j++)if(fd(i)!==fd(j)&&segsTouch(SEG[i],SEG[j]))par[fd(i)]=fd(j);
   var main=[],spurs=[],root=-1;
   function nearestOn(p,list){var best=null,bd=1e18;list.forEach(function(s){var q=near(p,s.a,s.b),d=dpt(p,q);if(d<bd){bd=d;best=q}});return{q:best,d:bd}}
-  function addSpur(a,b){var s={a:{x:a.x,y:a.y},b:{x:b.x,y:b.y}};spurs.push(s);main.push(s)}
+  function addSeg(a,b){if(dpt(a,b)<0.5)return;var s={a:{x:a.x,y:a.y},b:{x:b.x,y:b.y}};spurs.push(s);main.push(s)}
+  /* вътрешен контур на оградата за пътища покрай нея */
+  var RINGS=ctx.plots.map(function(pts){return offsetPoly(pts,S.prm.margin+S.roads.width/2)||null});
+  function inAny(p){for(var q=0;q<ctx.plots.length;q++)if(pipXY(ctx.plots[q],p.x,p.y))return true;return false}
+  function segInside(a,b){var n=Math.max(2,Math.ceil(dpt(a,b)/4));for(var q=0;q<=n;q++){var t=q/n;if(!inAny({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t}))return false}return true}
+  function onRing(rg,p){var best=null;for(var e=0;e<rg.length;e++){var a=rg[e],b=rg[(e+1)%rg.length],q=near(p,a,b),d=dpt(p,q);if(!best||d<best.d)best={d:d,e:e,q:q}}return best}
+  function ringWay(rg,A,B){
+    var n=rg.length,L=[0];for(var e=0;e<n;e++)L.push(L[e]+dpt(rg[e],rg[(e+1)%n]));
+    var tot=L[n],sa=L[A.e]+dpt(rg[A.e],A.q),sb=L[B.e]+dpt(rg[B.e],B.q),fw=(sb-sa+tot)%tot;
+    var dir=fw<=tot-fw?1:-1,pts=[A.q],e2=A.e;
+    if(dir>0){if(!(A.e===B.e&&sb>=sa))for(var k=0;k<n;k++){e2=(e2+1)%n;pts.push(rg[e2]);if(e2===B.e)break}}
+    else{if(!(A.e===B.e&&sb<=sa))for(var k2=0;k2<n;k2++){pts.push(rg[e2]);e2=(e2-1+n)%n;if(e2===B.e)break}}
+    pts.push(B.q);var len=0;for(k=1;k<pts.length;k++)len+=dpt(pts[k-1],pts[k]);
+    return{pts:pts,len:len};
+  }
+  function addSpur(a,b){
+    var st=dpt(a,b),ok=segInside(a,b),best=null;
+    RINGS.forEach(function(rg){
+      if(!rg||rg.length<3)return;
+      var A=onRing(rg,a),B=onRing(rg,b);
+      var nearF=A.d<30&&B.d<30;
+      if(ok&&!nearF)return;
+      var w=ringWay(rg,A,B),L=w.len+A.d+B.d;
+      if(L>(ok?2.2:6)*st+40)return;
+      if(!best||L<best.L)best={L:L,w:w,A:A,B:B};
+    });
+    if(!best){addSeg(a,b);return}
+    addSeg(a,best.A.q);
+    for(var k=1;k<best.w.pts.length;k++)addSeg(best.w.pts[k-1],best.w.pts[k]);
+    addSeg(best.B.q,b);
+  }
   if(gates.length){
     var g0=gates[0];
     if(SEG.length){
@@ -5271,6 +5301,91 @@ function rptMap(cb){
     cb(cv,!!r);
   });
 }
+/* ---------- терен за отчета: хоризонтали и наклон с хистограма ---------- */
+var SLC=[[2,"0–2 %",[0,104,55]],[5,"2–5 %",[49,163,84]],[10,"5–10 %",[173,221,142]],[15,"10–15 %",[255,237,111]],[20,"15–20 %",[253,174,97]],[30,"20–30 %",[244,109,67]],[1e9,"над 30 %",[165,0,38]]];
+function rptTerrMaps(cb){
+  var ctx=last.ctx;if(!demReady(ctx)){cb(null);return}
+  var pts=ctx.pts,mnx=1e9,mxx=-1e9,mny=1e9,mxy=-1e9;
+  pts.forEach(function(p){mnx=Math.min(mnx,p.x);mxx=Math.max(mxx,p.x);mny=Math.min(mny,p.y);mxy=Math.max(mxy,p.y)});
+  var ox=(mnx+mxx)/2,oy=(mny+mxy)/2,half=Math.max(30,Math.max(mxx-mnx,mxy-mny)/2*1.2);
+  loadSatellite(ctx,ox,oy,half,function(r){
+    var W2=1200,H2=1200,b;
+    if(r){W2=r.canvas.width;H2=r.canvas.height;b=r.b}
+    else b={w:ctx.lng0+(ox-half)/ctx.mLng,e:ctx.lng0+(ox+half)/ctx.mLng,s:ctx.lat0+(oy-half)/ctx.mLat,n:ctx.lat0+(oy+half)/ctx.mLat};
+    function my(lat){var r2=lat*PI/180;return(1-Math.log(Math.tan(r2)+1/Math.cos(r2))/PI)/2}
+    function P(lat,lng){return[(lng-b.w)/(b.e-b.w)*W2,(my(lat)-my(b.n))/(my(b.s)-my(b.n))*H2]}
+    function PX(x,y){return P(ctx.lat0+y/ctx.mLat,ctx.lng0+x/ctx.mLng)}
+    var x0=(b.w-ctx.lng0)*ctx.mLng,x1=(b.e-ctx.lng0)*ctx.mLng,y0=(b.s-ctx.lat0)*ctx.mLat,y1=(b.n-ctx.lat0)*ctx.mLat;
+    var N=260,cx=(x1-x0)/N,cy=(y1-y0)/N,E=new Float32Array((N+1)*(N+1)),emin=1e9,emax=-1e9;
+    for(var j=0;j<=N;j++)for(var i=0;i<=N;i++){var e=elevXY(ctx,x0+i*cx,y1-j*cy);E[j*(N+1)+i]=e;if(e<emin)emin=e;if(e>emax)emax=e}
+    function base(dim){
+      var c=document.createElement("canvas");c.width=W2;c.height=H2;var g=c.getContext("2d");
+      if(r)g.drawImage(r.canvas,0,0);else{g.fillStyle="#cfd6de";g.fillRect(0,0,W2,H2)}
+      g.fillStyle="rgba(255,255,255,"+dim+")";g.fillRect(0,0,W2,H2);return c;
+    }
+    var lw=Math.max(1,W2/700);
+    function outlines(g){
+      g.lineWidth=lw*2;g.strokeStyle="#ff9f1c";
+      S.plots.forEach(function(p){g.beginPath();p.forEach(function(q,k){var a=P(q[0],q[1]);k?g.lineTo(a[0],a[1]):g.moveTo(a[0],a[1])});g.closePath();g.stroke()});
+      g.strokeStyle="#d00";g.setLineDash([lw*4,lw*3]);
+      S.zones.forEach(function(p){g.beginPath();p.forEach(function(q,k){var a=P(q[0],q[1]);k?g.lineTo(a[0],a[1]):g.moveTo(a[0],a[1])});g.closePath();g.stroke()});
+      g.setLineDash([]);
+    }
+    function box(g,x,y,w,h){g.fillStyle="rgba(255,255,255,.93)";g.strokeStyle="#8a97a8";g.lineWidth=lw;g.beginPath();g.rect(x,y,w,h);g.fill();g.stroke()}
+    /* 1: хоризонтали */
+    var c1=base(0.45),g1=c1.getContext("2d"),ci=+S.terr.ci||niceCI(emax-emin);
+    var l0=Math.ceil(emin/ci),l1=Math.floor(emax/ci);if(l1-l0>150)l0=l1-150;
+    g1.lineCap="round";
+    for(var lv=l0;lv<=l1;lv++){
+      var z=lv*ci,idx=lv%5===0,segs=[];
+      for(j=0;j<N;j++)for(i=0;i<N;i++){
+        var a=E[j*(N+1)+i],bb=E[j*(N+1)+i+1],c=E[(j+1)*(N+1)+i+1],d=E[(j+1)*(N+1)+i];
+        var m=(a>=z?8:0)|(bb>=z?4:0)|(c>=z?2:0)|(d>=z?1:0);if(m===0||m===15)continue;
+        var xa=x0+i*cx,ya=y1-j*cy;
+        var T=[xa+cx*(z-a)/(bb-a),ya],R=[xa+cx,ya-cy*(z-bb)/(c-bb)],B=[xa+cx*(z-d)/(c-d),ya-cy],Lf=[xa,ya-cy*(z-a)/(d-a)],pr;
+        switch(m){case 1:case 14:pr=[[Lf,B]];break;case 2:case 13:pr=[[B,R]];break;case 3:case 12:pr=[[Lf,R]];break;case 4:case 11:pr=[[T,R]];break;
+          case 6:case 9:pr=[[T,B]];break;case 7:case 8:pr=[[Lf,T]];break;case 5:pr=[[Lf,T],[B,R]];break;case 10:pr=[[T,R],[Lf,B]];break}
+        pr.forEach(function(sg){segs.push(sg)});
+      }
+      g1.strokeStyle=idx?"#4a2c00":"#7a4f12";g1.lineWidth=idx?lw*1.8:lw*0.9;g1.beginPath();
+      segs.forEach(function(sg){var p1=PX(sg[0][0],sg[0][1]),p2=PX(sg[1][0],sg[1][1]);g1.moveTo(p1[0],p1[1]);g1.lineTo(p2[0],p2[1])});g1.stroke();
+      if(idx&&segs.length>8){g1.font="bold "+Math.round(lw*10)+"px sans-serif";g1.textAlign="center";g1.textBaseline="middle";
+        for(var q=Math.floor(segs.length/6);q<segs.length;q+=Math.max(1,Math.floor(segs.length/3))){var sg=segs[q],pm=PX((sg[0][0]+sg[1][0])/2,(sg[0][1]+sg[1][1])/2),t=nf(z,ci<1?1:0);
+          g1.lineWidth=lw*4;g1.strokeStyle="rgba(255,255,255,.95)";g1.strokeText(t,pm[0],pm[1]);g1.fillStyle="#4a2c00";g1.fillText(t,pm[0],pm[1])}}
+    }
+    outlines(g1);
+    var fs=Math.round(lw*11);g1.font=fs+"px sans-serif";g1.textAlign="left";g1.textBaseline="top";
+    box(g1,lw*8,lw*8,fs*17,fs*3.4);g1.fillStyle="#111";
+    g1.fillText("Хоризонтали през "+nf(ci,ci<1?1:0)+" m, удебелени през "+nf(ci*5,0)+" m",lw*8+fs*.6,lw*8+fs*.5);
+    g1.fillText("Надморска височина "+nf(emin,0)+"–"+nf(emax,0)+" m",lw*8+fs*.6,lw*8+fs*1.9);
+    /* 2: наклон по класовете на хистограмата */
+    var c2=base(0.15),g2=c2.getContext("2d"),hb=[0,0,0,0,0,0,0],tot=0;
+    g2.globalAlpha=0.62;
+    for(j=0;j<N;j++)for(i=0;i<N;i++){
+      var i0=Math.max(0,i-1),i1=Math.min(N,i+1),j0=Math.max(0,j-1),j1=Math.min(N,j+1);
+      var gx=(E[j*(N+1)+i1]-E[j*(N+1)+i0])/((i1-i0)*cx),gy=(E[j0*(N+1)+i]-E[j1*(N+1)+i])/((j1-j0)*cy),sl=Math.hypot(gx,gy)*100,k2=0;
+      while(sl>=SLC[k2][0])k2++;
+      var xc=x0+(i+.5)*cx,yc=y1-(j+.5)*cy;
+      for(var pp=0;pp<ctx.plots.length;pp++)if(pipXY(ctx.plots[pp],xc,yc)){hb[k2]++;tot++;break}
+      var pa=PX(x0+i*cx,y1-j*cy),pb=PX(x0+(i+1)*cx,y1-(j+1)*cy),col=SLC[k2][2];
+      g2.fillStyle="rgb("+col[0]+","+col[1]+","+col[2]+")";g2.fillRect(pa[0],pa[1],pb[0]-pa[0]+0.6,pb[1]-pa[1]+0.6);
+    }
+    g2.globalAlpha=1;outlines(g2);
+    /* хистограма върху картата */
+    var bw=fs*16,rh=fs*1.45,bh=rh*SLC.length+fs*3.2,bx=lw*8,by=H2-bh-lw*8,mxp=0;
+    hb.forEach(function(v){mxp=Math.max(mxp,tot?v/tot:0)});
+    box(g2,bx,by,bw,bh);g2.fillStyle="#111";g2.font="bold "+fs+"px sans-serif";g2.textAlign="left";g2.textBaseline="top";
+    g2.fillText("Наклон в площта за строене",bx+fs*.6,by+fs*.5);g2.font=fs+"px sans-serif";
+    SLC.forEach(function(cl,k){
+      var yy=by+fs*2.2+k*rh,pc=tot?hb[k]/tot:0,col=cl[2];
+      g2.fillStyle="rgb("+col[0]+","+col[1]+","+col[2]+")";g2.fillRect(bx+fs*.6,yy,fs*.9,fs*.9);
+      g2.fillStyle="#111";g2.textBaseline="top";g2.fillText(cl[1],bx+fs*1.8,yy-fs*.05);
+      var bl=bx+fs*6.3,bwid=fs*5.2*(mxp?pc/mxp:0);g2.fillStyle="rgb("+col[0]+","+col[1]+","+col[2]+")";g2.fillRect(bl,yy+fs*.1,Math.max(pc>0?lw:0,bwid),fs*.75);
+      g2.fillStyle="#111";g2.textAlign="right";g2.fillText(nf(pc*100,1)+" %",bx+bw-fs*.5,yy-fs*.05);g2.textAlign="left";
+    });
+    cb(c1,c2);
+  });
+}
 function reportHTML(mapOk,imgs){
   var roof=!!last.roof,E=energyInfo(),inv=curInv(),B=S.bat,F=S.fin,ctx=last.ctx,rp=roof?last:last.plan,pan=curPanel();
   var sysName={roof:"Покрив, собствено потребление",ground:"Земя, собствено потребление",utility:"Голяма централа към мрежата"}[S.sys];
@@ -5307,6 +5422,7 @@ function reportHTML(mapOk,imgs){
   if(!roof&&(lastTerrHTML||HZ.d)){
     h+=H("Терен и хоризонт");
     if(lastTerrHTML)h+='<div class="rterr">'+lastTerrHTML+'</div><p class="rn">Модел на терена около 30 m (SRTM, Copernicus и EU-DEM). Максималният допустим наклон е зададен на '+nf(S.terr.max,0)+'%.'+(S.terr.excl?" Масите върху по-стръмни места са махнати.":"")+'</p>';
+    if(demReady(ctx))h+='<h3>Терен без панели: хоризонтали</h3><div id="rtc" class="rimg"></div><h3>Наклон на терена</h3><div id="rts" class="rimg"></div>';
     if(HZ.d)h+='<h3>Профил на хоризонта</h3><div style="max-width:560px">'+hzSVG(HZ.d,true)+'</div><p class="rn">PVGIS, хоризонт от модела на релефа. Сиво: закрито небе. Оранжево: слънцето на 21 юни, синьо: на 21 декември.</p>';
   }else if(roof&&HZ.d){h+=H("Хоризонт")+'<div style="max-width:560px">'+hzSVG(HZ.d,true)+'</div>'}
   /* ---- разположение ---- */
@@ -5455,6 +5571,7 @@ function openReport(){
         $("rbody").innerHTML=reportHTML(ok);
         cv.style.width="100%";cv.style.height="auto";
         $("rmap").appendChild(cv);
+        if($("rtc"))rptTerrMaps(function(c1,c2){if(c1){$("rtc").appendChild(c1);$("rts").appendChild(c2)}else{$("rtc").innerHTML=$("rts").innerHTML='<p class="rn">Релефът не е зареден.</p>'}});
         var box=$("r3d");
         if(imgs&&imgs.length)imgs.forEach(function(src,i){var im=new Image();im.src=src;im.alt="3D изглед "+(i+1);box.appendChild(im)});
         else box.innerHTML='<p class="rn">3D изгледът не можа да се направи (липсва интернет или WebGL).</p>';
