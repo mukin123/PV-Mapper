@@ -5036,7 +5036,8 @@ function collectSubs(done){
   }
   function fin(){
     /* основният отчет се прави от PV подобект */
-    var tgt=(!S.subs[start].res||S.subs[start].res.infra)?pvIdx:start;
+    pvIdx=-1;out.forEach(function(it,i){if(pvIdx<0&&it&&it.kind!=="bess"&&it.kind!=="empty")pvIdx=i});
+    var st0=out[start],tgt=(st0&&(st0.kind==="bess"||st0.kind==="empty"))?pvIdx:start;
     if(tgt<0){calcForce=false;rptBusy(false);alert("Няма PV подобект за отчета.");return}
     if(S.subIdx===tgt&&last&&!S.noPV){calcForce=false;done(out);return}
     var t0=Date.now();rptStep("Връщам основния подобект…",0);subSwitch(tgt);
@@ -6927,8 +6928,19 @@ function rptMap(cb){
 }
 /* ---------- терен за отчета: хоризонтали и наклон с хистограма ---------- */
 var SLC=[[2,"0–2 %",[0,104,55]],[5,"2–5 %",[49,163,84]],[10,"5–10 %",[173,221,142]],[15,"10–15 %",[255,237,111]],[20,"15–20 %",[253,174,97]],[30,"20–30 %",[244,109,67]],[1e9,"над 30 %",[165,0,38]]];
-function rptTerrMaps(cb){
-  var ctx=last.ctx;if(!demReady(ctx)){cb(null);return}
+function ctxFromPlots(plots,zones){
+  var all=[].concat.apply([],plots),la=0,ln=0;all.forEach(function(q){la+=q[0];ln+=q[1]});la/=all.length;ln/=all.length;
+  var mLat=111194.9,mLng=mLat*Math.cos(la*PI/180);function conv(p){return p.map(function(q){return{x:(q[1]-ln)*mLng,y:(q[0]-la)*mLat}})}
+  return{lat0:la,lng0:ln,mLat:mLat,mLng:mLng,pts:conv(all),plots:plots.map(conv),zones:(zones||[]).filter(function(z){return z.length>=3}).map(conv),area:0,zoneArea:0};
+}
+function rptTerrMaps(cb,RS){
+  var PLS=S.plots,ZNS=S.zones,ctx=last.ctx;
+  if(RS&&S.subs&&S.subs.length>1){PLS=[];ZNS=[];S.subs.forEach(function(sb,i){var st=i===S.subIdx?S:sb.state||{};(st.plots||[]).forEach(function(p){PLS.push(p)});(st.zones||[]).forEach(function(z){ZNS.push(z)})});
+    if(PLS.length){ctx=ctxFromPlots(PLS,ZNS);if(!demReady(ctx)){demLoad(ctx,function(ok){if(ok&&demReady(ctx))rptTerrMaps0(cb,ctx,PLS,ZNS);else cb(null)});return}}}
+  if(!demReady(ctx)){cb(null);return}
+  rptTerrMaps0(cb,ctx,PLS,ZNS);
+}
+function rptTerrMaps0(cb,ctx,PLS,ZNS){
   var pts=ctx.pts,mnx=1e9,mxx=-1e9,mny=1e9,mxy=-1e9;
   pts.forEach(function(p){mnx=Math.min(mnx,p.x);mxx=Math.max(mxx,p.x);mny=Math.min(mny,p.y);mxy=Math.max(mxy,p.y)});
   var ox=(mnx+mxx)/2,oy=(mny+mxy)/2,half=Math.max(30,Math.max(mxx-mnx,mxy-mny)/2*1.2);
@@ -6950,9 +6962,9 @@ function rptTerrMaps(cb){
     var lw=Math.max(1,W2/700);
     function outlines(g){
       g.lineWidth=lw*2;g.strokeStyle="#ff9f1c";
-      S.plots.forEach(function(p){g.beginPath();p.forEach(function(q,k){var a=P(q[0],q[1]);k?g.lineTo(a[0],a[1]):g.moveTo(a[0],a[1])});g.closePath();g.stroke()});
+      PLS.forEach(function(p){g.beginPath();p.forEach(function(q,k){var a=P(q[0],q[1]);k?g.lineTo(a[0],a[1]):g.moveTo(a[0],a[1])});g.closePath();g.stroke()});
       g.strokeStyle="#d00";g.setLineDash([lw*4,lw*3]);
-      S.zones.forEach(function(p){g.beginPath();p.forEach(function(q,k){var a=P(q[0],q[1]);k?g.lineTo(a[0],a[1]):g.moveTo(a[0],a[1])});g.closePath();g.stroke()});
+      ZNS.forEach(function(p){g.beginPath();p.forEach(function(q,k){var a=P(q[0],q[1]);k?g.lineTo(a[0],a[1]):g.moveTo(a[0],a[1])});g.closePath();g.stroke()});
       g.setLineDash([]);
     }
     function box(g,x,y,w,h){g.fillStyle="rgba(255,255,255,.93)";g.strokeStyle="#8a97a8";g.lineWidth=lw;g.beginPath();g.rect(x,y,w,h);g.fill();g.stroke()}
@@ -7165,7 +7177,7 @@ function reportHTML(mapOk,RS){
     "Очертанията на имотите от кадастъра са информативни, не са официална скица. Релефът е от модел ≈30 m."];
   h+='<ul class="rn">'+nt.map(function(x){return"<li>"+esc(x)+"</li>"}).join("")+'</ul></section>';
   /* приложение */
-  if(!roof&&demReady(ctx))h+='<section class="rpage"><h2 class="pb"><i>А</i>Приложение: терен</h2><h3>А.1 Терен без панели: хоризонтали</h3><div id="rtc" class="rimg"></div><h3 class="pb2">А.2 Наклон на терена</h3><div id="rts" class="rimg"></div></section>';
+  if(!roof&&(RS||demReady(ctx)))h+='<section class="rpage"><h2 class="pb"><i>А</i>Приложение: терен'+(RS?' – всички подобекти':'')+'</h2><h3>А.1 Терен без панели: хоризонтали</h3><div id="rtc" class="rimg"></div><h3 class="pb2">А.2 Наклон на терена</h3><div id="rts" class="rimg"></div></section>';
   h+='<div class="rfoot">PV Планер · '+esc(S.pname||"Проект")+' · '+today+'</div>';
   return h;
 }
@@ -7246,7 +7258,7 @@ function openReport(){
         $("rbody").innerHTML=hh;
         cv.style.width="100%";cv.style.height="auto";
         $("rmap").appendChild(cv);
-        if($("rtc"))rptTerrMaps(function(c1,c2){if(c1){$("rtc").appendChild(c1);$("rts").appendChild(c2)}else{$("rtc").innerHTML=$("rts").innerHTML='<p class="rn">Релефът не е зареден.</p>'}});
+        if($("rtc"))rptTerrMaps(function(c1,c2){if(c1){$("rtc").appendChild(c1);$("rts").appendChild(c2)}else{$("rtc").innerHTML=$("rts").innerHTML='<p class="rn">Релефът не е зареден.</p>'}},RS);
         var box=$("r3d");
         if(imgs&&imgs.length)imgs.forEach(function(src,i){var im=new Image();im.src=src;im.alt="3D изглед "+(i+1);box.appendChild(im)});
         else box.innerHTML='<p class="rn">3D изгледът не можа да се направи (липсва интернет или WebGL).</p>';
