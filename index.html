@@ -6751,6 +6751,30 @@ function addFeatures(fs){
   if(added||removed){angCache={};renderPoly();renderShapeList();save();calc(true)}
   return{added:added,removed:removed};
 }
+/* извън България и Полша: очертания на ниви и площи от OpenStreetMap (landuse) */
+var OVP=["https://overpass-api.de/api/interpreter","https://overpass.private.coffee/api/interpreter","https://maps.mail.ru/osm/tools/overpass/api/interpreter"];
+function ovp(q,i){i=i||0;return fetch(OVP[i]+"?data="+encodeURIComponent(q)).then(function(r){if(!r.ok)throw new Error(r.status);return r.json()}).catch(function(e){if(i+1<OVP.length)return ovp(q,i+1);throw e})}
+function osmField(ll){
+  toast("Търся очертанието в OpenStreetMap…",3000);
+  var q='[out:json][timeout:20];(way(around:3,'+ll.lat.toFixed(6)+','+ll.lng.toFixed(6)+')["landuse"];relation(around:3,'+ll.lat.toFixed(6)+','+ll.lng.toFixed(6)+')["landuse"]["type"="multipolygon"];);out geom;';
+  ovp(q).then(function(j){
+    var best=null;
+    (j.elements||[]).forEach(function(el){
+      var rings=[];
+      if(el.type==="way"&&el.geometry)rings.push(el.geometry.map(function(g){return[g.lat,g.lon]}));
+      if(el.type==="relation")(el.members||[]).forEach(function(m){if(m.role==="outer"&&m.geometry)rings.push(m.geometry.map(function(g){return[g.lat,g.lon]}))});
+      rings.forEach(function(r){
+        if(r.length>3&&r[0][0]===r[r.length-1][0]&&r[0][1]===r[r.length-1][1])r.pop();
+        if(r.length<3)return;
+        var c=false;for(var a=0,b=r.length-1;a<r.length;b=a++){var A=r[a],Bq=r[b];if((A[0]>ll.lat)!==(Bq[0]>ll.lat)&&ll.lng<(Bq[1]-A[1])*(ll.lat-A[0])/(Bq[0]-A[0])+A[1])c=!c}
+        if(!c)return;var ar=areaLL(r);if(!best||ar<best.a)best={r:r,a:ar,id:"OSM "+el.type+"/"+el.id,lu:(el.tags&&el.tags.landuse)||""};
+      });
+    });
+    if(!best){toast("Тук няма очертание в OpenStreetMap. Начертай площта ръчно.",5000);return}
+    var f={properties:{id_localid:best.id,areavalue:best.a},geometry:{type:"Polygon",coordinates:[best.r.map(function(p){return[p[1],p[0]]})]}};
+    var rr=addFeatures([f]);toast((rr.removed?"Махната площ ":"Добавена площ от OpenStreetMap ")+(best.lu?"("+best.lu+") ":"")+nf(best.a/10000,2)+" ха. Не е кадастрален имот – провери границите.",6000);
+  }).catch(function(){toast("OpenStreetMap (Overpass) не отговаря. Опитай пак след малко.",5000)});
+}
 /* Полша: ULDK (GUGiK), връща WKT */
 function uldkFeat(txt){
   var ln=String(txt).trim().split(/\r?\n/);if(ln[0]!=="0"||!ln[1])return null;
@@ -6768,8 +6792,7 @@ function queryParcel(ll){
       if(!f){toast("Тук няма działka в кадастъра.");return}
       var r=addFeatures([f]);toast((r.removed?"Махната ":"Добавена ")+"działka "+f.properties.id_localid+(r.removed?"":" · "+nf(f.properties.areavalue/10000,3)+" ха"),3000);
     }).catch(function(){toast("Полският кадастър (ULDK) не отговаря.",5000)});return}
-  if(ctry==="Румъния"){toast("Румънският кадастър (ANCPI) се показва само като слой. Начертай имота ръчно по него.",5000);return}
-  if(ctry==="Унгария"){toast("Унгария няма публичен кадастрален слой. Начертай имота ръчно.",5000);return}
+  if(ctry&&ctry!=="България"){osmField(ll);return}
   cadQuery("geometry="+ll.lng.toFixed(7)+","+ll.lat.toFixed(7)+"&geometryType=esriGeometryPoint&inSR=4326&spatialRel=esriSpatialRelIntersects").then(function(fs){
     if(!fs.length){toast("Тук няма имот в кадастралната карта.");return}
     var r=addFeatures(fs.slice(0,1)),id=fs[0].properties.id_localid;
