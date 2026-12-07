@@ -1020,7 +1020,7 @@ table.fs td.c{background:#e8f1fb;font-weight:700}
 #rbody h2{display:flex;align-items:center;gap:10px}
 #rbody h2 i{font-style:normal;background:#0b2a5b;color:#fff;min-width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;border-radius:3px;font-size:13px}
 #rbody h4{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#0b5cad;margin:10px 0 4px}
-.rdpop button{margin:4px 4px 0 0;padding:4px 8px;font-size:12px}
+.rdpop button{margin:4px 4px 0 0;padding:4px 8px;font-size:12px}.rdpop label{display:inline-block;margin-top:6px;font-size:12px}.rdpop input{padding:2px 4px}
 .rdrot{background:#0a6fc2!important}
 .rcols{display:grid;grid-template-columns:1fr 1fr;gap:18px}
 .rtree td{padding:2px 6px!important}
@@ -5485,9 +5485,14 @@ function drawInfra(plan,ctx){
       save();schedule(true);
     });
     m.on("click",function(){
-      L.popup({offset:[0,-8]}).setLatLng(m.getLatLng()).setContent('<div class="rdpop"><b>Път</b> · завъртян '+nf(r.rot||0,1)+'°<br><button type="button" data-ra="m5">↺ −5°</button><button type="button" data-ra="p5">↻ +5°</button><br><button type="button" data-ra="z">Направо</button><button type="button" data-ra="d">Изтрий пътя</button></div>').openOn(map);
+      var azNow=((90-Math.atan2(r.b.y-r.a.y,r.b.x-r.a.x)*180/PI)%180+180)%180;
+      L.popup({offset:[0,-8]}).setLatLng(m.getLatLng()).setContent('<div class="rdpop"><b>Път</b> · посока '+nf(azNow,1)+'° от север<br><button type="button" data-ra="par">Успоредно на панелите</button><button type="button" data-ra="per">Перпендикулярно на панелите</button><br><label>Посока (° от север) <input type="number" step="any" id="rdAz" value="'+azNow.toFixed(1)+'" style="width:70px"></label><button type="button" data-ra="az">Задай</button><br><button type="button" data-ra="m5">↺ −5°</button><button type="button" data-ra="p5">↻ +5°</button><button type="button" data-ra="z">По подразбиране</button><button type="button" data-ra="d">Изтрий пътя</button></div>').openOn(map);
+      function setDir(dirA){var base=Math.atan2(r.rs,r.rc),dd=(dirA-PI/2-base)*180/PI;dd=((dd%180)+180)%180;if(dd>90)dd-=180;R.rot[k]=Math.round(dd*10)/10;if(Math.abs(R.rot[k])<0.05)delete R.rot[k]}
       setTimeout(function(){Array.prototype.forEach.call(document.querySelectorAll(".rdpop [data-ra]"),function(b){b.onclick=function(){var a=b.getAttribute("data-ra");R.rot=R.rot||{};R.del=R.del||{};
+        var rowA=Math.atan2(plan.s,plan.c);
         if(a==="m5")R.rot[k]=(+R.rot[k]||0)-5;else if(a==="p5")R.rot[k]=(+R.rot[k]||0)+5;else if(a==="z")delete R.rot[k];else if(a==="d")R.del[k]=1;
+        else if(a==="par")setDir(rowA);else if(a==="per")setDir(rowA+PI/2);
+        else if(a==="az"){var A=parseFloat($("rdAz").value);if(!isFinite(A))return;A=A*PI/180;setDir(Math.atan2(Math.cos(A),Math.sin(A)))}
         map.closePopup();save();schedule(true)}})},0);
     });
     /* дръжка за завъртане в края на пътя */
