@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PV Планер · Библиотека с панели и инвертори</title>
+<link rel="icon" href="icon-192.png">
+<style>
+:root{--bg:#05080f;--panel:#0a101d;--ink:#e6f0ff;--muted:#8095b8;--line:rgba(90,150,255,.24);--accent:#27e6ff;--good:#39ff88;--bad:#ff6b6b;--font:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif}
+html.light{--bg:#eef2f7;--panel:#fff;--ink:#14213a;--muted:#5b6b86;--line:rgba(30,70,140,.2);--accent:#0a6fc2;--good:#12813b;--bad:#b42318}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 var(--font)}
+header{position:sticky;top:0;z-index:5;background:var(--panel);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+header h1{font-size:16px;margin:0 12px 0 0;letter-spacing:.08em;color:var(--accent)}
+button,input,select{font:inherit;color:inherit}
+button{background:transparent;border:1px solid var(--line);border-radius:9px;padding:7px 12px;cursor:pointer}
+button.primary{background:var(--accent);color:#001018;border-color:var(--accent);font-weight:700}
+button.on{border-color:var(--accent);color:var(--accent);font-weight:700}
+input,select{background:transparent;border:1px solid var(--line);border-radius:9px;padding:7px 10px;min-width:0}
+main{max-width:1300px;margin:0 auto;padding:14px 16px 60px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.bar input[type=search]{flex:1;min-width:200px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:12px}
+.card h2{font-size:13px;margin:0 0 8px;color:var(--accent);text-transform:uppercase;letter-spacing:.08em}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px 12px}
+.grid label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)}
+.wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:right;padding:6px 8px;border-bottom:2px solid var(--line);color:var(--muted);font-weight:600;white-space:nowrap;position:sticky;top:0;background:var(--panel)}
+td{text-align:right;padding:5px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+th:nth-child(-n+2),td:nth-child(-n+2){text-align:left}
+td.src{color:var(--muted);font-size:11px}
+tr:hover td{background:rgba(39,230,255,.06)}
+.note{color:var(--muted);font-size:12px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--accent);color:#001018;padding:9px 16px;border-radius:999px;font-weight:700;display:none;z-index:20}
+.err{color:var(--bad)}
+.drop{border:2px dashed var(--line);border-radius:12px;padding:16px;text-align:center;color:var(--muted)}
+.drop.over{border-color:var(--accent);color:var(--accent)}
+</style>
+<script>try{var _u=JSON.parse(localStorage.getItem("pvplaner.v2")||"{}").ui;if(_u&&_u.theme==="light")document.documentElement.className="light"}catch(e){}</script>
+</head>
+<body>
+<header>
+  <h1>БИБЛИОТЕКА</h1>
+  <button type="button" id="tPan" class="on">Панели</button>
+  <button type="button" id="tOnd">Инвертори</button>
+  <span style="flex:1"></span>
+  <span class="note" id="cnt"></span>
+</header>
+<main>
+  <div class="card">
+    <h2>Добави от PVsyst</h2>
+    <div class="drop" id="drop">Пусни тук файлове <b>.PAN</b> (панел) или <b>.OND</b> (инвертор), или <label style="color:var(--accent);cursor:pointer;text-decoration:underline">избери файлове<input type="file" id="file" multiple accept=".pan,.PAN,.ond,.OND" hidden></label>.<br><span class="note">Файловете от PVsyst 6 и по-нови са текстови и се четат директно. Записите отиват в общата библиотека и са видими за всички потребители.</span></div>
+    <div id="pending"></div>
+  </div>
+  <div class="bar">
+    <input type="search" id="q" placeholder="Търси по производител, модел или мощност">
+    <button type="button" id="btnManual">+ Ръчно</button>
+    <button type="button" id="btnReload">Опресни</button>
+  </div>
+  <div class="card" id="manual" hidden></div>
+  <div class="card"><div class="wrap"><table id="tbl"></table></div><p class="note" id="tnote"></p></div>
+</main>
+<div id="toast"></div>
+<script>
+(function(){
+var API="https://pv-planer.netlify.app/api/lib";
+var TYPE=location.hash==="#ond"?"ond":"pan",DATA={pan:[],ond:[]},PEND=[];
+function $(id){return document.getElementById(id)}
+function nf(v,d){if(v==null||v==="")return"—";return Number(v).toLocaleString("bg-BG",{minimumFractionDigits:d||0,maximumFractionDigits:d||0})}
+function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function toast(t){var e=$("toast");e.textContent=t;e.style.display="block";clearTimeout(e._t);e._t=setTimeout(function(){e.style.display="none"},2600)}
+var FP=[["man","Производител","t"],["model","Модел","t"],["wp","Мощност (Wp)"],["l","Дължина (mm)"],["w","Ширина (mm)"],["voc","Voc (V)"],["isc","Isc (A)"],["vmp","Vmp (V)"],["imp","Imp (A)"],["muVoc","Темп. коеф. Voc (%/°C)"],["muIsc","Темп. коеф. Isc (%/°C)"],["muPmp","Темп. коеф. Pmax (%/°C)"],["bif","Бифациалност (0–1)"],["ncell","Брой клетки"]];
+var FO=[["man","Производител","t"],["model","Модел","t"],["kw","Мощност AC (kW)"],["pmax","Макс. AC (kW)"],["pdc","Номинална DC (kW)"],["vmin","MPPT мин. (V)"],["vmax","MPPT макс. (V)"],["vdcmax","Макс. DC напрежение (V)"],["imppt","Макс. ток на MPPT (A)"],["nmppt","Брой MPPT"],["imax","Макс. DC ток общо (A)"],["eff","Макс. КПД (%)"],["vac","AC напрежение (V)"]];
+function setType(t){TYPE=t;$("tPan").classList.toggle("on",t==="pan");$("tOnd").classList.toggle("on",t==="ond");history.replaceState(null,"","#"+t);$("manual").hidden=true;render()}
+$("tPan").onclick=function(){setType("pan")};$("tOnd").onclick=function(){setType("ond")};
+function load(){
+  $("tnote").textContent="Зареждам…";
+  fetch(API,{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){DATA={pan:j.pan||[],ond:j.ond||[]};render()})
+    .catch(function(){$("tnote").innerHTML='<span class="err">Сървърът не отговаря. Опитай „Опресни“.</span>'});
+}
+$("btnReload").onclick=load;$("q").oninput=render;
+function render(){
+  var q=$("q").value.trim().toLowerCase(),L=(DATA[TYPE]||[]).filter(function(x){return!q||(x.man+" "+x.model+" "+(x.wp||x.kw)).toLowerCase().indexOf(q)>=0});
+  L.sort(function(a,b){return(a.man+a.model).localeCompare(b.man+b.model)});
+  $("cnt").textContent=DATA.pan.length+" панела · "+DATA.ond.length+" инвертора";
+  var h;
+  if(TYPE==="pan"){
+    h="<tr><th>Производител</th><th>Модел</th><th>Wp</th><th>Размер, mm</th><th>Voc</th><th>Isc</th><th>Vmp</th><th>Imp</th><th>γ Pmax</th><th>Бифац.</th><th>Източник</th><th></th></tr>";
+    L.forEach(function(x,i){h+="<tr><td>"+esc(x.man)+"</td><td>"+esc(x.model)+"</td><td>"+nf(x.wp)+"</td><td>"+nf(x.l)+" × "+nf(x.w)+"</td><td>"+nf(x.voc,2)+"</td><td>"+nf(x.isc,2)+"</td><td>"+nf(x.vmp,2)+"</td><td>"+nf(x.imp,2)+"</td><td>"+(x.muPmp!=null?nf(x.muPmp,2)+" %":"—")+"</td><td>"+(x.bif?nf(x.bif,2):"—")+"</td><td class=src>"+esc(x.src)+"</td><td><button type=button class=primary data-i="+DATA.pan.indexOf(x)+">Използвай</button></td></tr>"});
+  }else{
+    h="<tr><th>Производител</th><th>Модел</th><th>kW AC</th><th>MPPT, V</th><th>Vdc макс.</th><th>I на MPPT</th><th>MPPT</th><th>КПД</th><th>Източник</th><th></th></tr>";
+    L.forEach(function(x){h+="<tr><td>"+esc(x.man)+"</td><td>"+esc(x.model)+"</td><td>"+nf(x.kw,1)+"</td><td>"+nf(x.vmin)+"–"+nf(x.vmax)+"</td><td>"+nf(x.vdcmax)+"</td><td>"+nf(x.imppt,1)+"</td><td>"+nf(x.nmppt)+"</td><td>"+(x.eff?nf(x.eff,1)+" %":"—")+"</td><td class=src>"+esc(x.src)+"</td><td><button type=button class=primary data-i="+DATA.ond.indexOf(x)+">Използвай</button></td></tr>"});
+  }
+  $("tbl").innerHTML=h;
+  $("tnote").textContent=L.length?"„Използвай“ добавя модела в отворения проект и го избира.":"Няма записи"+(q?" по това търсене":"")+". Добави файл от PVsyst или въведи ръчно.";
+  Array.prototype.forEach.call($("tbl").querySelectorAll("button[data-i]"),function(b){b.onclick=function(){use(TYPE,DATA[TYPE][+b.getAttribute("data-i")])}});
+}
+/* изпраща модела към отворения проект */
+function use(type,item){
+  var msg={kind:"pvlib",type:type,item:item,t:Date.now()};
+  try{new BroadcastChannel("pvplaner-lib").postMessage(msg)}catch(e){}
+  try{localStorage.setItem("pvplaner.libmsg",JSON.stringify(msg))}catch(e){}
+  try{if(window.opener)window.opener.postMessage(msg,"*")}catch(e){}
+  toast((type==="pan"?"Панелът":"Инверторът")+" е добавен в проекта");
+}
+function upload(type,item){
+  return fetch(API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({type:type,item:item})})
+    .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||r.status);return j})});
+}
+/* ---------- PVsyst .PAN / .OND ---------- */
+function decode(buf){
+  var u=new Uint8Array(buf),bin=0;for(var i=0;i<Math.min(u.length,2000);i++){var c=u[i];if(c<9||(c>13&&c<32))bin++}
+  if(bin>20)return null;
+  try{return new TextDecoder("utf-8",{fatal:true}).decode(u)}catch(e){return new TextDecoder("windows-1252").decode(u)}
+}
+function kv(text){
+  var m={};
+  text.split(/\r?\n/).forEach(function(l){var i=l.indexOf("=");if(i<1)return;var k=l.slice(0,i).trim().toLowerCase(),v=l.slice(i+1).trim();if(!(k in m))m[k]=v});
+  return m;
+}
+function num(m,k){var v=m[k.toLowerCase()];if(v==null)return null;var x=parseFloat(String(v).replace(",","."));return isFinite(x)?x:null}
+function parsePAN(t){
+  var m=kv(t);if(!/pvmodule/i.test(m["pvobject_"]||"")&&m["pnom"]==null)return null;
+  var L=num(m,"Height"),W=num(m,"Width"),voc=num(m,"Voc"),isc=num(m,"Isc"),muI=num(m,"muISC"),muV=num(m,"muVocSpec");
+  if(L!=null&&L<10)L*=1000;if(W!=null&&W<10)W*=1000;
+  var nc=(num(m,"NCelS")||0)*(num(m,"NCelP")||1);
+  return{man:m["manufacturer"]||"",model:m["model"]||"",wp:num(m,"PNom"),l:L,w:W,voc:voc,isc:isc,vmp:num(m,"Vmp"),imp:num(m,"Imp"),
+    muIsc:muI!=null&&isc?Math.round(muI/(isc*10)*10000)/10000:null,muVoc:muV!=null&&voc?Math.round(muV/(voc*10)*10000)/10000:null,
+    muPmp:num(m,"muPmpReq"),bif:num(m,"BifacialityFactor"),ncell:nc||null,tech:(m["technol"]||"").replace(/^mt/,""),src:"PVsyst .PAN"};
+}
+function parseOND(t){
+  var m=kv(t);if(!/inverter/i.test(m["pvobject_"]||"")&&m["pnomconv"]==null)return null;
+  var kw=num(m,"PNomConv"),n=num(m,"NbMPPT")||1,imax=num(m,"IMaxDC");
+  var imp=num(m,"IMaxDCMPPT")||num(m,"IMaxMPPT")||(imax?imax/n:null);
+  return{man:m["manufacturer"]||"",model:m["model"]||"",kw:kw,pmax:num(m,"PMaxOUT"),pdc:num(m,"PNomDC"),vmin:num(m,"VMppMin"),vmax:num(m,"VMPPMax"),vdcmax:num(m,"VAbsMax"),
+    imppt:imp?Math.round(imp*10)/10:null,nmppt:n,imax:imax,eff:num(m,"EfficMax"),vac:num(m,"VOutConv"),kind:kw>=1000?"central":"string",src:"PVsyst .OND"};
+}
+function readFiles(files){
+  Array.prototype.forEach.call(files,function(f){
+    var ext=(f.name.split(".").pop()||"").toLowerCase();
+    f.arrayBuffer().then(function(b){
+      var t=decode(b),it=null,type=ext==="ond"?"ond":"pan";
+      if(t)it=type==="ond"?parseOND(t):parsePAN(t);
+      if(!t){PEND.push({name:f.name,err:"Двоичен файл от стара версия на PVsyst. Отвори го в PVsyst 6+ и го запиши отново."})}
+      else if(!it){PEND.push({name:f.name,err:"Не разпознавам файла като "+(type==="ond"?"инвертор (.OND)":"панел (.PAN)")+"."})}
+      else{if(!it.model)it.model=f.name.replace(/\.[^.]+$/,"");PEND.push({name:f.name,type:type,item:it})}
+      renderPend();
+    });
+  });
+}
+$("file").onchange=function(){readFiles(this.files);this.value=""};
+var dr=$("drop");
+dr.ondragover=function(e){e.preventDefault();dr.classList.add("over")};dr.ondragleave=function(){dr.classList.remove("over")};
+dr.ondrop=function(e){e.preventDefault();dr.classList.remove("over");readFiles(e.dataTransfer.files)};
+function form(fields,it,id){
+  var h='<div class="grid" id="'+id+'">';
+  fields.forEach(function(f){h+='<label>'+f[1]+'<input data-k="'+f[0]+'" '+(f[2]?'type="text"':'type="number" step="any"')+' value="'+(it[f[0]]==null?"":esc(it[f[0]]))+'"></label>'});
+  return h+'</div>';
+}
+function readForm(id,base){var o=Object.assign({},base||{});Array.prototype.forEach.call($(id).querySelectorAll("input[data-k]"),function(e){var k=e.getAttribute("data-k");o[k]=e.type==="text"?e.value.trim():(e.value===""?null:parseFloat(e.value))});return o}
+function renderPend(){
+  var box=$("pending");box.innerHTML="";
+  PEND.forEach(function(p,i){
+    var d=document.createElement("div");d.className="card";d.style.marginTop="10px";
+    if(p.err){d.innerHTML='<b>'+esc(p.name)+'</b><p class="err">'+esc(p.err)+'</p><button type=button>Затвори</button>';d.querySelector("button").onclick=function(){PEND.splice(i,1);renderPend()};box.appendChild(d);return}
+    d.innerHTML='<h2>'+(p.type==="pan"?"Панел":"Инвертор")+' от '+esc(p.name)+'</h2>'+form(p.type==="pan"?FP:FO,p.item,"pf"+i)+
+      '<p class="note">Провери стойностите. Полетата, които PVsyst не съдържа, можеш да попълниш от datasheet.</p><div class="bar"><button type=button class=primary data-a=up>Запази в общата библиотека и използвай</button><button type=button data-a=use>Само използвай</button><button type=button data-a=x>Откажи</button></div><p class="note" data-m></p>';
+    d.querySelector("[data-a=x]").onclick=function(){PEND.splice(i,1);renderPend()};
+    d.querySelector("[data-a=use]").onclick=function(){use(p.type,readForm("pf"+i,p.item))};
+    d.querySelector("[data-a=up]").onclick=function(){
+      var it=readForm("pf"+i,p.item);d.querySelector("[data-m]").textContent="Записвам…";
+      upload(p.type,it).then(function(j){use(p.type,j.item);PEND.splice(i,1);renderPend();load();toast(j.updated?"Обновен е записът в библиотеката":"Записано в общата библиотека")})
+        .catch(function(e){d.querySelector("[data-m]").innerHTML='<span class="err">Грешка: '+esc(e.message)+'</span>'});
+    };
+    box.appendChild(d);
+  });
+}
+$("btnManual").onclick=function(){
+  var m=$("manual");m.hidden=!m.hidden;if(m.hidden)return;
+  m.innerHTML='<h2>Ръчно: '+(TYPE==="pan"?"панел":"инвертор")+'</h2>'+form(TYPE==="pan"?FP:FO,{},"mf")+'<div class="bar" style="margin-top:8px"><button type=button class=primary id=mSave>Запази в общата библиотека и използвай</button><button type=button id=mUse>Само използвай</button></div><p class="note" id=mMsg></p>';
+  $("mUse").onclick=function(){use(TYPE,Object.assign(readForm("mf"),{src:"ръчно"}))};
+  $("mSave").onclick=function(){var it=Object.assign(readForm("mf"),{src:"ръчно"});$("mMsg").textContent="Записвам…";
+    upload(TYPE,it).then(function(j){use(TYPE,j.item);m.hidden=true;load()}).catch(function(e){$("mMsg").innerHTML='<span class="err">Грешка: '+esc(e.message)+'. Провери задължителните полета: модел и '+(TYPE==="pan"?"мощност и размери":"мощност AC")+'.</span>'})};
+};
+setType(TYPE);load();
+})();
+</script>
+</body>
+</html>
