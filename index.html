@@ -965,6 +965,12 @@ html.light #tabbar{box-shadow:0 4px 12px rgba(0,0,0,.08)}
 #lossv{position:fixed;inset:0;z-index:5000;background:var(--panel-solid);color:var(--ink);overflow:auto}
 #lossv .rbar{position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;padding:10px 20px;background:#162033;color:#fff;z-index:2}
 #lossBody{max-width:900px;margin:0 auto;padding:18px}
+#lossv.side{inset:0 auto 0 0;width:min(470px,100vw);box-shadow:6px 0 30px rgba(0,0,0,.45)}
+#lossv.side #lossBody{padding:12px 14px}#lossv.side .rbar{padding:10px 14px}
+#iaTblW{max-height:calc(100vh - 300px);overflow:auto}
+#iaTbl tr[data-i]{cursor:pointer}#iaTbl tr.on td{background:rgba(34,211,238,.14)}#iaTbl select{max-width:150px}
+.iaNum{display:inline-block;color:#000;font:700 12px sans-serif;border-radius:10px;padding:1px 7px;border:2px solid transparent;white-space:nowrap}.iaNum.on{border-color:#fff;transform:scale(1.25)}
+@media(max-width:760px){#lossv.side{inset:auto 0 0 0;top:48vh;width:100%;box-shadow:0 -6px 30px rgba(0,0,0,.45)}#iaTblW{max-height:calc(52vh - 260px);min-height:120px}}
 .ltree{font-size:12.5px}.ltree .lh{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line);font-weight:600}
 .ltree .lr{display:grid;grid-template-columns:minmax(0,46%) 1fr auto;gap:8px;align-items:center;padding:3px 0}
 .ltree .lr i{display:block;height:8px;background:rgba(128,149,184,.15);border-radius:3px;overflow:hidden}.ltree .lr em{display:block;height:100%}
@@ -1212,7 +1218,7 @@ table.rt td:first-child{width:38%;color:#445}
         <label style="grid-column:1/3">Добави имот по идентификатор<input id="parcelId" type="text" inputmode="decimal" placeholder="напр. 10135.1504.5, 10135.1504.6"></label>
         <button id="btnParcelId" type="button" style="grid-column:1/3">Добави имотите</button>
       <button type="button" id="btnImp" style="width:100%;margin-top:6px">Импорт: координати (Stereo 70, БГС2005, UTM…) или файл KML/DXF/GeoJSON</button>
-      <button type="button" id="btnReas" style="width:100%;margin-top:6px">Разпредели площите по подобекти</button>
+      <button type="button" id="btnReas" style="width:100%;margin-top:6px">Площи: слей избрани или разпредели по подобекти</button>
       </div>
       <p class="note">Имотите идват от кадастралната карта на АГКК (услуга INSPIRE). „Имот от кадастъра“: кликай върху имоти, за да ги добавиш; клик върху вече добавен имот го маха. Слоят „Кадастър (АГКК)“ в менюто на слоевете показва границите при приближение. Съседните имоти може да слееш в едно петно, иначе всеки има собствен отстъп от границата. Очертанието е информативно, не е официална скица. Можеш да добавиш няколко петна за строене. „Забранена зона“ е място, на което не се слагат панели (дере, дърво, сграда). Точки: натисни „✎ Точки“ горе, за да се покажат. Влачи за преместване, кликни върху малкия кръг между две точки за нова, двоен или десен клик върху точка за изтриване.</p>
     </section>
@@ -1430,7 +1436,7 @@ table.rt td:first-child{width:38%;color:#445}
   <div id="sldvBody"></div>
 </div>
 <div id="lossv" hidden>
-  <div class="rbar"><b>Загуби и кабели</b><span><button type="button" onclick="document.getElementById('lossv').hidden=true">Затвори</button></span></div>
+  <div class="rbar"><b>Загуби и кабели</b><span><button type="button" onclick="var o=document.getElementById('lossv');if(window.impClose)window.impClose();else o.hidden=true">Затвори</button></span></div>
   <div id="lossBody"></div>
 </div>
 <div id="finv" hidden>
@@ -3209,6 +3215,7 @@ function renderShapeList(){
   if(S.plots.length>=2){
     var mb=document.createElement("button");mb.type="button";mb.textContent="Слей всички петна в едно (съседните имоти)";mb.style.width="100%";mb.style.margin="4px 0 8px";
     mb.onclick=mergePlots;box.appendChild(mb);
+    var ms=document.createElement("button");ms.type="button";ms.textContent="Слей избрани / разпредели по подобекти…";ms.style.width="100%";ms.style.marginTop="6px";ms.onclick=subReassign;box.appendChild(ms);
   }
   S.zones.forEach(function(p,i){row("Забранена зона "+(i+1)+" · "+nf(areaLL(p)/1000,1)+" дка","z",function(){S.zones.splice(i,1);renderPoly();renderShapeList();save();calc(true)})});
   if(!S.plots.length&&!S.zones.length)box.innerHTML='<p class="note" style="margin:0">Още няма петна. Натисни „Добави петно“ и обиколи терена.</p>';
@@ -4236,6 +4243,7 @@ function impAdd(polys,src){
 }
 /* разпределяне на импортирани площи по подобекти */
 var impPrev=null;
+function iaPad(){var m=innerWidth<=760,sb=document.querySelector("#side");var r=sb&&!m?Math.max(40,innerWidth-sb.getBoundingClientRect().left+20):40;return m?{paddingTopLeft:[30,80],paddingBottomRight:[30,innerHeight*0.55]}:{paddingTopLeft:[Math.min(490,innerWidth/2),60],paddingBottomRight:[r,40]}}
 function subReassign(){
   if(!S.subs||!S.subs.length){S.subs=[{name:"Подобект 1",state:subSnap()}];S.subIdx=0}
   S.subs[S.subIdx].state=subSnap();
@@ -4244,51 +4252,93 @@ function subReassign(){
   impAssign(all,"Площ",true);
 }
 function impAssign(polys,src,reas){
-  var o=$("lossv");o.hidden=false;o.querySelector(".rbar b").textContent="Разпредели площите по подобекти";
+  var o=$("lossv");o.hidden=false;o.classList.add("side");o.querySelector(".rbar b").textContent=reas?"Площи: разпредели и слей":"Разпредели площите по подобекти";
   if(!S.subs||!S.subs.length){S.subs=[{name:"Подобект 1",state:subSnap()}];S.subIdx=0}
-  var subs=S.subs,grps=[];polys.forEach(function(p,i){p.nm=p.nm||(src+" "+(i+1));if(p.grp&&grps.indexOf(p.grp)<0)grps.push(p.grp)});
+  var subs=S.subs,grps=[],touched={};polys.forEach(function(p,i){p.nm=p.nm||(src+" "+(i+1));if(p.grp&&grps.indexOf(p.grp)<0)grps.push(p.grp)});
   var NEW=["Нов A","Нов B","Нов C","Нов D","Нов E","Нов F","Нов G","Нов H"];
+  var SC=["#22d3ee","#f472b6","#a3e635","#fbbf24","#a78bfa","#fb7185","#34d399","#60a5fa","#f97316","#e879f9","#facc15","#4ade80","#c084fc","#f87171","#2dd4bf","#93c5fd","#fdba74","#d9f99d"];
+  function col(v){if(v==="x")return"#94a3b8";var k=v[0]==="s"?+v.slice(1):subs.length+ +v.slice(1);return SC[k%SC.length]}
+  var V=polys.map(function(p){return"s"+(reas?p.from:S.subIdx)}),chk=polys.map(function(){return false}),act=-1,layers=[];
   function opts(){return subs.map(function(sb,i){return'<option value="s'+i+'">'+esc(sb.name)+(i===S.subIdx?" (текущ)":"")+'</option>'}).join("")+NEW.map(function(n,k){return'<option value="n'+k+'">'+n+'</option>'}).join("")+'<option value="x">– пропусни –</option>'}
-  var cols=["#22d3ee","#f472b6","#a3e635","#fbbf24","#a78bfa","#fb7185","#34d399","#60a5fa","#f97316","#e879f9"];
-  var h='<p class="note">'+(reas?polys.length+' площи. Подобекти без площи ще бъдат премахнати.':'Намерих '+polys.length+' площи.')+' Избери за всяка към кой подобект отива.</p>'+
-    '<div class="row" style="flex-wrap:wrap;gap:6px;margin-bottom:8px"><button type="button" id="iaCur">Всички в текущия</button><button type="button" id="iaEach">Всяка в нов подобект</button>'+(grps.length>1&&!reas?'<button type="button" id="iaGrp">По папки ('+grps.length+')</button>':'')+'</div>'+
-    '<div style="max-height:46vh;overflow:auto"><table class="tbl" style="width:100%"><tr><th>#</th><th>Име</th><th>ха</th><th>Подобект</th></tr>'+
-    polys.map(function(p,i){return'<tr><td><b style="color:'+cols[i%cols.length]+'">'+(i+1)+'</b></td><td>'+esc(p.nm)+(p.grp?'<br><span class="note">'+esc(p.grp)+'</span>':'')+'</td><td>'+nf(areaLL(p)/1e4,2)+'</td><td><select data-i="'+i+'" class="iaSel">'+opts()+'</select></td></tr>'}).join("")+'</table></div>'+
-    '<label style="display:block;margin-top:8px">Имена на новите подобекти<select id="iaNm"><option value="g">по папка / име на площта</option><option value="n">Подобект 2, 3, …</option></select></label>'+
-    '<div class="row" style="margin-top:8px"><button type="button" class="primary" id="iaGo">Добави</button><button type="button" id="iaX">Отказ</button></div>';
-  $("lossBody").innerHTML=h;
-  var sels=Array.prototype.slice.call(document.querySelectorAll(".iaSel"));
-  sels.forEach(function(x,i){x.value="s"+(reas?polys[i].from:S.subIdx)});
-  if(impPrev)map.removeLayer(impPrev);impPrev=L.layerGroup().addTo(map);var b=L.latLngBounds([]);
-  polys.forEach(function(p,i){var c=cols[i%cols.length],pl=L.polygon(p,{color:c,weight:2,dashArray:"4 4",fillOpacity:.15}).addTo(impPrev);p.forEach(function(q){b.extend(q)});
-    L.marker(pl.getBounds().getCenter(),{icon:L.divIcon({className:"",html:'<div style="background:'+c+';color:#000;font:700 13px sans-serif;border-radius:10px;padding:1px 7px">'+(i+1)+'</div>'})}).addTo(impPrev)});
-  if(b.isValid())map.fitBounds(b,{padding:[40,40],maxZoom:18});
-  function close(){if(impPrev){map.removeLayer(impPrev);impPrev=null}o.hidden=true}
-  $("iaX").onclick=close;
-  $("iaCur").onclick=function(){sels.forEach(function(x){x.value="s"+S.subIdx})};
-  $("iaEach").onclick=function(){sels.forEach(function(x,i){x.value=i===0?"s"+S.subIdx:"n"+Math.min(i-1,NEW.length-1)});if(polys.length>NEW.length+1)toast("Макс. "+NEW.length+" нови наведнъж – останалите са в последния.",4000)};
-  if($("iaGrp"))$("iaGrp").onclick=function(){sels.forEach(function(x,i){var g=grps.indexOf(polys[i].grp);x.value=g<=0?"s"+S.subIdx:"n"+Math.min(g-1,NEW.length-1)})};
-  $("iaGo").onclick=function(){
+  if(impPrev)map.removeLayer(impPrev);impPrev=L.layerGroup().addTo(map);
+  function style(i){var a=i===act;return{color:a?"#ffffff":col(V[i]),fillColor:col(V[i]),weight:a?4:2,dashArray:a?null:"5 4",fillOpacity:a?.45:(chk[i]?.35:.18)}}
+  function drawMap(fit){
+    impPrev.clearLayers();layers=[];var b=L.latLngBounds([]);
+    polys.forEach(function(p,i){
+      var pl=L.polygon(p,style(i)).addTo(impPrev);p.forEach(function(q){b.extend(q)});
+      pl.on("click",function(e){L.DomEvent.stop(e);pick(i,false)});
+      var m=L.marker(pl.getBounds().getCenter(),{icon:L.divIcon({className:"",iconSize:null,html:'<div class="iaNum" style="background:'+col(V[i])+'">'+(i+1)+'</div>'})}).addTo(impPrev);
+      m.on("click",function(){pick(i,false)});
+      layers.push({pl:pl,m:m});
+    });
+    if(fit&&b.isValid())map.fitBounds(b,Object.assign({maxZoom:18},iaPad()));
+  }
+  function restyle(){layers.forEach(function(l,i){l.pl.setStyle(style(i));var d=l.m.getElement();if(d&&d.firstChild){d.firstChild.style.background=col(V[i]);d.firstChild.classList.toggle("on",i===act)}if(i===act)l.pl.bringToFront()});
+    Array.prototype.forEach.call(document.querySelectorAll("#iaTbl tr[data-i]"),function(tr){tr.classList.toggle("on",+tr.dataset.i===act)})}
+  function pick(i,pan){act=i;restyle();
+    if(pan){var bb=layers[i].pl.getBounds();map.flyToBounds(bb,Object.assign({maxZoom:Math.max(map.getZoom(),16),duration:.5},iaPad()))}
+    else{var tr=document.querySelector('#iaTbl tr[data-i="'+i+'"]');if(tr)tr.scrollIntoView({block:"nearest",behavior:"smooth"})}}
+  function render(){
+    var nc=chk.filter(Boolean).length;
+    var h='<p class="note" style="margin-top:0">'+(reas?polys.length+' площи. Подобект без площи се премахва.':'Намерих '+polys.length+' площи.')+' Цветът на картата = подобектът. Кликни площ на картата или ред в таблицата.</p>'+
+      '<div class="row" style="flex-wrap:wrap;gap:6px;margin-bottom:8px"><button type="button" id="iaCur">Всички в текущия</button><button type="button" id="iaEach">Всяка в нов</button>'+(grps.length>1&&!reas?'<button type="button" id="iaGrp">По папки ('+grps.length+')</button>':'')+
+      '<button type="button" id="iaMerge"'+(nc<2?" disabled":"")+' title="Обедини отметнатите площи в една">Слей отметнатите'+(nc?" ("+nc+")":"")+'</button></div>'+
+      '<div id="iaTblW"><table class="tbl" id="iaTbl" style="width:100%"><tr><th></th><th>#</th><th>Име</th><th>ха</th><th>Подобект</th></tr>'+
+      polys.map(function(p,i){return'<tr data-i="'+i+'"><td><input type="checkbox" class="iaChk" data-i="'+i+'"'+(chk[i]?" checked":"")+'></td><td><span class="iaNum" style="background:'+col(V[i])+'">'+(i+1)+'</span></td><td>'+esc(p.nm)+(p.grp?'<br><span class="note">'+esc(p.grp)+'</span>':'')+'</td><td>'+nf(areaLL(p)/1e4,2)+'</td><td><select data-i="'+i+'" class="iaSel">'+opts()+'</select></td></tr>'}).join("")+'</table></div>'+
+      '<label style="display:block;margin-top:8px">Имена на новите подобекти<select id="iaNm"><option value="g">'+(reas?"по име на площта":"по папка / име на площта")+'</option><option value="n">Подобект 2, 3, …</option></select></label>'+
+      '<div class="row" style="margin-top:8px"><button type="button" class="primary" id="iaGo">'+(reas?"Приложи":"Добави")+'</button><button type="button" id="iaX">Отказ</button></div>';
+    var nm=$("iaNm")?$("iaNm").value:"g";
+    $("lossBody").innerHTML=h;$("iaNm").value=nm;
+    Array.prototype.forEach.call(document.querySelectorAll(".iaSel"),function(x){var i=+x.dataset.i;x.value=V[i];x.onchange=function(){V[i]=x.value;act=i;restyle();this.parentNode.parentNode.querySelector(".iaNum").style.background=col(V[i])};x.onfocus=function(){pick(i,true)}});
+    Array.prototype.forEach.call(document.querySelectorAll(".iaChk"),function(x){x.onchange=function(){chk[+x.dataset.i]=x.checked;var n=chk.filter(Boolean).length,mb=$("iaMerge");mb.disabled=n<2;mb.textContent="Слей отметнатите"+(n?" ("+n+")":"");restyle()}});
+    Array.prototype.forEach.call(document.querySelectorAll("#iaTbl tr[data-i]"),function(tr){tr.onclick=function(e){if(e.target.tagName!=="SELECT"&&e.target.tagName!=="INPUT")pick(+tr.dataset.i,true)};tr.onmouseenter=function(){if(act!==+tr.dataset.i){act=+tr.dataset.i;restyle()}}});
+    $("iaX").onclick=close;
+    $("iaCur").onclick=function(){V=V.map(function(){return"s"+S.subIdx});render();restyle()};
+    $("iaEach").onclick=function(){V=V.map(function(v,i){return i===0?"s"+S.subIdx:"n"+Math.min(i-1,NEW.length-1)});if(polys.length>NEW.length+1)toast("Макс. "+NEW.length+" нови наведнъж – останалите са в последния.",4000);render();restyle()};
+    if($("iaGrp"))$("iaGrp").onclick=function(){V=V.map(function(v,i){var g=grps.indexOf(polys[i].grp);return g<=0?"s"+S.subIdx:"n"+Math.min(g-1,NEW.length-1)});render();restyle()};
+    $("iaMerge").onclick=merge;
+    $("iaGo").onclick=apply;
+    restyle();
+  }
+  function merge(){
+    var idx=[];chk.forEach(function(c,i){if(c)idx.push(i)});if(idx.length<2||typeof polygonClipping==="undefined")return;
+    function q(v){return Math.round(v*1e7)/1e7}
+    var res;try{res=polygonClipping.union.apply(null,idx.map(function(i){var r=polys[i].map(function(c){return[q(c[1]),q(c[0])]});r.push(r[0]);return[r]}))}catch(e){toast("Сливането не успя.");return}
+    var first=polys[idx[0]],out=[];
+    idx.forEach(function(i){if(polys[i].from!=null)touched[polys[i].from]=1});
+    res.forEach(function(pg){var holes=[],outer=null;pg.forEach(function(ring,k){var r=ring.slice(0,-1).map(function(c){return[c[1],c[0]]});if(r.length<3)return;if(k===0)outer=r;else if(areaLL(r)>=5)holes.push(r)});
+      if(outer){outer.nm=idx.map(function(i){return polys[i].nm}).join(" + ").slice(0,80);outer.grp=first.grp;outer.from=first.from;outer.holes=[].concat.apply(holes,idx.map(function(i){return polys[i].holes||[]}));outer.dirty=true;out.push(outer)}});
+    var v0=V[idx[0]],np=[],nv=[],nc=[];
+    polys.forEach(function(p,i){if(i===idx[0]){out.forEach(function(r){np.push(r);nv.push(v0);nc.push(false)})}else if(idx.indexOf(i)<0){np.push(p);nv.push(V[i]);nc.push(false)}});
+    polys=np;V=nv;chk=nc;act=idx[0];
+    drawMap(false);render();
+    toast(idx.length+" площи → "+out.length+(out.length>1?" (не се допират)":""),3500);
+  }
+  function close(){if(impPrev){map.removeLayer(impPrev);impPrev=null}o.hidden=true;o.classList.remove("side");window.impClose=null}
+  window.impClose=close;
+  function apply(){
     var cur=S.subIdx,byNew={},nmMode=$("iaNm").value,tot=0,nNew=0;
     S.subs[cur].state=subSnap();
-    var V=sels.map(function(x){return x.value});
-    if(reas){var ch={};V.forEach(function(v,i){if(v!=="s"+polys[i].from){ch[polys[i].from]=1;if(v[0]==="s")ch[+v.slice(1)]=1}});
+    var W=V.slice();
+    if(reas){var ch=Object.assign({},touched);W.forEach(function(v,i){if(v!=="s"+polys[i].from||polys[i].dirty){ch[polys[i].from]=1;if(v[0]==="s")ch[+v.slice(1)]=1}});
       S.subs.forEach(function(sb,k){if(ch[k]){sb.state.plots=[];sb.state.plotInfo=[];sb.state.roads=Object.assign({},sb.state.roads,{manual:{},rot:{},del:{}});delete sb.res}});
-      V.forEach(function(v,i){if(!ch[polys[i].from]&&v==="s"+polys[i].from)V[i]="keep"});}
-    V.forEach(function(v,i){var p=polys[i],st;if(v==="x"||v==="keep")return;
+      W.forEach(function(v,i){if(!ch[polys[i].from]&&v==="s"+polys[i].from)W[i]="keep"});}
+    W.forEach(function(v,i){var p=polys[i],st;if(v==="x"||v==="keep")return;
       if(v[0]==="s")st=S.subs[+v.slice(1)].state;
       else{if(!byNew[v]){var t=JSON.parse(JSON.stringify(S.subs[cur].state));t.plots=[];t.plotInfo=[];t.zones=[];t.facets=[];t.tpPos=[];t.tpExtra=[];t.gatePos=[];t.poi=null;t.roads=Object.assign({},t.roads,{manual:{},rot:{},del:{}});
         var nm=nmMode==="g"?(reas?p.nm:(p.grp||p.nm)):"Подобект "+(S.subs.length+1);
         S.subs.push({name:String(nm).slice(0,60),state:t});byNew[v]=t;nNew++}st=byNew[v]}
-      var q=p.map(function(z){return[z[0],z[1]]});st.plots=st.plots||[];st.plotInfo=st.plotInfo||[];st.plots.push(q);st.plotInfo.push(p.info||{id:p.nm,a:areaLL(q)});tot++;
+      var q=p.map(function(z){return[z[0],z[1]]});st.plots=st.plots||[];st.plotInfo=st.plotInfo||[];st.plots.push(q);st.plotInfo.push(p.dirty?{id:p.nm,a:areaLL(q)}:(p.info||{id:p.nm,a:areaLL(q)}));tot++;
+      if(p.holes&&p.holes.length){st.zones=st.zones||[];p.holes.forEach(function(h){st.zones.push(h.map(function(z){return[z[0],z[1]]}))})}
       if(v[0]==="s"&&+v.slice(1)!==cur)delete S.subs[+v.slice(1)].res;
     });
     if(reas){for(var k=S.subs.length-1;k>=0;k--)if(S.subs.length>1&&!(S.subs[k].state.plots||[]).length){S.subs.splice(k,1);if(cur>=k&&cur>0)cur--}S.subIdx=cur}
-    subLoad(S.subs[cur].state);close();
+    subLoad(S.subs[cur].state);close();angCache={};
     writePrm();buildForms();renderPoly();save();schedule(true);subUI();
-    if(reas){toast("Площите са разпределени"+(nNew?" · "+nNew+" нови подобекта":"")+". Натисни „Преизчисли всички“ в Резултат.",6000);return}
+    if(reas){toast("Готово"+(nNew?" · "+nNew+" нови подобекта":"")+". Натисни „Преизчисли всички“ в Резултат.",6000);return}
     toast("Добавени "+tot+" площи"+(nNew?" · "+nNew+" нови подобекта. Задай конфигурацията им и натисни „Преизчисли всички“.":""),6000);
-  };
+  }
+  drawMap(true);render();
 }
 function impForm(){
   var o=$("lossv");o.hidden=false;o.querySelector(".rbar b").textContent="Импорт на граници";
