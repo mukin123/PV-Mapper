@@ -2761,7 +2761,11 @@ var CadLayer=L.TileLayer.extend({getTileUrl:function(c){
   var E=20037508.342789244,r=2*E/(256*Math.pow(2,c.z)),x0=-E+c.x*256*r,y1=E-c.y*256*r;
   return CAD+"/export?bbox="+x0+","+(y1-256*r)+","+(x0+256*r)+","+y1+"&bboxSR=3857&imageSR=3857&size=256,256&format=png32&transparent=true&f=image";
 }});
-var cad=new CadLayer("",{minZoom:15,maxZoom:22,className:"cadtiles",attribution:"Кадастър: АГКК (INSPIRE)"});
+var cadBG=new CadLayer("",{minZoom:15,maxZoom:22,className:"cadtiles",attribution:"Кадастър: АГКК (INSPIRE)"});
+/* Полша: GUGiK (Krajowa Integracja Ewidencji Gruntów); Румъния: ANCPI INSPIRE */
+var cadPL=L.tileLayer.wms("https://integracja.gugik.gov.pl/cgi-bin/KrajowaIntegracjaEwidencjiGruntow",{layers:"dzialki,numery_dzialek",format:"image/png",transparent:true,minZoom:15,maxZoom:22,className:"cadtiles",attribution:"Kataster: GUGiK"});
+var cadRO=L.tileLayer.wms("https://geoportal.ancpi.ro/inspireview/rest/services/CP/CP_View/MapServer/exts/InspireView/service",{layers:"CP.CadastralParcel",format:"image/png",transparent:true,version:"1.3.0",minZoom:15,maxZoom:22,className:"cadtiles",attribution:"Cadastru: ANCPI"});
+var cad=L.layerGroup([cadBG,cadPL,cadRO]);
 var BaseCtl=L.Control.extend({options:{position:"topleft"},onAdd:function(){
   var d=L.DomUtil.create("div","basectl");
   d.innerHTML='<button type="button" class="bctog" aria-label="Слоеве на картата" title="Слоеве на картата"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3 2 8l10 5 10-5z"/><path d="m2 13 10 5 10-5"/></svg></button><div class="bcmenu"><button type="button" data-b="sat">Сателит</button><button type="button" data-b="osm">Карта</button><button type="button" data-b="cad">Кадастър</button><button type="button" data-b="terr">Само терен</button></div>';
@@ -6703,7 +6707,25 @@ function addFeatures(fs){
   if(added||removed){angCache={};renderPoly();renderShapeList();save();calc(true)}
   return{added:added,removed:removed};
 }
+/* Полша: ULDK (GUGiK), връща WKT */
+function uldkFeat(txt){
+  var ln=String(txt).trim().split(/\r?\n/);if(ln[0]!=="0"||!ln[1])return null;
+  var p=ln[1].split("|"),id=p[0],w=p[1]||"",polys=[],m;
+  var body=w.replace(/^SRID=\d+;/,"");
+  var re=/\(\(([^()]+)\)/g;while((m=re.exec(body))){polys.push([m[1].split(",").map(function(t){var a=t.trim().split(/\s+/);return[+a[0],+a[1]]})])}
+  if(!polys.length)return null;
+  var a=0;polys.forEach(function(pg){a+=areaLL(pg[0].map(function(c){return[c[1],c[0]]}))});
+  return{properties:{id_localid:id,areavalue:a},geometry:polys.length>1?{type:"MultiPolygon",coordinates:polys}:{type:"Polygon",coordinates:polys[0]}};
+}
+function uldk(q){return fetch("https://uldk.gugik.gov.pl/?"+q+"&result=id,geom_wkt&srid=4326").then(function(r){return r.text()}).then(uldkFeat)}
 function queryParcel(ll){
+  var ctry=typeof countryOf==="function"?countryOf(ll.lat,ll.lng):null;
+  if(ctry==="Полша"){uldk("request=GetParcelByXY&xy="+ll.lng.toFixed(7)+","+ll.lat.toFixed(7)+",4326").then(function(f){
+      if(!f){toast("Тук няма działka в кадастъра.");return}
+      var r=addFeatures([f]);toast((r.removed?"Махната ":"Добавена ")+"działka "+f.properties.id_localid+(r.removed?"":" · "+nf(f.properties.areavalue/10000,3)+" ха"),3000);
+    }).catch(function(){toast("Полският кадастър (ULDK) не отговаря.",5000)});return}
+  if(ctry==="Румъния"){toast("Румънският кадастър (ANCPI) се показва само като слой. Начертай имота ръчно по него.",5000);return}
+  if(ctry==="Унгария"){toast("Унгария няма публичен кадастрален слой. Начертай имота ръчно.",5000);return}
   cadQuery("geometry="+ll.lng.toFixed(7)+","+ll.lat.toFixed(7)+"&geometryType=esriGeometryPoint&inSR=4326&spatialRel=esriSpatialRelIntersects").then(function(fs){
     if(!fs.length){toast("Тук няма имот в кадастралната карта.");return}
     var r=addFeatures(fs.slice(0,1)),id=fs[0].properties.id_localid;
@@ -6801,6 +6823,15 @@ function cleanPlace(q){
   return q.replace(/(^|[\s,])(с|гр|общ|обл|община|област|село|град|кв|ж\.?к)\.?(?=[\s,]|$)/gi,"$1").replace(/\s*,\s*/g,", ").replace(/\s+/g," ").replace(/^[,\s]+|[,\s]+$/g,"").replace(/,\s*,/g,",").trim();
 }
 function cadSearch(q){
+  var qt=q.trim();
+  if(/^\d{6}_\d\.\d{4}\.[\w\/.-]+$/.test(qt)){
+    showResults([],"Търся działka "+qt+"…");
+    uldk("request=GetParcelById&id="+encodeURIComponent(qt)).then(function(f){
+      if(!f){showResults([],"Не е намерена такава działka.");return}
+      showCadResults([f],"Działka (Полша)");var bb=fBounds([f]);if(bb.isValid())map.fitBounds(bb,{padding:[60,60],maxZoom:19});cadHighlight([f]);if(!map.hasLayer(cad))cad.addTo(map);
+    }).catch(function(){showResults([],"Полският кадастър не отговаря.")});
+    return true;
+  }
   /* „000450 с. Дъбово, общ. Мъглиж“ или „Дъбово 68.450“ */
   if(/[А-Яа-яA-Za-z]{3,}/.test(q)){
     var tk=q.replace(/№/g," ").split(/[\s,;]+/).filter(Boolean),N=null,rest=[];
