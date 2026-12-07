@@ -4187,15 +4187,31 @@ function unzipFirst(buf,re){
   return Promise.reject(new Error("в архива няма KML"));
 }
 function parseKML(t){
-  var out=[],re=/<coordinates>([\s\S]*?)<\/coordinates>/g,m;
-  while((m=re.exec(t))){var p=m[1].trim().split(/\s+/).map(function(c){var a=c.split(",");return[+a[1],+a[0]]}).filter(function(q){return isFinite(q[0])&&isFinite(q[1])});if(p.length>=4)out.push(p)}
-  return out.map(function(p){if(p[0][0]===p[p.length-1][0]&&p[0][1]===p[p.length-1][1])p.pop();return p});
+  /* полигони с име и папка; дупките (innerBoundaryIs) не стават отделни площи */
+  function pts(txt){var p=(txt||"").trim().split(/\s+/).map(function(c){var a=c.split(",");return[+a[1],+a[0]]}).filter(function(q){return isFinite(q[0])&&isFinite(q[1])});
+    if(p.length>1&&p[0][0]===p[p.length-1][0]&&p[0][1]===p[p.length-1][1])p.pop();return p.length>=3?p:null}
+  var out=[];
+  try{
+    var d=new DOMParser().parseFromString(t,"application/xml"),pms=d.getElementsByTagNameNS("*","Placemark");
+    function txt(el,tag){for(var c=el.firstElementChild;c;c=c.nextElementSibling)if(c.localName===tag)return c.textContent.trim();return""}
+    Array.prototype.forEach.call(pms,function(pm){
+      var nm=txt(pm,"name"),fo="",e=pm.parentElement;
+      while(e){if(e.localName==="Folder"){fo=txt(e,"name");break}e=e.parentElement}
+      var polys=pm.getElementsByTagNameNS("*","Polygon"),k=0;
+      Array.prototype.forEach.call(polys,function(pg){
+        var ob=pg.getElementsByTagNameNS("*","outerBoundaryIs")[0],co=ob&&ob.getElementsByTagNameNS("*","coordinates")[0],p=co&&pts(co.textContent);
+        if(p){p.nm=nm+(polys.length>1?" ("+(++k)+")":"");p.grp=fo;out.push(p)}});
+      if(!polys.length)Array.prototype.forEach.call(pm.getElementsByTagNameNS("*","LinearRing"),function(r){var co=r.getElementsByTagNameNS("*","coordinates")[0],p=co&&pts(co.textContent);if(p){p.nm=nm;p.grp=fo;out.push(p)}});
+    });
+  }catch(e){out=[]}
+  if(!out.length){var re=/<coordinates>([\s\S]*?)<\/coordinates>/g,m;while((m=re.exec(t))){var p=pts(m[1]);if(p&&p.length>=3)out.push(p)}}
+  return out;
 }
 function parseGeoJSON(j,crs,swap){
   var out=[];
   function ring(r){return r.map(function(c){if(CRS_DEF[crs].ll)return[c[1],c[0]];var e=swap?c[1]:c[0],n=swap?c[0]:c[1],q=proj4(CRS_DEF[crs].p,"EPSG:4326",[e,n]);return[q[1],q[0]]})}
-  function g(o){if(!o)return;if(o.type==="FeatureCollection")o.features.forEach(function(f){g(f.geometry)});else if(o.type==="Feature")g(o.geometry);
-    else if(o.type==="Polygon")out.push(ring(o.coordinates[0]));else if(o.type==="MultiPolygon")o.coordinates.forEach(function(p){out.push(ring(p[0]))});else if(o.type==="GeometryCollection")o.geometries.forEach(g)}
+  function g(o){if(!o)return;if(o.type==="FeatureCollection")o.features.forEach(function(f){g(f)});else if(o.type==="Feature"){var pr=o.properties||{};g.nm=pr.name||pr.Name||pr.NAME||pr.id||pr.nr||"";g.grp=pr.group||pr.folder||pr.layer||"";g(o.geometry)}
+    else if(o.type==="Polygon"){var r=ring(o.coordinates[0]);r.nm=g.nm;r.grp=g.grp;out.push(r)}else if(o.type==="MultiPolygon")o.coordinates.forEach(function(p){var r=ring(p[0]);r.nm=g.nm;r.grp=g.grp;out.push(r)});else if(o.type==="GeometryCollection")o.geometries.forEach(g)}
   g(j);return out.map(function(p){if(p.length>3&&p[0][0]===p[p.length-1][0]&&p[0][1]===p[p.length-1][1])p.pop();return p});
 }
 function parseDXF(t,crs,swap){
@@ -4217,6 +4233,49 @@ function impAdd(polys,src){
   save();renderPoly();schedule(true);if(b.isValid())map.fitBounds(b,{padding:[40,40],maxZoom:18});
   var a=0;polys.forEach(function(p){a+=areaLL(p)});toast("Добавени "+polys.length+" площи · "+nf(a/10000,3)+" ха",4000);
 }
+/* разпределяне на импортирани площи по подобекти */
+var impPrev=null;
+function impAssign(polys,src){
+  var o=$("lossv");o.hidden=false;o.querySelector(".rbar b").textContent="Разпредели площите по подобекти";
+  if(!S.subs||!S.subs.length){S.subs=[{name:"Подобект 1",state:subSnap()}];S.subIdx=0}
+  var subs=S.subs,grps=[];polys.forEach(function(p,i){p.nm=p.nm||(src+" "+(i+1));if(p.grp&&grps.indexOf(p.grp)<0)grps.push(p.grp)});
+  var NEW=["Нов A","Нов B","Нов C","Нов D","Нов E","Нов F","Нов G","Нов H"];
+  function opts(){return subs.map(function(sb,i){return'<option value="s'+i+'">'+esc(sb.name)+(i===S.subIdx?" (текущ)":"")+'</option>'}).join("")+NEW.map(function(n,k){return'<option value="n'+k+'">'+n+'</option>'}).join("")+'<option value="x">– пропусни –</option>'}
+  var cols=["#22d3ee","#f472b6","#a3e635","#fbbf24","#a78bfa","#fb7185","#34d399","#60a5fa","#f97316","#e879f9"];
+  var h='<p class="note">Намерих '+polys.length+' площи. Избери за всяка към кой подобект отива.</p>'+
+    '<div class="row" style="flex-wrap:wrap;gap:6px;margin-bottom:8px"><button type="button" id="iaCur">Всички в текущия</button><button type="button" id="iaEach">Всяка в нов подобект</button>'+(grps.length>1?'<button type="button" id="iaGrp">По папки ('+grps.length+')</button>':'')+'</div>'+
+    '<div style="max-height:46vh;overflow:auto"><table class="tbl" style="width:100%"><tr><th>#</th><th>Име</th><th>ха</th><th>Подобект</th></tr>'+
+    polys.map(function(p,i){return'<tr><td><b style="color:'+cols[i%cols.length]+'">'+(i+1)+'</b></td><td>'+esc(p.nm)+(p.grp?'<br><span class="note">'+esc(p.grp)+'</span>':'')+'</td><td>'+nf(areaLL(p)/1e4,2)+'</td><td><select data-i="'+i+'" class="iaSel">'+opts()+'</select></td></tr>'}).join("")+'</table></div>'+
+    '<label style="display:block;margin-top:8px">Имена на новите подобекти<select id="iaNm"><option value="g">по папка / име на площта</option><option value="n">Подобект 2, 3, …</option></select></label>'+
+    '<div class="row" style="margin-top:8px"><button type="button" class="primary" id="iaGo">Добави</button><button type="button" id="iaX">Отказ</button></div>';
+  $("lossBody").innerHTML=h;
+  var sels=Array.prototype.slice.call(document.querySelectorAll(".iaSel"));
+  sels.forEach(function(x){x.value="s"+S.subIdx});
+  if(impPrev)map.removeLayer(impPrev);impPrev=L.layerGroup().addTo(map);var b=L.latLngBounds([]);
+  polys.forEach(function(p,i){var c=cols[i%cols.length],pl=L.polygon(p,{color:c,weight:2,dashArray:"4 4",fillOpacity:.15}).addTo(impPrev);p.forEach(function(q){b.extend(q)});
+    L.marker(pl.getBounds().getCenter(),{icon:L.divIcon({className:"",html:'<div style="background:'+c+';color:#000;font:700 13px sans-serif;border-radius:10px;padding:1px 7px">'+(i+1)+'</div>'})}).addTo(impPrev)});
+  if(b.isValid())map.fitBounds(b,{padding:[40,40],maxZoom:18});
+  function close(){if(impPrev){map.removeLayer(impPrev);impPrev=null}o.hidden=true}
+  $("iaX").onclick=close;
+  $("iaCur").onclick=function(){sels.forEach(function(x){x.value="s"+S.subIdx})};
+  $("iaEach").onclick=function(){sels.forEach(function(x,i){x.value=i===0?"s"+S.subIdx:"n"+Math.min(i-1,NEW.length-1)});if(polys.length>NEW.length+1)toast("Макс. "+NEW.length+" нови наведнъж – останалите са в последния.",4000)};
+  if($("iaGrp"))$("iaGrp").onclick=function(){sels.forEach(function(x,i){var g=grps.indexOf(polys[i].grp);x.value=g<=0?"s"+S.subIdx:"n"+Math.min(g-1,NEW.length-1)})};
+  $("iaGo").onclick=function(){
+    var cur=S.subIdx,byNew={},nmMode=$("iaNm").value,tot=0,nNew=0;
+    S.subs[cur].state=subSnap();
+    sels.forEach(function(x,i){var v=x.value,p=polys[i],st;if(v==="x")return;
+      if(v[0]==="s")st=S.subs[+v.slice(1)].state;
+      else{if(!byNew[v]){var t=JSON.parse(JSON.stringify(S.subs[cur].state));t.plots=[];t.plotInfo=[];t.zones=[];t.facets=[];t.tpPos=[];t.tpExtra=[];t.gatePos=[];t.poi=null;t.roads=Object.assign({},t.roads,{manual:{},rot:{},del:{}});
+        var nm=nmMode==="g"?(p.grp||p.nm):"Подобект "+(S.subs.length+1);
+        S.subs.push({name:String(nm).slice(0,60),state:t});byNew[v]=t;nNew++}st=byNew[v]}
+      var q=p.map(function(z){return[z[0],z[1]]});st.plots=st.plots||[];st.plotInfo=st.plotInfo||[];st.plots.push(q);st.plotInfo.push({id:p.nm,a:areaLL(q)});tot++;
+      if(v[0]==="s"&&+v.slice(1)!==cur)delete S.subs[+v.slice(1)].res;
+    });
+    subLoad(S.subs[cur].state);close();
+    writePrm();buildForms();renderPoly();save();schedule(true);subUI();
+    toast("Добавени "+tot+" площи"+(nNew?" · "+nNew+" нови подобекта. Задай конфигурацията им и натисни „Преизчисли всички“.":""),6000);
+  };
+}
 function impForm(){
   var o=$("lossv");o.hidden=false;o.querySelector(".rbar b").textContent="Импорт на граници";
   var c0=countryOf(map.getCenter().lat,map.getCenter().lng),def=c0==="Румъния"?"st70":(c0==="Полша"?"pl92":(c0==="Унгария"?"eov":"bgs"));
@@ -4234,7 +4293,7 @@ function impForm(){
     Promise.all(fs.map(function(f){var ext=f.name.split(".").pop().toLowerCase();
       if(ext==="kmz")return f.arrayBuffer().then(function(b){return unzipFirst(b,/\.kml$/i)}).then(parseKML);
       return f.text().then(function(t){if(ext==="kml")return parseKML(t);if(ext==="dxf")return parseDXF(t,crs,sw);return parseGeoJSON(JSON.parse(t),crs,sw)});
-    })).then(function(rs){rs.forEach(function(r){all=all.concat(r)});o.hidden=true;impAdd(all,fs.length===1?fs[0].name.replace(/\.[^.]+$/,""):"Импорт")}).catch(function(e){$("impMsg").textContent="Не мога да прочета файла: "+e.message});
+    })).then(function(rs){rs.forEach(function(r,k){r.forEach(function(p){if(!p.grp&&fs.length>1)p.grp=fs[k].name.replace(/\.[^.]+$/,"")});all=all.concat(r)});var src=fs.length===1?fs[0].name.replace(/\.[^.]+$/,""):"Импорт";if(all.length>1)impAssign(all,src);else{o.hidden=true;impAdd(all,src)}}).catch(function(e){$("impMsg").textContent="Не мога да прочета файла: "+e.message});
   };
 }
 
