@@ -2775,6 +2775,7 @@ function idbGet(s,k){return Promise.race([db().then(function(d){return new Promi
 function idbPut(s,k,v){return db().then(function(d){return new Promise(function(res){try{var t=d.transaction(s,"readwrite");t.objectStore(s).put(v,k);t.oncomplete=res;t.onerror=res;t.onabort=res}catch(e){res()}})}).catch(function(){})}
 function idbCount(s){return db().then(function(d){return new Promise(function(res){var q=d.transaction(s).objectStore(s).count();q.onsuccess=function(){res(q.result)};q.onerror=function(){res(0)}})}).catch(function(){return 0})}
 function idbClear(s){return db().then(function(d){return new Promise(function(res){var t=d.transaction(s,"readwrite");t.objectStore(s).clear();t.oncomplete=res;t.onerror=res})}).catch(function(){})}
+function idbDel(s,k){return db().then(function(d){return new Promise(function(res){try{var t=d.transaction(s,"readwrite");t.objectStore(s).delete(k);t.oncomplete=res;t.onerror=res}catch(e){res()}})}).catch(function(){})}
 var tilePuts=0;
 function tileBlob(url){
   return idbGet("tiles",url).then(function(buf){
@@ -7503,10 +7504,22 @@ function demBox(ctx){
   return{w:ctx.lng0+(ox-h)/ctx.mLng,e:ctx.lng0+(ox+h)/ctx.mLng,s:ctx.lat0+(oy-h)/ctx.mLat,n:ctx.lat0+(oy+h)/ctx.mLat};
 }
 function demReady(ctx){var b=demBox(ctx),d=DEM.d;return!!d&&b.w>=d.bw&&b.e<=d.be&&b.s>=d.bs&&b.n<=d.bn}
+/* пиксели без данни (-32768 в terrarium) се попълват от най-близките валидни съседи */
+function demFill(a,W,H){
+  var N=W*H,bad=new Uint8Array(N),q=new Int32Array(N),qh=0,qt=0,nb=0,i;
+  for(i=0;i<N;i++){var v=a[i];if(!(v>-1000&&v<9000)){bad[i]=1;nb++}}
+  if(!nb||nb===N)return nb;
+  for(i=0;i<N;i++)if(!bad[i]){var x=i%W,y=(i/W)|0;if((x>0&&bad[i-1])||(x<W-1&&bad[i+1])||(y>0&&bad[i-W])||(y<H-1&&bad[i+W])){q[qt++]=i}}
+  while(qh<qt){var c=q[qh++],cx=c%W,cy=(c/W)|0,nbr=[cx>0?c-1:-1,cx<W-1?c+1:-1,cy>0?c-W:-1,cy<H-1?c+W:-1];
+    for(var k=0;k<4;k++){var j=nbr[k];if(j>=0&&bad[j]){a[j]=a[c];bad[j]=0;q[qt++]=j}}}
+  return nb;
+}
 function demLoad(ctx,cb){
   if(demReady(ctx)){cb&&cb(true);return}
   var b=demBox(ctx),key=[b.w,b.e,b.s,b.n].map(function(v){return v.toFixed(4)}).join(",");
-  if(DEM.loading===key){if(cb)DEM.cbs.push(cb);return}DEM.loading=key;DEM.cbs=cb?[cb]:[];var cbAll=function(v){var l=DEM.cbs;DEM.cbs=[];l.forEach(function(f){try{f(v)}catch(e){console.error(e)}})};
+  DEM.jobs=DEM.jobs||{};
+  if(DEM.jobs[key]){if(cb)DEM.jobs[key].push(cb);return}DEM.jobs[key]=cb?[cb]:[];DEM.loading=key;
+  var cbAll=function(v){var l=DEM.jobs[key]||[];delete DEM.jobs[key];l.forEach(function(f){try{f(v)}catch(e){console.error(e)}})};
   function tx(lng,z){return(lng+180)/360*Math.pow(2,z)}
   function ty(lat,z){var r=lat*PI/180;return(1-Math.log(Math.tan(r)+1/Math.cos(r))/PI)/2*Math.pow(2,z)}
   var z=15,x0,x1,y0,y1;
@@ -7518,7 +7531,9 @@ function demLoad(ctx,cb){
     if(--pend>0)return;
     if(DEM.loading===key)DEM.loading=null;
     if(ok<nx*ny){toast("Релефът не се зареди изцяло (няма интернет?).",4000);cbAll(false);return}
-    DEM.d={z:z,x0:x0,y0:y0,W:W2,H:H2,a:arr,bw:lngOf(x0),be:lngOf(x1+1),bn:latOf(y0),bs:latOf(y1+1)};
+    demFill(arr,W2,H2);
+    var od=DEM.d,keep=od&&b.w>=od.bw&&b.e<=od.be&&b.s>=od.bs&&b.n<=od.bn&&od.z>=z;
+    if(!keep)DEM.d={z:z,x0:x0,y0:y0,W:W2,H:H2,a:arr,bw:lngOf(x0),be:lngOf(x1+1),bn:latOf(y0),bs:latOf(y1+1)};
     cbAll(true);
   }
   for(var xx=x0;xx<=x1;xx++)for(var yy=y0;yy<=y1;yy++)(function(xx,yy){
@@ -7527,7 +7542,9 @@ function demLoad(ctx,cb){
       im.onload=function(){
         try{
           var c=document.createElement("canvas");c.width=256;c.height=256;var g=c.getContext("2d");g.drawImage(im,0,0);
-          var px=g.getImageData(0,0,256,256).data,ox2=(xx-x0)*256,oy2=(yy-y0)*256;
+          var px=g.getImageData(0,0,256,256).data,ox2=(xx-x0)*256,oy2=(yy-y0)*256,zero=0;
+          for(var zi=0;zi<px.length;zi+=4*97)if(px[zi]===0&&px[zi+1]===0&&px[zi+2]===0)zero++;
+          if(zero>px.length/4/97*0.9){try{idbDel("tiles","https://s3.amazonaws.com/elevation-tiles-prod/terrarium/"+z+"/"+xx+"/"+yy+".png")}catch(_){}}
           for(var j=0;j<256;j++)for(var i=0;i<256;i++){var k=(j*256+i)*4;arr[(oy2+j)*W2+ox2+i]=px[k]*256+px[k+1]+px[k+2]/256-32768}
           ok++;
         }catch(e){}
@@ -7635,10 +7652,12 @@ function renderTerrView(){
   var T=tvCtx();
   if(T.far){tvClear();toast("Приближи картата, за да видиш терена (до около 6 km).",3500);return}
   var ctx=T.ctx;
-  if(!demReady(ctx)){demLoad(ctx,function(ok){if(ok)renderTerrView();else toast("Релефът не се зареди.",3000)});return}
   var mnx=1e18,mxx=-1e18,mny=1e18,mxy=-1e18;
   ctx.pts.forEach(function(p){mnx=Math.min(mnx,p.x);mxx=Math.max(mxx,p.x);mny=Math.min(mny,p.y);mxy=Math.max(mxy,p.y)});
   var pw=Math.max(mxx-mnx,mxy-mny)*T.pad+30;mnx-=pw;mxx+=pw;mny-=pw;mxy+=pw;
+  /* релефът трябва да покрива целия показан участък, не само площта */
+  var vctx={lat0:ctx.lat0,lng0:ctx.lng0,mLat:ctx.mLat,mLng:ctx.mLng,pts:[{x:mnx,y:mny},{x:mxx,y:mxy}]};
+  if(!demReady(vctx)){demLoad(vctx,function(ok){if(ok)renderTerrView();else toast("Релефът не се зареди.",3000)});return}
   var cell=Math.max(demStep(ctx)/2,Math.max(mxx-mnx,mxy-mny)/320),nx=Math.ceil((mxx-mnx)/cell)+1,ny=Math.ceil((mxy-mny)/cell)+1;
   var E=new Float32Array(nx*ny),emin=1e9,emax=-1e9;
   for(var j=0;j<ny;j++)for(var i=0;i<nx;i++){var e=elevXY(ctx,mnx+i*cell,mxy-j*cell);E[j*nx+i]=e;if(e<emin)emin=e;if(e>emax)emax=e}
