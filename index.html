@@ -1095,7 +1095,7 @@ table.rt td:first-child{width:38%;color:#445}
         <input id="q" type="search" placeholder="Адрес, координати или имот (10135.1504.5 · 000450 Дъбово)" aria-label="Търсене на място" autocomplete="off">
         <div id="results"></div>
       </div>
-      <button id="btnDraw" class="tb primary" type="button">Добави петно</button>
+      <button id="btnDraw" class="tb primary" type="button">Добави масив</button>
       <button id="btnParcel" class="tb" type="button" data-m="fixed ew track">Имот от кадастъра</button>
       <button id="btnZone" class="tb" type="button" data-m="fixed ew track">Забранена зона</button>
       <button id="btnARoad" class="tb" type="button" data-m="fixed ew track" title="Начертай път за достъп извън или между площите">Път за достъп</button>
@@ -1231,7 +1231,7 @@ table.rt td:first-child{width:38%;color:#445}
       <button type="button" id="btnImp" style="width:100%;margin-top:6px">Импорт: координати (Stereo 70, БГС2005, UTM…) или файл KML/DXF/GeoJSON</button>
       <button type="button" id="btnReas" style="width:100%;margin-top:6px">Площи: слей избрани или разпредели по подобекти</button>
       </div>
-      <p class="note">Имотите идват от кадастралната карта на АГКК (услуга INSPIRE). „Имот от кадастъра“: кликай върху имоти, за да ги добавиш; клик върху вече добавен имот го маха. Слоят „Кадастър (АГКК)“ в менюто на слоевете показва границите при приближение. Съседните имоти може да слееш в едно петно, иначе всеки има собствен отстъп от границата. Очертанието е информативно, не е официална скица. Можеш да добавиш няколко петна за строене. „Забранена зона“ е място, на което не се слагат панели (дере, дърво, сграда). Точки: натисни „✎ Точки“ горе, за да се покажат. Влачи за преместване, кликни върху малкия кръг между две точки за нова, двоен или десен клик върху точка за изтриване.</p>
+      <p class="note">Имотите идват от кадастралната карта на АГКК (услуга INSPIRE). „Имот от кадастъра“: кликай върху имоти, за да ги добавиш; клик върху вече добавен имот го маха. Слоят „Кадастър (АГКК)“ в менюто на слоевете показва границите при приближение. Съседните имоти може да слееш в един масив, иначе всеки има собствен отстъп от границата. Очертанието е информативно, не е официална скица. Можеш да добавиш няколко масиви за строене. „Забранена зона“ е място, на което не се слагат панели (дере, дърво, сграда). Точки: натисни „✎ Точки“ горе, за да се покажат. Влачи за преместване, кликни върху малкия кръг между две точки за нова, двоен или десен клик върху точка за изтриване.</p>
     </section>
 
     <section class="card" data-tab="mount">
@@ -2912,7 +2912,7 @@ var polyLayer=null,panelLayer=null,facetGroup=null,vtx=[],last=null,plans=null,p
 var HINT_DRAW="Клик = точка · двоен клик или Enter = край · Backspace = назад · Esc = отказ";
 
 function isMob(){return window.innerWidth<=860}
-function drawLabel(){return S.prm.mode==="roof"?(isMob()?"＋ Скат":"Чертай скат"):(isMob()?"＋ Петно":"Добави петно")}
+function drawLabel(){return S.prm.mode==="roof"?(isMob()?"＋ Скат":"Чертай скат"):(isMob()?"＋ Масив":"Добави масив")}
 function showSnap(ll){
   if(!ll){if(snapDot){map.removeLayer(snapDot);snapDot=null}return}
   if(!snapDot)snapDot=L.circleMarker(ll,{radius:8,color:"#00d084",weight:3,fill:false,interactive:false}).addTo(map);
@@ -3239,7 +3239,7 @@ function renderPoly(){
     });
     return;
   }
-  S.plots.forEach(function(p,i){editShape(p,{group:facetGroup,color:"#ff9f1c",fill:.06,label:S.plots.length>1?"Петно "+(i+1):null,live:true})});
+  S.plots.forEach(function(p,i){editShape(p,{group:facetGroup,color:"#ff9f1c",fill:.06,label:S.plots.length>1?"Масив "+(i+1):null,live:true})});
   S.zones.forEach(function(p,i){editShape(p,{group:facetGroup,color:"#ff4d4d",fill:.22,dash:"6 5",label:"Забранена зона "+(i+1),live:false})});
 }
 function renderShapeList(){
@@ -3252,16 +3252,16 @@ function renderShapeList(){
   }
   (S.aroads||[]).forEach(function(r,i){row("Път за достъп "+(i+1)+" · "+nf(aroadLen(r.pts),0)+" m × "+nf(r.w,1)+" m","",function(){S.aroads.splice(i,1);save();drawARoads();renderShapeList()})});
   S.plots.forEach(function(p,i){
-    var inf=S.plotInfo[i],nm=inf&&inf.merged&&inf.merged.length>1?"Сляти имоти ("+inf.merged.length+")":(inf&&inf.id?(inf.imp?inf.id:"Имот "+inf.id):"Петно "+(i+1));
+    var inf=S.plotInfo[i],nm=inf&&inf.merged&&inf.merged.length>1?"Сляти имоти ("+inf.merged.length+")":(inf&&inf.id?(inf.imp?inf.id:"Имот "+inf.id):"Масив "+(i+1));
     row(nm+" · "+nf(areaLL(p)/10000,2)+" ха","",function(){S.plots.splice(i,1);S.plotInfo.splice(i,1);angCache={};renderPoly();renderShapeList();save();calc(true)});
   });
   if(S.plots.length>=2){
-    var mb=document.createElement("button");mb.type="button";mb.textContent="Слей всички петна в едно (съседните имоти)";mb.style.width="100%";mb.style.margin="4px 0 8px";
+    var mb=document.createElement("button");mb.type="button";mb.textContent="Слей всички масиви в един (съседните имоти)";mb.style.width="100%";mb.style.margin="4px 0 8px";
     mb.onclick=mergePlots;box.appendChild(mb);
     var ms=document.createElement("button");ms.type="button";ms.textContent="Слей избрани / разпредели по подобекти…";ms.style.width="100%";ms.style.marginTop="6px";ms.onclick=subReassign;box.appendChild(ms);
   }
   S.zones.forEach(function(p,i){row("Забранена зона "+(i+1)+" · "+nf(areaLL(p)/1000,1)+" дка","z",function(){S.zones.splice(i,1);renderPoly();renderShapeList();save();calc(true)})});
-  if(!S.plots.length&&!S.zones.length)box.innerHTML='<p class="note" style="margin:0">Още няма петна. Натисни „Добави петно“ и обиколи терена.</p>';
+  if(!S.plots.length&&!S.zones.length)box.innerHTML='<p class="note" style="margin:0">Още няма масиви. Натисни „Добави масив“ и обиколи терена.</p>';
 }
 function renderFacetUI(){
   var box=$("facets");box.innerHTML="";
@@ -3308,7 +3308,7 @@ map.on("move",function(){
 $("btnClear").onclick=function(){
   cancelDraw();
   var n=S.prm.mode==="roof"?S.facets.length:S.plots.length+S.zones.length;
-  if(n>1&&!confirm("Да изтрия ли всички "+(S.prm.mode==="roof"?"скатове":"петна и зони")+"?"))return;
+  if(n>1&&!confirm("Да изтрия ли всички "+(S.prm.mode==="roof"?"скатове":"масиви и зони")+"?"))return;
   clearPoly();
 };
 
@@ -4156,7 +4156,7 @@ function plotBreakdown(){
   var P=last.plan,per=P.perRect,cnt={},spec=P.spec||0,out=[];
   P.rects.forEach(function(r){var k=r[2]||0;cnt[k]=(cnt[k]||0)+1});
   S.plots.forEach(function(pl,i){
-    var inf=S.plotInfo[i],nm=inf&&inf.merged&&inf.merged.length>1?"Сляти имоти: "+inf.merged.join(", "):(inf&&inf.id?"Имот "+inf.id:"Петно "+(i+1));
+    var inf=S.plotInfo[i],nm=inf&&inf.merged&&inf.merged.length>1?"Сляти имоти: "+inf.merged.join(", "):(inf&&inf.id?"Имот "+inf.id:"Масив "+(i+1));
     var n=(cnt[i]||0)*per,kwp=n*P.wp/1000,a=last.ctx.plots[i]?shoelace(last.ctx.plots[i])/10000:0;
     out.push({name:nm,area:a,n:n,kwp:kwp,mwh:kwp*spec*(1+S.prm.corr/100)/1000});
   });
@@ -4791,9 +4791,9 @@ function bessUI(){
   var w=tplWarn(t);if(w.length)h+='<div class="note" style="color:#f87171">'+w.map(function(x){return"⚠ "+esc(x)}).join("<br>")+'</div>';
   h+='</section>';
   h+='<section class="card"><h2>Зони и подреждане</h2><div class="grid2"><label>Мощност на системата (MW)<input type="number" min="0" step="1" id="bP" value="'+(+S.bP||0)+'"></label><label>Енергия (MWh)<input type="number" min="0" step="1" id="bE" value="'+(+S.bE||+S.bTarget||0)+'"></label><label>Часове (h)<input type="number" min="0" step="0.5" id="bH" value="'+(+S.bP>0&&+S.bE>0?Math.round(S.bE/S.bP*100)/100:0)+'"></label><label>До границата (m)<input type="number" min="0" step="0.5" id="bBorder" value="'+(S.bBorder!=null?S.bBorder:(R.toBorder!=null?R.toBorder:5))+'"></label><label>До ПС (m)<input type="number" min="0" step="0.5" id="bToSS" value="'+(S.bToSS!=null?S.bToSS:(R.toSS!=null?R.toSS:10))+'"></label></div>';
-  if(!S.plots.length)h+='<p class="note">Начертай или импортирай площ (петно) в 1 Обект. Всяко петно е зона с отделен типов лейаут.</p>';
+  if(!S.plots.length)h+='<p class="note">Начертай или импортирай площ (масив) в 1 Обект. Всеки масив е зона с отделен типов лейаут.</p>';
   else h+='<table class="tbl" style="width:100%;margin-top:6px"><tr><th>Зона</th><th>ха</th><th>Типов лейаут</th></tr>'+S.plots.map(function(p,i){var inf=S.plotInfo[i]||{};return'<tr><td>'+esc(inf.id||("Зона "+(i+1)))+'</td><td>'+nf(areaLL(p)/1e4,2)+'</td><td><select class="zSel" data-i="'+i+'">'+T.map(function(x){return'<option value="'+x.id+'"'+(inf.bt===x.id?" selected":"")+'>'+esc(x.name)+'</option>'}).join("")+'</select></td></tr>'}).join("")+'</table>';
-  h+='<p class="note">Задай две от трите: мощност, енергия, часове. Те определят точно колко PCS и контейнери се слагат – не повече. 0 = колкото се събира. Контейнерите може да се ползват за повече часове от номиналните. Нарежда блоковете от входа навътре. Влачи „Вход“ на картата. За смесени конфигурации (напр. фази) начертай отделни петна и им дай различни лейаути.</p><div id="bessOut" class="note"></div>'+(+S.bP>0&&+S.bE>0?'<button type="button" id="bFit" style="width:100%;margin-top:6px">Нагласи броя контейнери в лейаутите по часовете</button>':'')+'<div id="bessTbl" style="margin-top:8px"></div></section>';
+  h+='<p class="note">Задай две от трите: мощност, енергия, часове. Те определят точно колко PCS и контейнери се слагат – не повече. 0 = колкото се събира. Контейнерите може да се ползват за повече часове от номиналните. Нарежда блоковете от входа навътре. Влачи „Вход“ на картата. За смесени конфигурации (напр. фази) начертай отделни масиви и им дай различни лейаути.</p><div id="bessOut" class="note"></div>'+(+S.bP>0&&+S.bE>0?'<button type="button" id="bFit" style="width:100%;margin-top:6px">Нагласи броя контейнери в лейаутите по часовете</button>':'')+'<div id="bessTbl" style="margin-top:8px"></div></section>';
   box.innerHTML=h;
   function redo(){save();bessUI();calcInfra(true)}
   $("bReg").onchange=function(){S.bregion=this.value;redo()};
@@ -5441,7 +5441,7 @@ $("btnExport").onclick=function(){
     S.facets.forEach(function(f,i){feats.push({type:"Feature",properties:{name:"Скат "+(i+1),tilt:f.tilt,azimuth:f.az},geometry:{type:"Polygon",coordinates:[close(f.poly)]}})});
   }else{
     var p=last.plan;rings=p.rings;count=p.count;kwp=p.kwp;mount=p.mode;
-    S.plots.forEach(function(pl,i){feats.push({type:"Feature",properties:{name:"Петно "+(i+1)},geometry:{type:"Polygon",coordinates:[close(pl)]}})});
+    S.plots.forEach(function(pl,i){feats.push({type:"Feature",properties:{name:"Масив "+(i+1)},geometry:{type:"Polygon",coordinates:[close(pl)]}})});
     S.zones.forEach(function(pl,i){feats.push({type:"Feature",properties:{name:"Забранена зона "+(i+1)},geometry:{type:"Polygon",coordinates:[close(pl)]}})});
   }
   feats.push({type:"Feature",properties:{name:"Панели",mount:mount,panel:curPanel().name,count:count,kWp:Math.round(kwp*100)/100},
@@ -5962,7 +5962,7 @@ var SPEC_ROAD=[
   {p:"roads.gates",t:"select",l:"Входове",num:1,full:true,o:[[0,"Автоматично (2 при над 100 ха)"],[1,"1 вход"],[2,"2 входа"],[3,"3 входа"],[4,"4 входа"]]},
 ];
 var SPEC_TP=[
-  {p:"elec.tpLay",adv:1,t:"select",l:"Разположение на ТП",full:true,o:[["group","По групи – близо до инверторите"],["axis","На една ос през средата на петната"]]},
+  {p:"elec.tpLay",adv:1,t:"select",l:"Разположение на ТП",full:true,o:[["group","По групи – близо до инверторите"],["axis","На една ос през средата на масивите"]]},
   {p:"elec.tpKVA",t:"select",l:"Основен ТП (kVA)",num:1,full:true,o:[[1000,"1000"],[1250,"1250"],[1600,"1600"],[2000,"2000"],[2500,"2500"],[3150,"3150"],[4000,"4000"],[5000,"5000"],[6300,"6300"],[8000,"8000"],[10000,"10000"]]},
   {p:"elec.tp2",adv:1,t:"select",l:"Втори вид ТП (допълване)",num:1,o:[[0,"—"],[630,"630"],[1000,"1000"],[1250,"1250"],[1600,"1600"],[2000,"2000"],[2500,"2500"],[3150,"3150"],[4000,"4000"],[5000,"5000"],[6300,"6300"],[8000,"8000"],[10000,"10000"]]},
   {p:"elec.tp3",adv:1,t:"select",l:"Трети вид ТП (допълване)",num:1,o:[[0,"—"],[630,"630"],[1000,"1000"],[1250,"1250"],[1600,"1600"],[2000,"2000"],[2500,"2500"],[3150,"3150"],[4000,"4000"],[5000,"5000"],[6300,"6300"],[8000,"8000"],[10000,"10000"]]},
@@ -6354,7 +6354,7 @@ function infraPlot(ctx,pts,rects,o){
       }
     }
   }
-  /* ТП на една ос през средата: път, перпендикулярен на вътрешните пътища, през центъра на всички петна */
+  /* ТП на една ос през средата: път, перпендикулярен на вътрешните пътища, през центъра на всички масиви */
   var AXS=null,axN=null;
   if(S.elec.tpLay==="axis"){
     var nxA=-rs,nyA=rc,C0=o.axC||{x:0,y:0};
@@ -6525,7 +6525,8 @@ function buildInfra(ctx,rects,o){
   /* вътрешен контур на оградата за пътища покрай нея */
   var RINGS=ctx.plots.map(function(pts){return offsetPoly(pts,S.prm.margin+S.roads.width/2)||null});
   var OBST=roadObstacles(ctx);
-  function inAny(p){for(var z=0;z<OBST.length;z++)if(pipXY(OBST[z],p.x,p.y))return false;for(var q=0;q<ctx.plots.length;q++)if(pipXY(ctx.plots[q],p.x,p.y))return true;return false}
+  var CURPI=-1;
+  function inAny(p){for(var z=0;z<OBST.length;z++)if(pipXY(OBST[z],p.x,p.y))return false;if(CURPI>=0)return pipXY(ctx.plots[CURPI],p.x,p.y);for(var q=0;q<ctx.plots.length;q++)if(pipXY(ctx.plots[q],p.x,p.y))return true;return false}
   function segInside(a,b){var n=Math.max(2,Math.ceil(dpt(a,b)/4));for(var q=0;q<=n;q++){var t=q/n;if(!inAny({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t}))return false}return true}
   function onRing(rg,p){var best=null;for(var e=0;e<rg.length;e++){var a=rg[e],b=rg[(e+1)%rg.length],q=near(p,a,b),d=dpt(p,q);if(!best||d<best.d)best={d:d,e:e,q:q}}return best}
   function ringWay(rg,A,B){
@@ -6539,8 +6540,8 @@ function buildInfra(ctx,rects,o){
   }
   function addSpur(a,b){
     var st=dpt(a,b),ok=segInside(a,b),best=null;
-    RINGS.forEach(function(rg){
-      if(!rg||rg.length<3)return;
+    RINGS.forEach(function(rg,ri){
+      if(!rg||rg.length<3||(CURPI>=0&&ri!==CURPI))return;
       var A=onRing(rg,a),B=onRing(rg,b);
       var nearF=A.d<30&&B.d<30;
       if(ok&&!nearF)return;
@@ -6554,10 +6555,11 @@ function buildInfra(ctx,rects,o){
     addSeg(best.B.q,b);
   }
   if(gates.length){
-    /* всяко петно има собствена пътна мрежа и вход; петната не се свързват помежду си */
+    /* всеки масив има собствена пътна мрежа и вход; масивите не се свързват помежду си */
     function plotOf(p){var best=0,bd=1e18;for(var k=0;k<ctx.plots.length;k++){var pts=ctx.plots[k];if(pipXY(pts,p.x,p.y))return k;for(var e=0;e<pts.length;e++){var d=dpt(p,near(p,pts[e],pts[(e+1)%pts.length]));if(d<bd){bd=d;best=k}}}return best}
     gates.forEach(function(g){g.pi=plotOf(g)});
     var piList=[];SEG.forEach(function(sg){if(piList.indexOf(sg.pi)<0)piList.push(sg.pi)});
+    tps.forEach(function(t){var pk=t.pi!=null?t.pi:plotOf(t);t.pi=pk;if(piList.indexOf(pk)<0)piList.push(pk)});
     piList.forEach(function(pk){
       if(gates.some(function(g){return g.pi===pk}))return;
       var ring=perimPi.indexOf(pk)>=0?perims[perimPi.indexOf(pk)]:ctx.plots[pk],ref=poi||gates[0],gb=null;
@@ -6568,10 +6570,10 @@ function buildInfra(ctx,rects,o){
     piList.forEach(function(pk){
       var idx=[];SEG.forEach(function(sg,k){if(sg.pi===pk)idx.push(k)});
       var gs=gates.filter(function(g){return g.pi===pk});if(!gs.length)return;
-      main=[];var g0=gs[0],rt=-1,bd2=1e18;
+      main=[];CURPI=pk;var g0=gs[0],rt=-1,bd2=1e18;
       idx.forEach(function(k){var d=dpt(g0,near(g0,SEG[k].a,SEG[k].b));if(d<bd2){bd2=d;rt=fd(k)}});
       idx.forEach(function(k){if(fd(k)===rt)main.push(SEG[k])});
-      var nb=nearestOn(g0,main);if(nb.d>1)addSpur(g0,nb.q);
+      if(main.length){var nb=nearestOn(g0,main);if(nb.d>1)addSpur(g0,nb.q)}else main.push({a:{x:g0.x,y:g0.y},b:{x:g0.x,y:g0.y}});
       var comps={};idx.forEach(function(k){var r=fd(k);if(r!==rt)(comps[r]=comps[r]||[]).push(SEG[k])});
       Object.keys(comps).forEach(function(r){
         var best=null,bd3=1e18;
@@ -6580,12 +6582,15 @@ function buildInfra(ctx,rects,o){
         if(best&&bd3>1)addSpur(best[0],best[1]);
       });
       gs.slice(1).forEach(function(g){var nn=nearestOn(g,main);if(nn.d>1)addSpur(g,nn.q)});
-      mainBy[pk]=main;main.forEach(function(sg){allMain.push(sg)});
+      /* ТП на този масив – само към пътищата му */
+      var reach0=R0hw+Math.max(S.elec.tpW,S.elec.tpL)/2+1.5;
+      tps.filter(function(t){return t.pi===pk}).sort(function(a,b){return dpt(a,g0)-dpt(b,g0)}).forEach(function(t){var nn=nearestOn(t,main);if(nn.d>reach0)addSpur(t,nn.q)});
+      mainBy[pk]=main;main.forEach(function(sg){allMain.push(sg)});CURPI=-1;
     });
     main=allMain;
     var reach=R0hw+Math.max(S.elec.tpW,S.elec.tpL)/2+1.5;
-    tps.forEach(function(t){var pk=t.pi!=null?t.pi:plotOf(t),mm=mainBy[pk]||allMain;if(!mm.length)return;var save0=main;main=mm;var nn=nearestOn(t,main);if(nn.d>reach)addSpur(t,nn.q);main=save0});
-    if(poi&&allMain.length){var np=nearestOn(poi,allMain);if(np.d>3)addSpur(poi,np.q)}
+    /* ТП вече са свързани в своя масив */
+    if(poi&&allMain.length){var ppk=plotOf(poi),mmP=mainBy[ppk]||allMain;CURPI=mainBy[ppk]?ppk:-1;main=mmP;var np=nearestOn(poi,mmP);if(np.d>3)addSpur(poi,np.q);CURPI=-1;main=allMain}
   }
   if(spurs.length){
     var hwS=S.roads.width/2+0.3;
@@ -7012,8 +7017,8 @@ function buildKML(){
     S.facets.forEach(function(f,i){poly("Скат "+(i+1),f.poly,"plot","Наклон "+f.tilt+"°, посока "+f.az+"°")});
     L2.push("</Folder>");
   }else{
-    L2.push("<Folder><name>Петна</name>");
-    S.plots.forEach(function(p,i){poly("Петно "+(i+1),p,"plot")});
+    L2.push("<Folder><name>Масиви</name>");
+    S.plots.forEach(function(p,i){poly("Масив "+(i+1),p,"plot")});
     L2.push("</Folder><Folder><name>Забранени зони</name>");
     S.zones.forEach(function(p,i){poly("Забранена зона "+(i+1),p,"zone")});
     L2.push("</Folder>");
@@ -8051,7 +8056,7 @@ function mergePlots(){
   var before=S.plots.length;
   S.plots=plots;S.plotInfo=plots.map(function(){return ids.length?{id:ids.length>1?ids.length+" имота":ids[0],merged:ids}:null});
   angCache={};renderPoly();renderShapeList();save();calc(true);
-  toast("От "+before+" петна станаха "+plots.length+(holes?", "+holes+" вътрешни празнини са забранени зони":"")+".",5000);
+  toast("От "+before+" масиви станаха "+plots.length+(holes?", "+holes+" вътрешни празнини са забранени зони":"")+".",5000);
 }
 /* ---------- търсене на имот в кадастъра ---------- */
 var cadHL=null;
