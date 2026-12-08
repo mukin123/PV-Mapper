@@ -1098,6 +1098,7 @@ table.rt td:first-child{width:38%;color:#445}
       <button id="btnDraw" class="tb primary" type="button">Добави петно</button>
       <button id="btnParcel" class="tb" type="button" data-m="fixed ew track">Имот от кадастъра</button>
       <button id="btnZone" class="tb" type="button" data-m="fixed ew track">Забранена зона</button>
+      <button id="btnARoad" class="tb" type="button" data-m="fixed ew track" title="Начертай път за достъп извън или между площите">Път за достъп</button>
       <button id="btnAddPt" class="tb primary" type="button">+ Точка</button>
       <button id="btnBack" class="tb" type="button">Назад</button>
       <button id="btnFinish" class="tb" type="button" style="display:none">Завърши</button>
@@ -3028,7 +3029,7 @@ function setDrawing(on){
 function renderDraft(){
   draftGroup.clearLayers();rubber=null;
   if(!draft.length)return;
-  var dc=drawKind==="zone"?"#ff4d4d":"#ff9f1c";
+  var dc=drawKind==="zone"?"#ff4d4d":(drawKind==="aroad"?"#d9b26f":"#ff9f1c");
   rubber=L.polyline(draft.slice(),{color:dc,weight:2,dashArray:"5 4",interactive:false}).addTo(draftGroup);
   draft.forEach(function(p,i){L.circleMarker(p,{radius:i===0?7:4,color:"#fff",weight:2,fillColor:dc,fillOpacity:1,interactive:false}).addTo(draftGroup)});
 }
@@ -3109,6 +3110,9 @@ function makeRoofTpl(ll){
 $("btnTpl").onclick=function(){if(drawing)cancelDraw();startDraw("tpl");$("drawhint").textContent="Кликни 4-те ъгъла на сградата по ред · Backspace = назад · Esc = отказ"};
 function autoAllFacets(){S.facets.forEach(function(f,i){if(f.auto!==false)autoEave(i)})}
 function finishDraw(){
+  if(drawKind==="aroad"){if(draft.length<2){$("msg").textContent="Нужни са поне 2 точки.";return}
+    var ap=draft.map(function(p){return[p.lat,p.lng]});draft=[];renderDraft();setDrawing(false);$("msg").textContent="";
+    S.aroads=S.aroads||[];S.aroads.push({pts:ap,w:+S.roads.width||4});save();drawARoads();renderShapeList();toast("Път за достъп: "+nf(aroadLen(ap),0)+" m. Клик върху него – ширина или изтриване.",4000);return}
   if(draft.length<3){$("msg").textContent="Нужни са поне 3 точки.";return}
   var pts=draft.map(function(p){return[p.lat,p.lng]});
   draft=[];renderDraft();setDrawing(false);
@@ -3245,6 +3249,7 @@ function renderShapeList(){
     d.innerHTML="<span class='"+cls+"'></span><button type='button' aria-label='Изтрий'>×</button>";
     d.children[0].textContent=txt;d.children[1].onclick=fn;box.appendChild(d);
   }
+  (S.aroads||[]).forEach(function(r,i){row("Път за достъп "+(i+1)+" · "+nf(aroadLen(r.pts),0)+" m × "+nf(r.w,1)+" m","",function(){S.aroads.splice(i,1);save();drawARoads();renderShapeList()})});
   S.plots.forEach(function(p,i){
     var inf=S.plotInfo[i],nm=inf&&inf.merged&&inf.merged.length>1?"Сляти имоти ("+inf.merged.length+")":(inf&&inf.id?(inf.imp?inf.id:"Имот "+inf.id):"Петно "+(i+1));
     row(nm+" · "+nf(areaLL(p)/10000,2)+" ха","",function(){S.plots.splice(i,1);S.plotInfo.splice(i,1);angCache={};renderPoly();renderShapeList();save();calc(true)});
@@ -3284,6 +3289,7 @@ function renderFacetUI(){
 }
 $("btnDraw").onclick=function(){drawing?cancelDraw():startDraw()};
 $("btnZone").onclick=function(){startDraw("zone")};
+$("btnARoad").onclick=function(){startDraw("aroad");$("drawhint").textContent="Път за достъп: клик = точка · двоен клик или Enter = край · Esc = отказ"};
 $("btnFinish").onclick=finishDraw;
 function centerLL(){var r=map.getContainer().getBoundingClientRect(),c=map.containerPointToLatLng([r.width/2,r.height/2]);return snapLL(c,-1,-1)}
 $("btnAddPt").onclick=function(){
@@ -4321,9 +4327,9 @@ function impAssign(polys,src,reas){
   var subs=S.subs,grps=[],touched={};polys.forEach(function(p,i){p.nm=p.nm||(src+" "+(i+1));if(p.grp&&grps.indexOf(p.grp)<0)grps.push(p.grp)});
   var NEW=["Нов A","Нов B","Нов C","Нов D","Нов E","Нов F","Нов G","Нов H"];
   var SC=["#22d3ee","#f472b6","#a3e635","#fbbf24","#a78bfa","#fb7185","#34d399","#60a5fa","#f97316","#e879f9","#facc15","#4ade80","#c084fc","#f87171","#2dd4bf","#93c5fd","#fdba74","#d9f99d"];
-  function col(v){if(v==="x")return"#94a3b8";var k=v[0]==="s"?+v.slice(1):subs.length+ +v.slice(1);return SC[k%SC.length]}
+  function col(v){if(v==="x")return"#94a3b8";if(v==="z")return"#ef4444";var k=v[0]==="s"?+v.slice(1):subs.length+ +v.slice(1);return SC[k%SC.length]}
   var V=polys.map(function(p){return"s"+(reas?p.from:S.subIdx)}),chk=polys.map(function(){return false}),act=-1,layers=[];
-  function opts(){return subs.map(function(sb,i){return'<option value="s'+i+'">'+esc(sb.name)+(i===S.subIdx?" (текущ)":"")+'</option>'}).join("")+NEW.map(function(n,k){return'<option value="n'+k+'">'+n+'</option>'}).join("")+'<option value="x">– пропусни –</option>'}
+  function opts(){return subs.map(function(sb,i){return'<option value="s'+i+'">'+esc(sb.name)+(i===S.subIdx?" (текущ)":"")+'</option>'}).join("")+NEW.map(function(n,k){return'<option value="n'+k+'">'+n+'</option>'}).join("")+'<option value="z">⛔ Забранена зона</option><option value="x">'+(reas?"🗑 Изтрий":"– пропусни –")+'</option>'}
   if(impPrev)map.removeLayer(impPrev);impPrev=L.layerGroup().addTo(map);
   function style(i){var a=i===act;return{color:a?"#ffffff":col(V[i]),fillColor:col(V[i]),weight:a?4:2,dashArray:a?null:"5 4",fillOpacity:a?.45:(chk[i]?.35:.18)}}
   function drawMap(fit){
@@ -4346,6 +4352,7 @@ function impAssign(polys,src,reas){
     var nc=chk.filter(Boolean).length;
     var h='<p class="note" style="margin-top:0">'+(reas?polys.length+' площи. Подобект без площи се премахва.':'Намерих '+polys.length+' площи.')+' Цветът на картата = подобектът. Кликни площ на картата или ред в таблицата.</p>'+
       '<div class="row" style="flex-wrap:wrap;gap:6px;margin-bottom:8px"><button type="button" id="iaCur">Всички в текущия</button><button type="button" id="iaEach">Всяка в нов</button>'+(grps.length>1&&!reas?'<button type="button" id="iaGrp">По папки ('+grps.length+')</button>':'')+
+      '<button type="button" id="iaDelC" title="Отметнатите площи ще бъдат изтрити">'+(reas?"Изтрий отметнатите":"Пропусни отметнатите")+'</button><button type="button" id="iaZonC" title="Отметнатите площи стават забранени зони">Отметнатите → забранени зони</button>'+
       '<button type="button" id="iaMerge"'+(nc<2?" disabled":"")+' title="Обедини отметнатите площи в една">Слей отметнатите'+(nc?" ("+nc+")":"")+'</button></div>'+
       '<div id="iaTblW"><table class="tbl" id="iaTbl" style="width:100%"><tr><th></th><th>#</th><th>Име</th><th>ха</th><th>Подобект</th></tr>'+
       polys.map(function(p,i){return'<tr data-i="'+i+'"><td><input type="checkbox" class="iaChk" data-i="'+i+'"'+(chk[i]?" checked":"")+'></td><td><span class="iaNum" style="background:'+col(V[i])+'">'+(i+1)+'</span></td><td>'+esc(p.nm)+(p.grp?'<br><span class="note">'+esc(p.grp)+'</span>':'')+'</td><td>'+nf(areaLL(p)/1e4,2)+'</td><td><select data-i="'+i+'" class="iaSel">'+opts()+'</select></td></tr>'}).join("")+'</table></div>'+
@@ -4361,6 +4368,8 @@ function impAssign(polys,src,reas){
     $("iaEach").onclick=function(){V=V.map(function(v,i){return i===0?"s"+S.subIdx:"n"+Math.min(i-1,NEW.length-1)});if(polys.length>NEW.length+1)toast("Макс. "+NEW.length+" нови наведнъж – останалите са в последния.",4000);render();restyle()};
     if($("iaGrp"))$("iaGrp").onclick=function(){V=V.map(function(v,i){var g=grps.indexOf(polys[i].grp);return g<=0?"s"+S.subIdx:"n"+Math.min(g-1,NEW.length-1)});render();restyle()};
     $("iaMerge").onclick=merge;
+    function bulk(v){var any=false;chk.forEach(function(c,i){if(c){V[i]=v;chk[i]=false;any=true}});if(!any){toast("Първо отметни площи.",2500);return}render();restyle()}
+    $("iaDelC").onclick=function(){bulk("x")};$("iaZonC").onclick=function(){bulk("z")};
     $("iaGo").onclick=apply;
     restyle();
   }
@@ -4385,9 +4394,12 @@ function impAssign(polys,src,reas){
     S.subs[cur].state=subSnap();
     var W=V.slice();
     if(reas){var ch=Object.assign({},touched);W.forEach(function(v,i){if(v!=="s"+polys[i].from||polys[i].dirty){ch[polys[i].from]=1;if(v[0]==="s")ch[+v.slice(1)]=1}});
+      W.forEach(function(v,i){if(v==="z"){var sz=S.subs[polys[i].from].state;sz.zones=sz.zones||[];sz.zones.push(polys[i].map(function(z){return[z[0],z[1]]}));delete S.subs[polys[i].from].res}});
       S.subs.forEach(function(sb,k){if(ch[k]){sb.state.plots=[];sb.state.plotInfo=[];sb.state.roads=Object.assign({},sb.state.roads,{manual:{},rot:{},del:{}});delete sb.res}});
       W.forEach(function(v,i){if(!ch[polys[i].from]&&v==="s"+polys[i].from)W[i]="keep"});}
-    W.forEach(function(v,i){var p=polys[i],st;if(v==="x"||v==="keep")return;
+    var nZ=0,nX=0;W.forEach(function(v){if(v==="z")nZ++;if(v==="x")nX++});
+    if(!reas)W.forEach(function(v,i){if(v==="z"){var sz=S.subs[cur].state;sz.zones=sz.zones||[];sz.zones.push(polys[i].map(function(z){return[z[0],z[1]]}))}});
+    W.forEach(function(v,i){var p=polys[i],st;if(v==="x"||v==="keep"||v==="z")return;
       if(v[0]==="s")st=S.subs[+v.slice(1)].state;
       else{if(!byNew[v]){var t=JSON.parse(JSON.stringify(S.subs[cur].state));t.plots=[];t.plotInfo=[];t.zones=[];t.facets=[];t.tpPos=[];t.tpExtra=[];t.gatePos=[];t.poi=null;t.roads=Object.assign({},t.roads,{manual:{},rot:{},del:{}});
         var nm=nmMode==="g"?(reas?p.nm:(p.grp||p.nm)):"Подобект "+(S.subs.length+1);
@@ -4399,7 +4411,7 @@ function impAssign(polys,src,reas){
     if(reas){SUB3={};RPTC={};for(var k=S.subs.length-1;k>=0;k--)if(S.subs.length>1&&!(S.subs[k].state.plots||[]).length){S.subs.splice(k,1);if(cur>=k&&cur>0)cur--}S.subIdx=cur}
     subLoad(S.subs[cur].state);close();angCache={};
     writePrm();buildForms();renderPoly();renderShapeList();save();schedule(true);subUI();
-    if(reas){toast("Готово"+(nNew?" · "+nNew+" нови подобекта":"")+". Натисни „Преизчисли всички“ в Резултат.",6000);return}
+    if(reas){toast("Готово"+(nNew?" · "+nNew+" нови подобекта":"")+(nZ?" · "+nZ+" забранени зони":"")+(nX?" · изтрити "+nX:"")+". Натисни „Преизчисли всички“ в Резултат.",6000);return}
     toast("Добавени "+tot+" площи"+(nNew?" · "+nNew+" нови подобекта. Задай конфигурацията им и натисни „Преизчисли всички“.":""),6000);
   }
   drawMap(true);render();
@@ -4916,9 +4928,11 @@ function drawShapesMap(list,cb){
         g.font="bold "+Math.round(lw*11)+"px sans-serif";g.textAlign="center";g.textBaseline="middle";var tw=g.measureText(s.name).width+lw*10;
         g.fillStyle=s.col||"#ffb703";g.fillRect(cx-tw/2,cy-lw*9,tw,lw*18);g.fillStyle="#111";g.fillText(s.name,cx,cy)}
     });
+    aroadsCanvas(g,P,lw);
     cb(cv,!!r);
   });
 }
+function aroadsCanvas(g,P,lw){(S.aroads||[]).forEach(function(r){g.lineCap="round";g.lineJoin="round";g.strokeStyle="#5b4a2a";g.lineWidth=lw*5;g.beginPath();r.pts.forEach(function(q,i){var p=P(q);i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1])});g.stroke();g.strokeStyle="#d9b26f";g.lineWidth=lw*3.4;g.stroke()})}
 var rptSubs=null;
 function subsReport(h,data){
   /* заменя техническата част на текущия подобект с общ раздел + раздели за всеки подобект */
@@ -5059,6 +5073,23 @@ function collectSubs(done){
   next();
 }
 
+/* ---------- пътища за достъп (чертае потребителят) ---------- */
+var aroadLayer=null;
+function aroadLen(pts){var l=0;for(var i=1;i<pts.length;i++){var a=pts[i-1],b=pts[i],mLat=111194.9,mLng=mLat*Math.cos(a[0]*PI/180);l+=Math.hypot((b[0]-a[0])*mLat,(b[1]-a[1])*mLng)}return l}
+function aroadTotal(){var l=0;(S.aroads||[]).forEach(function(r){l+=aroadLen(r.pts)});return l}
+function drawARoads(){
+  if(aroadLayer){map.removeLayer(aroadLayer);aroadLayer=null}
+  if(!S.aroads||!S.aroads.length)return;aroadLayer=L.layerGroup().addTo(map);
+  S.aroads.forEach(function(r,i){
+    function wpx(){var z=map.getZoom(),mpp=156543.03*Math.cos(r.pts[0][0]*PI/180)/Math.pow(2,z);return Math.max(3,r.w/mpp)}
+    var bg=L.polyline(r.pts,{color:"#5b4a2a",weight:wpx()+2,opacity:.9,lineCap:"round",lineJoin:"round"}).addTo(aroadLayer);
+    var ln=L.polyline(r.pts,{color:"#d9b26f",weight:wpx(),opacity:.95,lineCap:"round",lineJoin:"round"}).addTo(aroadLayer);
+    map.on("zoomend",function(){bg.setStyle({weight:wpx()+2});ln.setStyle({weight:wpx()})});
+    var html='<b>Път за достъп '+(i+1)+'</b><br>'+nf(aroadLen(r.pts),0)+' m<br><label>Ширина (m) <input type="number" step="0.5" min="2" value="'+r.w+'" style="width:70px" id="arW"></label><br><button type="button" id="arDel">Изтрий</button>';
+    ln.bindPopup(html);ln.on("popupopen",function(){$("arW").onchange=function(){r.w=Math.max(2,parseFloat(this.value)||4);save();drawARoads();renderShapeList()};$("arDel").onclick=function(){S.aroads.splice(i,1);map.closePopup();save();drawARoads();renderShapeList()}});
+  });
+}
+setTimeout(drawARoads,300);
 function refreshYield(){
   setTimeout(renderHorizon,0);setModel();
   var prm=S.prm,loss=dcLossParam(),corr=1+prm.corr/100,ov=parseFloat(prm.yover),clip=1/Math.max(0.5,S.elec.ratio);lossInfo();
@@ -5701,6 +5732,11 @@ function build3D(){
   mesh.castShadow=true;mesh.receiveShadow=true;scene.add(mesh);
   if(hideA){var ch=scene.children;for(var ci=nA0;ci<ch.length;ci++)if(ci<nA1||ci>=nA2)ch[ci].visible=false}
   if(!roof)add3DOthers(scene,ctx,ox,oy,H,skip3,only3);
+  if(!roof&&S.aroads&&S.aroads.length){var ap=[];S.aroads.forEach(function(r){var P2=r.pts.map(function(q){return{x:(q[1]-ctx.lng0)*ctx.mLng,y:(q[0]-ctx.lat0)*ctx.mLat}});
+      for(var i2=1;i2<P2.length;i2++){var a2=P2[i2-1],b2=P2[i2],dx=b2.x-a2.x,dy=b2.y-a2.y,l2=Math.hypot(dx,dy)||1,nx=-dy/l2*r.w/2,ny=dx/l2*r.w/2,ha=H(a2.x,a2.y)+0.1,hb=H(b2.x,b2.y)+0.1;
+        var A1=[a2.x+nx-ox,ha,-(a2.y+ny-oy)],A2=[a2.x-nx-ox,ha,-(a2.y-ny-oy)],B1=[b2.x+nx-ox,hb,-(b2.y+ny-oy)],B2=[b2.x-nx-ox,hb,-(b2.y-ny-oy)];ap.push.apply(ap,A1.concat(A2,B2,A1,B2,B1))}});
+    var ag=new THREE.BufferGeometry();ag.setAttribute("position",new THREE.Float32BufferAttribute(ap,3));ag.computeVertexNormals();
+    var am=new THREE.Mesh(ag,new THREE.MeshStandardMaterial({color:0xc9a66b,roughness:1,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2}));am.receiveShadow=true;scene.add(am)}
   /* светлина */
   var hemi=new THREE.HemisphereLight(0xcfe3ff,0x4a5a3a,0.6);scene.add(hemi);
   var sun=new THREE.DirectionalLight(0xffffff,1.0);
@@ -6012,7 +6048,7 @@ $("kpi").onclick=function(){setTab("res")};
 kpiUpdate();$("kpi").classList.toggle("on",S.tab==="res");
 function shh(){var h=$("sidehead");if(h)document.documentElement.style.setProperty("--shh",(h.offsetHeight-2)+"px")}shh();window.addEventListener("resize",shh);
 function modeState(){
-  if(drawing){var k=drawKind==="zone"?"забранена зона":drawKind==="facet"?"скат":drawKind==="tpl"?"покрив по 4 ъгъла":"площ за строене";return{t:"Чертаеш "+k+" · "+draft.length+" т.",x:function(){cancelDraw()}}}
+  if(drawing){var k=drawKind==="zone"?"забранена зона":drawKind==="facet"?"скат":drawKind==="tpl"?"покрив по 4 ъгъла":drawKind==="aroad"?"път за достъп":"площ за строене";return{t:"Чертаеш "+k+" · "+draft.length+" т.",x:function(){cancelDraw()}}}
   if(pick!=null)return{t:"Посочи стрехата на ската",x:function(){cancelPick()}};
   if(parcelMode)return{t:"Избираш имоти от кадастъра",x:function(){setParcelMode(false)},lbl:"Готово"};
   if(tpAddMode)return{t:"Кликни, където да е новият ТП",x:function(){$("btnTpAdd").click()}};
@@ -6219,10 +6255,11 @@ function roadObstacles(ctx){
   (S.subs||[]).forEach(function(sb,i){if(i===S.subIdx||!sb.state)return;(sb.state.plots||[]).forEach(function(p){o.push(p.map(function(q){return{x:(q[1]-ctx.lng0)*ctx.mLng,y:(q[0]-ctx.lat0)*ctx.mLat}}))})});
   return o.map(function(r){return r.map(function(q){return q.x!=null?q:{x:q[0],y:q[1]}})});
 }
-function roadSplit(a,b,obst){
+function roadSplit(a,b,obst,inside){
   var L2=Math.hypot(b.x-a.x,b.y-a.y),n=Math.max(1,Math.ceil(L2/1.5)),out=[],st=null,prev=null;
   for(var k=0;k<=n;k++){var t=k/n,p={x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t},bad=false;
     for(var z=0;z<obst.length&&!bad;z++)if(pipXY(obst[z],p.x,p.y))bad=true;
+    if(!bad&&inside&&inside.length){var inn=false;for(var q2=0;q2<inside.length&&!inn;q2++)if(pipXY(inside[q2],p.x,p.y))inn=true;if(!inn)bad=true}
     if(!bad){if(!st)st=p;prev=p}else if(st){if(prev!==st)out.push([st,prev]);st=null}}
   if(st&&prev!==st)out.push([st,prev]);
   return out;
@@ -6320,7 +6357,7 @@ function infraPlot(ctx,pts,rects,o){
   roads.forEach(function(r){lenRoads+=r.len});
   if(perim)for(i=0;i<perim.length;i++){var a2=perim[i],b2=perim[(i+1)%perim.length];lenRoads+=Math.hypot(b2.x-a2.x,b2.y-a2.y)}
   var OB1=roadObstacles(ctx);
-  if(OB1.length){var nr1=[];lenRoads=0;roads.forEach(function(r){roadSplit(r.a,r.b,OB1).forEach(function(sg){var o2=Object.assign({},r,{a:sg[0],b:sg[1],len:Math.hypot(sg[1].x-sg[0].x,sg[1].y-sg[0].y)});lenRoads+=o2.len;nr1.push(o2)})});roads=nr1}
+  if(true){var nr1=[];lenRoads=0;roads.forEach(function(r){roadSplit(r.a,r.b,OB1,ctx.plots).forEach(function(sg){var o2=Object.assign({},r,{a:sg[0],b:sg[1],len:Math.hypot(sg[1].x-sg[0].x,sg[1].y-sg[0].y)});lenRoads+=o2.len;nr1.push(o2)})});roads=nr1}
   return{rects:rects,roads:roads,perim:perim,tps:tps,nTP:nTP,tpK:tpK,central:central,lenRoads:lenRoads,hw:hw};
 }
 function utilSS(){return S.sys==="utility"&&S.ss&&S.ss.on}
@@ -6477,7 +6514,7 @@ function buildInfra(ctx,rects,o){
     for(j=0;j<nodes.length;j++)if(!inT[j]){var dd=Math.hypot(nodes[j].x-nodes[bj].x,nodes[j].y-nodes[bj].y);if(dd<dist[j])dist[j]=dd}
   }
   /* пътищата не минават през забранени зони и през други подобекти */
-  if(OBST.length){var nr=[];lenRoads=0;roads.forEach(function(r){roadSplit(r.a,r.b,OBST).forEach(function(sg){var o2=Object.assign({},r,{a:sg[0],b:sg[1],len:dpt(sg[0],sg[1])});lenRoads+=o2.len;nr.push(o2)})});roads=nr}
+  if(true){var nr=[];lenRoads=0;roads.forEach(function(r){roadSplit(r.a,r.b,OBST,ctx.plots).forEach(function(sg){var o2=Object.assign({},r,{a:sg[0],b:sg[1],len:dpt(sg[0],sg[1])});lenRoads+=o2.len;nr.push(o2)})});roads=nr}
   return{ss:ssO,rects:keep,roads:roads,perims:perims,tps:tps,poi:poi,gates:gates,nTP:nTP,tpK:tpK,central:central,lenRoads:lenRoads,lenMV:tot*1.15};
 }
 var infraGroup=null;
@@ -6581,7 +6618,7 @@ function renderElec(){
   var f=!last.roof&&last.plan.infra;
   if(S.sys==="utility"&&f){
     tile("Трафопостове",nf(f.nTP)+" бр.",nf(f.tpK)+" kVA"+(f.central?" (в станцията)":""));
-    tile("Пътища",nf(f.lenRoads)+" m","периметър и вътрешни");
+    tile("Пътища",nf(f.lenRoads+aroadTotal())+" m","вътрешни"+(aroadTotal()?" + "+nf(aroadTotal())+" m за достъп":""));
     tile("СН кабел",nf(f.lenMV)+" m","ТП до ПС, по MST ×1,15");
     var area=last.ctx.area/10000;
     tile("Площ на MWp",kwp>0?nf(area/(kwp/1000),2)+" ха":"—","целият имот");
@@ -6677,7 +6714,7 @@ function recalcFin(){
   }
   if(!wpMode&&util&&f){
     items.push(["Трафопостове",f.nTP*f.tpK*F.tpEurKVA]);
-    items.push(["Пътища",f.lenRoads*F.roadEurM]);
+    items.push(["Пътища",(f.lenRoads+aroadTotal())*F.roadEurM]);
     items.push(["СН кабел",f.lenMV*F.mvEurM]);
     if(S.ss.on&&f.ss)items.push(["Подстанция "+S.ss.mv+"/"+S.ss.hv+" kV ("+f.ss.nTr+" × "+String(f.ss.mva).replace(".",",")+" MVA)",f.ss.nTr*f.ss.mva*F.ssEurMVA]);
   }
@@ -6958,6 +6995,7 @@ function rptMap(cb){
       (f.gates||[]).forEach(function(gg){var p3=P(LL(gg)),s3=lw*8;g.fillStyle="#39ff88";g.fillRect(p3[0]-s3*1.4,p3[1]-s3*.7,2.8*s3,1.4*s3);g.fillStyle="#062";g.fillText("Вход",p3[0],p3[1])});
       if(f.poi){var p2=P(LL(f.poi)),s2=lw*8;g.fillStyle="#ffd23d";g.fillRect(p2[0]-s2,p2[1]-s2*.7,2*s2,1.4*s2);g.fillStyle="#222";g.fillText("ПС",p2[0],p2[1])}
     }
+    aroadsCanvas(g,P,lw);
     cb(cv,!!r);
   });
 }
