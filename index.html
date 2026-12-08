@@ -1118,7 +1118,7 @@ table.rt td:first-child{width:38%;color:#445}
     <div id="sidehead"><div id="grip" role="button" aria-label="Размер на панела"></div><b>PV Планер</b><span><button id="btnTheme" type="button" title="Светла / тъмна тема" aria-label="Смени темата">☀</button> <button id="btnFull2" type="button" title="Цял екран">⛶ Цял екран</button> <button id="btnHide" type="button">Скрий ›</button></span><div id="sumline"></div></div>
 
     <div id="tabbar">
-      <div id="subbar"><select id="subSel" aria-label="Подобект"></select><select id="subKind" title="Вид на подобекта"><option value="fixed">Фиксирана, юг</option><option value="ew">Изток–запад</option><option value="track">Тракер</option><option value="bess">BESS</option><option value="empty">Празно</option><option value="roof" hidden>Покрив</option></select><button type="button" id="subAdd" title="Нов подобект с отделна конфигурация">+ Подобект</button><button type="button" id="subRen" title="Преименувай">✎</button><button type="button" id="subDel" title="Изтрий подобекта">×</button></div>
+      <div id="subbar"><select id="subSel" aria-label="Подобект"></select><select id="subKind" title="Вид на подобекта"><option value="fixed">Фиксирана, юг</option><option value="ew">Изток–запад</option><option value="track">Тракер</option><option value="bess">BESS</option><option value="empty">Празно</option><option value="roof" hidden>Покрив</option></select><button type="button" id="subAdd" title="Нов подобект с отделна конфигурация">+ Подобект</button><button type="button" id="subFit" title="Покажи подобекта на картата">⌖</button><button type="button" id="subRen" title="Преименувай">✎</button><button type="button" id="subDel" title="Изтрий подобекта">×</button></div>
       <div id="calcbar" hidden><span id="calcMsg"></span><button type="button" id="calcGo">Изчисли</button><button type="button" id="calcTgl"></button></div>
       <button type="button" id="kpi" title="Към пълните резултати"><span id="kpiTxt">Начертай терен, за да видиш резултата</span><i>›</i></button>
       <div id="tabs">
@@ -4438,7 +4438,7 @@ function impForm(){
 }
 
 /* ---------- подобекти: различни конфигурации в един проект ---------- */
-var SUBK=["plots","plotInfo","zones","facets","prm","sel","elec","roads","terr","ss","tpPos","tpExtra","gatePos","poi","loss","noPV","bessOn","bGate","bTarget","bP","bE","bBorder","bToSS","ssPos"],SUBOPT=["noPV","bessOn","bGate","bTarget","bP","bE","bBorder","bToSS","ssPos"];
+var SUBK=["plots","plotInfo","zones","facets","prm","sel","elec","roads","terr","ss","tpPos","tpExtra","gatePos","poi","loss","noPV","bessOn","bGate","bTarget","bP","bE","bBorder","bToSS","ssPos","ssMan"],SUBOPT=["noPV","bessOn","bGate","bTarget","bP","bE","bBorder","bToSS","ssPos","ssMan"];
 function subSnap(){var o={};SUBK.forEach(function(k){if(S[k]!==undefined)o[k]=JSON.parse(JSON.stringify(S[k]))});return o}
 function subLoad(st){SUBK.forEach(function(k){if(st[k]!==undefined)S[k]=JSON.parse(JSON.stringify(st[k]));else if(SUBOPT.indexOf(k)>=0)delete S[k]});if(typeof infraUI==="function")infraUI();try{renderShapeList()}catch(e){}}
 function subUI(){
@@ -4738,14 +4738,25 @@ function setKind(v){
 }
 function ssSubIdx(){if(S.ss.on)return S.subIdx||0;var r=-1;(S.subs||[]).forEach(function(sb,i){if(i!==S.subIdx&&sb.state&&sb.state.ss&&sb.state.ss.on)r=i});return r}
 function setSSsub(i){
+  if(i===-2){
+    /* подстанция на отделно място – собствен подобект без площ */
+    if(!S.subs||!S.subs.length){S.subs=[{name:"Подобект 1",state:subSnap()}];S.subIdx=0}
+    subStore();S.subs[S.subIdx].state=subSnap();
+    var k0=-1;S.subs.forEach(function(sb,k){if(sb.ssOnly)k0=k});
+    if(k0<0){var st=JSON.parse(JSON.stringify(subSnap()));Object.assign(st,{plots:[],plotInfo:[],zones:[],facets:[],tpPos:[],tpExtra:[],gatePos:[],poi:null,noPV:true,bessOn:false});
+      st.ss=Object.assign({},st.ss,{on:true});var c=map.getCenter();st.ssPos=[c.lat,c.lng];
+      S.subs.push({name:"Подстанция",state:st,ssOnly:true});k0=S.subs.length-1}
+    S.subs.forEach(function(sb,k){if(sb.state&&sb.state.ss){var on=k===k0;if(sb.state.ss.on!==on){sb.state.ss.on=on;if(sb.res)sb.res.t=0}}});
+    S.ss.on=k0===S.subIdx;save();subSwitch(k0);ssSelUI();
+    toast("Подстанцията е на отделно място. Влачи етикета „ПС“ където трябва – може и извън парцелите.",6000);return}
   if(!S.subs||!S.subs.length){S.ss.on=i>=0;save();schedule(true);return}
-  S.subs.forEach(function(sb,k){if(k===S.subIdx)return;if(sb.state&&sb.state.ss){var on=k===i;if(sb.state.ss.on!==on){sb.state.ss.on=on;delete sb.res}}});
+  S.subs.forEach(function(sb,k){if(k===S.subIdx)return;if(sb.state&&sb.state.ss){var on=k===i;if(sb.state.ss.on!==on){sb.state.ss.on=on;if(sb.res)sb.res.t=0}}});
   S.ss.on=i===S.subIdx;save();calcForce=true;try{schedule(true)}finally{calcForce=false}ssSelUI();
   toast(i<0?"Без собствена подстанция.":"Подстанцията е в „"+S.subs[i].name+"“. В другите подобекти е изключена.",4000);
 }
 function ssSelUI(){
-  var names=(S.subs&&S.subs.length?S.subs:[{name:"Обект"}]).map(function(sb){return sb.name}),cur=ssSubIdx();
-  Array.prototype.forEach.call(document.querySelectorAll(".ssSel"),function(sel){sel.innerHTML='<option value="-1">Без собствена ПС</option>'+names.map(function(n,i){return'<option value="'+i+'">'+esc(n)+'</option>'}).join("");sel.value=cur;sel.onchange=function(){setSSsub(+this.value)}});
+  var names=(S.subs&&S.subs.length?S.subs:[{name:"Обект"}]).map(function(sb){return sb.name}),cur=ssSubIdx(),hasOnly=(S.subs||[]).some(function(sb){return sb.ssOnly});
+  Array.prototype.forEach.call(document.querySelectorAll(".ssSel"),function(sel){sel.innerHTML='<option value="-1">Без собствена ПС</option>'+names.map(function(n,i){return'<option value="'+i+'">'+esc(n)+(S.subs&&S.subs[i]&&S.subs[i].ssOnly?" (отделно място)":"")+'</option>'}).join("")+(hasOnly?'':'<option value="-2">На отделно място (без площ) …</option>');sel.value=cur;sel.onchange=function(){setSSsub(+this.value)}});
 }
 /* ---------- таб BESS ---------- */
 var tplCur=0;
@@ -4832,7 +4843,7 @@ function calcInfra(final){
   function rect(ctr,x,y,w,h,ang){var a=ang*PI/180,cs=Math.cos(a),sn=Math.sin(a);return[[x,y],[x+w,y],[x+w,y+h],[x,y+h]].map(function(d){var u=d[0]*cs+d[1]*sn,v=-d[0]*sn+d[1]*cs;return[ctr[0]+v/mLat,ctr[1]+u/mLng]})}
   var out=0,info=[];
   if(S.ss.on){
-    if(S.plots.length&&S.ssPos&&!inPlots(S.ssPos))S.ssPos=null;
+    if(S.plots.length&&S.ssPos&&!S.ssMan&&!inPlots(S.ssPos))S.ssPos=null;
     if(!S.ssPos&&S.plots.length){
       var sw0=(+S.ss.w||SSI_DEF.w)/2+5,sl0=(+S.ss.l||SSI_DEF.l)/2+5,best=null,bd=1e18,la0=1e9,la1=-1e9,ln0=1e9,ln1=-1e9;
       S.plots.forEach(function(p){p.forEach(function(q){la0=Math.min(la0,q[0]);la1=Math.max(la1,q[0]);ln0=Math.min(ln0,q[1]);ln1=Math.max(ln1,q[1])})});
@@ -4851,9 +4862,9 @@ function calcInfra(final){
     sr.forEach(function(q){if(!inPlots(q))out++});
     L.polygon(sr,{color:"#ef4444",weight:2,fillColor:"#ef4444",fillOpacity:.25,interactive:false}).addTo(infraOnly);I3.push({r:sr,k:"ss",c:"#b9b6ae"});
     var sm=L.marker(S.ssPos,{draggable:true,icon:L.divIcon({className:"poim",html:"ПС "+S.ss.mv+"/"+S.ss.hv,iconSize:[70,22],iconAnchor:[35,11]})}).addTo(infraOnly);
-    sm.on("dragend",function(){var p=sm.getLatLng();S.ssPos=[p.lat,p.lng];save();calcInfra(true)});
+    sm.on("dragend",function(){var p=sm.getLatLng();S.ssPos=[p.lat,p.lng];S.ssMan=true;save();calcInfra(true)});
     info.push("ПС "+S.ss.mv+"/"+S.ss.hv+" kV: "+nf(M.n)+" × "+nf(M.mva)+" MVA"+(M.auto?" (авто – за "+nf(M.need,1)+" MW от PV и BESS)":"")+" · "+nf(w,0)+" × "+nf(l,0)+" m");
-    if(out)info.push("⚠ Подстанцията е извън площта или в забранена зона – влачи етикета „ПС“.");
+    if(out&&S.plots.length)info.push(S.ssMan?"Подстанцията е извън площите на подобекта (по твой избор).":"⚠ Подстанцията е извън площта или в забранена зона – влачи етикета „ПС“.");
   }
   if(!S.bessOn&&!S.ss.on)info.push("Празен подобект – само площ. Избери „Подстанция в подобект“, ако ПС е тук.");
   var html=info.map(function(t){return"<div>"+esc(t)+"</div>"}).join("");
@@ -4907,7 +4918,7 @@ function subShapes(){
   return o;
 }
 function drawShapesMap(list,cb){
-  var all=[];list.forEach(function(s){s.plots.forEach(function(p){all=all.concat(p)})});
+  var all=[];list.forEach(function(s){s.plots.forEach(function(p){all=all.concat(p)});s.polys.forEach(function(p){if(p.c==="#b9b6ae"||p.c==="#ef4444")all=all.concat(p.r)})});
   if(!all.length){cb(null,false);return}
   var la=0,ln=0;all.forEach(function(q){la+=q[0];ln+=q[1]});la/=all.length;ln/=all.length;
   var mLat=111194.9,mLng=mLat*Math.cos(la*PI/180),ctx={lat0:la,lng0:ln,mLat:mLat,mLng:mLng};
@@ -4968,7 +4979,8 @@ function getLast(){return last}
 function anchor3D(){if(getLast()&&!S.noPV)return S.subIdx||0;var r=-1;Object.keys(SUB3).forEach(function(k){if(r<0&&SUB3[k]&&SUB3[k].plan)r=+k});return r}
 function others3DPts(ctx,skip,only){var o=[];if((!S.subs||S.subs.length<2)&&skip!==-1)return o;
   Object.keys(SUB3).forEach(function(k){if(+k===skip||!SUB3[k]||(only&&only.indexOf(+k)<0))return;var pl=SUB3[k].plan?SUB3[k].ctx.plots.map(function(p){return p.map(function(q){return[SUB3[k].ctx.lat0+q.y/SUB3[k].ctx.mLat,SUB3[k].ctx.lng0+q.x/SUB3[k].ctx.mLng]})}):SUB3[k].plots;
-    (pl||[]).forEach(function(p){p.forEach(function(q){o.push({x:(q[1]-ctx.lng0)*ctx.mLng,y:(q[0]-ctx.lat0)*ctx.mLat})})})});return o}
+    (pl||[]).forEach(function(p){p.forEach(function(q){o.push({x:(q[1]-ctx.lng0)*ctx.mLng,y:(q[0]-ctx.lat0)*ctx.mLat})})});
+    (SUB3[k].shapes||[]).forEach(function(sh){if(sh.r&&sh.k==="ss")sh.r.forEach(function(q){o.push({x:(q[1]-ctx.lng0)*ctx.mLng,y:(q[0]-ctx.lat0)*ctx.mLat})})})});return o}
 function add3DOthers(scene,ctx,ox,oy,H,skip,only){
   if((!S.subs||S.subs.length<2)&&skip!==-1)return 0;
   function XY(ll){return{x:(ll[1]-ctx.lng0)*ctx.mLng,y:(ll[0]-ctx.lat0)*ctx.mLat}}
@@ -5090,6 +5102,16 @@ function drawARoads(){
   });
 }
 setTimeout(drawARoads,300);
+/* картата се нагласява така, че текущият подобект да се събира */
+function subFit(){
+  var b=L.latLngBounds([]);S.plots.forEach(function(p){p.forEach(function(q){b.extend(q)})});
+  if(S.noPV&&infraOnly)infraOnly.eachLayer(function(l){if(l.getBounds)b.extend(l.getBounds())});
+  if(!b.isValid()&&infraOnly)infraOnly.eachLayer(function(l){if(l.getBounds)b.extend(l.getBounds());else if(l.getLatLng)b.extend(l.getLatLng())});
+  if(!b.isValid()){toast("Подобектът няма площ на картата.",3000);return}
+  var side=$("side"),mob=innerWidth<=760,r=side&&!mob&&side.getBoundingClientRect().width>0?side.getBoundingClientRect().width+30:30;
+  if(b.getNorthEast().equals(b.getSouthWest()))map.setView(b.getCenter(),Math.max(map.getZoom(),17));
+  else map.fitBounds(b,mob?{paddingTopLeft:[20,70],paddingBottomRight:[20,innerHeight*0.5],maxZoom:19}:{paddingTopLeft:[40,90],paddingBottomRight:[r,40],maxZoom:19});
+}
 function refreshYield(){
   setTimeout(renderHorizon,0);setModel();
   var prm=S.prm,loss=dcLossParam(),corr=1+prm.corr/100,ov=parseFloat(prm.yover),clip=1/Math.max(0.5,S.elec.ratio);lossInfo();
@@ -5452,7 +5474,7 @@ function loadSatellite(ctx,ox,oy,half,done){
 /* преди 3D: изчислява подобектите, които още нямат данни в тази сесия */
 function ensure3D(cb){
   if(!S.subs||S.subs.length<2){cb();return}
-  var need=[];S.subs.forEach(function(sb,i){if(!SUB3[i]&&(sb.state&&(sb.state.plots||[]).length))need.push(i)});
+  var need=[];S.subs.forEach(function(sb,i){if(!SUB3[i]&&sb.state&&((sb.state.plots||[]).length||(sb.state.ss&&sb.state.ss.on)))need.push(i)});
   if(!need.length){cb();return}
   var start=S.subIdx,k=0;rptT0=Date.now();rptPlan={done:0,total:need.length+1};calcForce=true;
   function next(){
@@ -5465,7 +5487,7 @@ function ensure3D(cb){
   next();
 }
 function open3D(){
-  if(!open3D.ok&&S.subs&&S.subs.length>1&&(!$("v3all")||$("v3all").checked)){var miss=S.subs.some(function(sb,i){return!SUB3[i]&&sb.state&&(sb.state.plots||[]).length});
+  if(!open3D.ok&&S.subs&&S.subs.length>1&&(!$("v3all")||$("v3all").checked)){var miss=S.subs.some(function(sb,i){return!SUB3[i]&&sb.state&&((sb.state.plots||[]).length||(sb.state.ss&&sb.state.ss.on))});
     if(miss){ensure3D(function(){open3D.ok=true;try{open3D()}finally{open3D.ok=false}});return}}
   L3=null;
   if(!last||S.noPV){var k=anchor3D();
@@ -6067,7 +6089,8 @@ $("modeX").onclick=function(){if(modeCur)modeCur.x()};
 $("btnFull2").onclick=function(){$("btnFull").click()};$("btnXlsx").onclick=exportXlsx;
 $("btnReas").onclick=subReassign;
 $("calcGo").onclick=calcNow;$("calcTgl").onclick=function(){S.calcPause=!S.calcPause;S.calcAsked=true;save();if(!S.calcPause&&calcStale)calcNow();calcBar()};
-$("subKind").onchange=function(){setKind(this.value)};setTimeout(infraUI,250);
+$("subKind").onchange=function(){setKind(this.value)};
+$("subFit").onclick=subFit;setTimeout(infraUI,250);
 $("subSel").onchange=function(){subSwitch(+this.value)};$("subAdd").onclick=subAdd;$("subAll").onclick=subRecalcAll;
 $("subRen").onclick=function(){var sb=S.subs&&S.subs[S.subIdx];if(!sb)return;var n=prompt("Име на подобекта",sb.name);if(n&&n.trim()){sb.name=n.trim().slice(0,60);save();subUI()}};
 $("subDel").onclick=function(){if(!S.subs||S.subs.length<2)return;var sb=S.subs[S.subIdx];if(!confirm("Да изтрия ли подобект „"+sb.name+"“?"))return;S.subs.splice(S.subIdx,1);SUB3={};RPTC={};S.subIdx=0;subLoad(S.subs[0].state);if(S.subs.length===1){S.subs[0].state=subSnap()}writePrm();buildForms();renderLib();renderPoly();renderFacetUI();save();schedule(true);subUI()};
