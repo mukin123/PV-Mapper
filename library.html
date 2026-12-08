@@ -36,6 +36,7 @@ tr:hover td{background:rgba(39,230,255,.06)}
 .err{color:var(--bad)}
 .drop{border:2px dashed var(--line);border-radius:12px;padding:16px;text-align:center;color:var(--muted)}
 .drop.over{border-color:var(--accent);color:var(--accent)}
+.sug{font-style:italic;color:#7c8aa0!important}
 </style>
 <script>try{var _u=JSON.parse(localStorage.getItem("pvplaner.v2")||"{}").ui;if(_u&&_u.theme==="light")document.documentElement.className="light"}catch(e){}</script>
 </head>
@@ -292,9 +293,30 @@ function openForm(it){
       return(ren?delSrv(TYPE,old0).then(function(){DATA[TYPE]=(DATA[TYPE]||[]).filter(function(y){return y!==old0})}):Promise.resolve()).then(function(){return j})})
     .then(function(j){if(!EDIT_NOUSE)use(TYPE,j.item);EDIT_NOUSE=false;m.hidden=true;EDIT=null;addLocal(TYPE,j.item);load()}).catch(function(e){var fk=(/bad field: (\w+)/.exec(e.message)||[])[1],fl=fk&&(FORMS[TYPE]||[]).filter(function(f){return f[0]===fk})[0];if(fl){$("mMsg").innerHTML='<span class="err">Невалидна стойност в поле „'+esc(fl[1])+'“.</span>';return}
       $("mMsg").innerHTML='<span class="err">Грешка: '+esc(e.message)+'. Провери задължителните полета: '+{pan:"модел, мощност и размери",ond:"модел и мощност AC",tbl:"име, панели по височина и по дължина",tr:"модел и kVA"}[TYPE]+'.</span>'})};
+  sugInit();
   var bs=$("mSave");if(bs&&it){bs.textContent="Запази промените и използвай";var so=document.createElement("button");so.type="button";so.textContent="Само запази";so.onclick=function(){EDIT_NOUSE=true;bs.onclick()};bs.parentNode.insertBefore(so,bs.nextSibling)}
 }
 var EDIT_NOUSE=false;
+/* празни полета за загуби и коефициенти: системата предлага типични стойности (в курсив), докато не ги смениш */
+function sugVals(t,o){
+  var r={};
+  if(t==="tr"&&+o.kva>0){var k=+o.kva,ref=(BUILT.tr||[]).slice().sort(function(a,b){return Math.abs(Math.log(a.kva/k))-Math.abs(Math.log(b.kva/k))})[0];
+    if(ref){var f=Math.pow(k/ref.kva,0.75);r.p0=Math.round(ref.p0*f*100)/100;r.pk=Math.round(ref.pk*f*10)/10;r.uk=k>6300?8:ref.uk}}
+  if(t==="ond"&&+o.kw>0)r.eff=+o.kw>=1000?98.8:98.5;
+  if(t==="pan"){r.muPmp=-0.35;r.muVoc=-0.27;r.muIsc=0.048}
+  if(t==="pcs"||t==="bat"){r.sF=r.sF;}
+  return r;
+}
+function sugInit(){
+  var box=$("mf");if(!box)return;
+  var note=document.createElement("p");note.className="note";note.id="sugNote";note.hidden=true;note.textContent="Стойностите в курсив са предложени от системата (типични за мощността). Провери ги или ги смени.";box.parentNode.insertBefore(note,box.nextSibling);
+  function run(){var o=readForm("mf"),v=sugVals(TYPE,o),any=false;
+    Object.keys(v).forEach(function(k){var e=box.querySelector('[data-k="'+k+'"]');if(!e||v[k]==null)return;
+      if((e.value===""&&e.dataset.sug!=="0")||e.dataset.sug==="1"){e.value=v[k];e.dataset.sug="1";e.classList.add("sug");any=true}});
+    note.hidden=!any&&!box.querySelector(".sug")}
+  Array.prototype.forEach.call(box.querySelectorAll("[data-k]"),function(e){e.addEventListener("input",function(){if(e.dataset.sug==="1"){e.dataset.sug="0";e.classList.remove("sug")}run()})});
+  run();
+}
 setType(TYPE);load();
 })();
 </script>
