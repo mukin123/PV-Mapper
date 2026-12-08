@@ -967,10 +967,10 @@ html.light #tabbar{box-shadow:0 4px 12px rgba(0,0,0,.08)}
 #lossv{position:fixed;inset:0;z-index:5000;background:var(--panel-solid);color:var(--ink);overflow:auto}
 #lossv .rbar{position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;padding:10px 20px;background:#162033;color:#fff;z-index:2}
 #lossBody{max-width:900px;margin:0 auto;padding:18px}
-#lossv.side{inset:0 auto 0 0;width:min(470px,100vw);box-shadow:6px 0 30px rgba(0,0,0,.45)}
+#lossv.side{inset:0 auto 0 0;width:min(580px,100vw);box-shadow:6px 0 30px rgba(0,0,0,.45)}
 #lossv.side #lossBody{padding:12px 14px}#lossv.side .rbar{padding:10px 14px}
 #iaTblW{max-height:calc(100vh - 300px);overflow:auto}
-#iaTbl tr[data-i]{cursor:pointer}#iaTbl tr.on td{background:rgba(34,211,238,.14)}#iaTbl select{max-width:150px}
+#iaTbl tr[data-i]{cursor:pointer}#iaTbl tr.on td{background:rgba(34,211,238,.14)}#iaTbl select{width:100%;min-width:150px;max-width:none}#iaTbl td:last-child{width:165px}#iaTbl .iaNm{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word;font-size:13px}#iaTbl td:nth-child(4){white-space:nowrap}
 .iaNum{display:inline-block;color:#000;font:700 12px sans-serif;border-radius:10px;padding:1px 7px;border:2px solid transparent;white-space:nowrap}.iaNum.on{border-color:#fff;transform:scale(1.25)}
 @media(max-width:760px){#lossv.side{inset:auto 0 0 0;top:48vh;width:100%;box-shadow:0 -6px 30px rgba(0,0,0,.45)}#iaTblW{max-height:calc(52vh - 260px);min-height:120px}}
 .ltree{font-size:12.5px}.ltree .lh{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line);font-weight:600}
@@ -4313,7 +4313,7 @@ function impAdd(polys,src){
 }
 /* разпределяне на импортирани площи по подобекти */
 var impPrev=null;
-function iaPad(){var m=innerWidth<=760,sb=document.querySelector("#side");var r=sb&&!m?Math.max(40,innerWidth-sb.getBoundingClientRect().left+20):40;return m?{paddingTopLeft:[30,80],paddingBottomRight:[30,innerHeight*0.55]}:{paddingTopLeft:[Math.min(490,innerWidth/2),60],paddingBottomRight:[r,40]}}
+function iaPad(){var m=innerWidth<=760,sb=document.querySelector("#side");var r=sb&&!m?Math.max(40,innerWidth-sb.getBoundingClientRect().left+20):40;return m?{paddingTopLeft:[30,80],paddingBottomRight:[30,innerHeight*0.55]}:{paddingTopLeft:[Math.min(600,innerWidth/2),60],paddingBottomRight:[r,40]}}
 function subReassign(){
   if(!S.subs||!S.subs.length){S.subs=[{name:"Подобект 1",state:subSnap()}];S.subIdx=0}
   S.subs[S.subIdx].state=subSnap();
@@ -4355,7 +4355,7 @@ function impAssign(polys,src,reas){
       '<button type="button" id="iaDelC" title="Отметнатите площи ще бъдат изтрити">'+(reas?"Изтрий отметнатите":"Пропусни отметнатите")+'</button><button type="button" id="iaZonC" title="Отметнатите площи стават забранени зони">Отметнатите → забранени зони</button>'+
       '<button type="button" id="iaMerge"'+(nc<2?" disabled":"")+' title="Обедини отметнатите площи в една">Слей отметнатите'+(nc?" ("+nc+")":"")+'</button></div>'+
       '<div id="iaTblW"><table class="tbl" id="iaTbl" style="width:100%"><tr><th></th><th>#</th><th>Име</th><th>ха</th><th>Подобект</th></tr>'+
-      polys.map(function(p,i){return'<tr data-i="'+i+'"><td><input type="checkbox" class="iaChk" data-i="'+i+'"'+(chk[i]?" checked":"")+'></td><td><span class="iaNum" style="background:'+col(V[i])+'">'+(i+1)+'</span></td><td>'+esc(p.nm)+(p.grp?'<br><span class="note">'+esc(p.grp)+'</span>':'')+'</td><td>'+nf(areaLL(p)/1e4,2)+'</td><td><select data-i="'+i+'" class="iaSel">'+opts()+'</select></td></tr>'}).join("")+'</table></div>'+
+      polys.map(function(p,i){return'<tr data-i="'+i+'"><td><input type="checkbox" class="iaChk" data-i="'+i+'"'+(chk[i]?" checked":"")+'></td><td><span class="iaNum" style="background:'+col(V[i])+'">'+(i+1)+'</span></td><td>'+'<span class="iaNm" title="'+esc(p.nm)+'">'+esc(p.nm)+'</span>'+(p.grp?'<span class="note">'+esc(p.grp)+'</span>':'')+'</td><td>'+nf(areaLL(p)/1e4,2)+'</td><td><select data-i="'+i+'" class="iaSel">'+opts()+'</select></td></tr>'}).join("")+'</table></div>'+
       '<label style="display:block;margin-top:8px">Имена на новите подобекти<select id="iaNm"><option value="g">'+(reas?"по име на площта":"по папка / име на площта")+'</option><option value="n">Подобект 2, 3, …</option></select></label>'+
       '<div class="row" style="margin-top:8px"><button type="button" class="primary" id="iaGo">'+(reas?"Приложи":"Добави")+'</button><button type="button" id="iaX">Отказ</button></div>';
     var nm=$("iaNm")?$("iaNm").value:"g";
