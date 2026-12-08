@@ -5955,6 +5955,7 @@ var SPEC_INV=[
 ];
 var SPEC_ROAD=[
   {p:"roads.perim",t:"check",l:"Периметърен път",full:true},
+  {p:"roads.narrow",adv:1,t:"select",l:"Тесни масиви (по-тесни от 1,5 × разстоянието между пътищата)",full:true,o:[["edge","Път и ТП покрай оградата"],["mid","Път през средата"]]},
   {p:"roads.width",adv:1,l:"Ширина на пътя (m)",min:2},
   {p:"roads.spacing",l:"Вътрешни пътища през (m), 0 = без",min:0},
   {p:"roads.ang",l:"Завъртане на вътрешните пътища (°)",step:1},
@@ -6348,7 +6349,14 @@ function infraPlot(ctx,pts,rects,o){
   var mnU=1e18,mxU=-1e18,ROT=R.rot||{},DEL=R.del||{};
   pts.forEach(function(p){var u=p.x*rc+p.y*rs;if(u<mnU)mnU=u;if(u>mxU)mxU=u});
   var roads=[],us=[];
-  if(R.spacing>0){
+  /* тесен и дълъг масив: един път покрай оградата (от страната към ПС/центъра), без да се разцепва масивът */
+  var narrow=R.spacing>0&&(mxU-mnU)<1.5*R.spacing&&R.narrow!=="mid";
+  if(narrow){
+    var refP=o.poiXY||o.axC||{x:0,y:0},uRef=refP.x*rc+refP.y*rs,offE=(prm.margin||0)+R.width/2+0.5;
+    var keyE=o.pi+"_0",uE=(Math.abs(uRef-mnU)<=Math.abs(uRef-mxU)?mnU+offE:mxU-offE)+(R.manual[keyE]||0);
+    if(!DEL[keyE]){us.push(uE);clipLineU(offsetPoly(pts,0.01)||pts,rc,rs,uE).forEach(function(sg){roads.push({k:0,pi:o.pi,mnU:mnU,u:uE,rc:rc,rs:rs,rot:0,edge:true,a:xyR(uE,sg[0]),b:xyR(uE,sg[1]),len:sg[1]-sg[0],vm:(sg[0]+sg[1])/2})})}
+  }
+  if(R.spacing>0&&!narrow){
     for(var k=1;mnU+R.spacing*k<mxU-R.spacing*0.35;k++){
       var key=o.pi+"_"+(k-1),u=mnU+R.spacing*k+(R.manual[key]||0);
       if(DEL[key])continue;
@@ -6462,7 +6470,8 @@ function buildInfra(ctx,rects,o){
   ctx.plots.forEach(function(pts,pi){
     var rs=rects.filter(function(r){return(r[2]||0)===pi});
     if(!rs.length)return;
-    var f=infraPlot(ctx,pts,rs,Object.assign({},o,{pi:pi,tpBase:tps.length,axC:axC}));
+    var poiXY=S.poi?{x:(S.poi[1]-ctx.lng0)*ctx.mLng,y:(S.poi[0]-ctx.lat0)*ctx.mLat}:null;
+    var f=infraPlot(ctx,pts,rs,Object.assign({},o,{pi:pi,tpBase:tps.length,axC:axC,poiXY:poiXY}));
     f.rects.forEach(function(r){keep.push(r)});
     f.roads.forEach(function(r){r.pi=pi;roads.push(r)});
     if(f.perim){perims.push(f.perim);perimPi.push(pi)}
