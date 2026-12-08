@@ -5115,6 +5115,16 @@ function subFit(){
   else map.fitBounds(b,mob?{paddingTopLeft:[20,70],paddingBottomRight:[20,innerHeight*0.5],maxZoom:19}:{paddingTopLeft:[40,90],paddingBottomRight:[r,40],maxZoom:19});
 }
 /* ---------- смесени трафопостове: до 3 вида, най-големите първо, допълване с по-малки ---------- */
+/* в падащите менюта за ТП влизат и мощностите от библиотеката (избраната смес) */
+function tpOpts(){
+  SPEC_TP.forEach(function(f){if(["elec.tpKVA","elec.tp2","elec.tp3"].indexOf(f.p)<0)return;
+    var have={};f.o.forEach(function(o){have[+o[0]]=1});
+    var add=[];(S.elec.trMix||[]).concat(S.elec.tr?[S.elec.tr]:[]).forEach(function(x){if(x&&+x.kva>0&&!have[+x.kva]){have[+x.kva]=1;add.push([+x.kva,nf(+x.kva)+" – "+x.model])}});
+    var v=+(f.p==="elec.tpKVA"?S.elec.tpKVA:S.elec[f.p.slice(5)]);if(v>0&&!have[v])add.push([v,nf(v)]);
+    if(add.length){f.o=f.o.concat(add).sort(function(a,b){return(+a[0])-(+b[0])})}
+    f.o=f.o.map(function(o){var lib=(S.elec.trMix||[]).filter(function(x){return+x.kva===+o[0]})[0]||(S.elec.tr&&+S.elec.tr.kva===+o[0]?S.elec.tr:null);return lib&&String(o[1]).indexOf("–")<0?[o[0],nf(+o[0])+" – "+lib.model]:o});
+  });
+}
 function tpTypes(){
   var L=[+S.elec.tpKVA||2500];[S.elec.tp2,S.elec.tp3].forEach(function(v){v=+v;if(v>0&&L.indexOf(v)<0)L.push(v)});
   return L.sort(function(a,b){return b-a});
@@ -5125,7 +5135,7 @@ function tpUnits(acKW){
   if(rem>1e-6){var asc=T.slice().sort(function(a,b){return a-b}),pick=asc.filter(function(k){return k>=rem-1e-6})[0]||T[0];u.push(pick)}
   return u.length?u:[T[0]];
 }
-function tpTr(kva){var t=S.elec.tr&&+S.elec.tr.kva===+kva?S.elec.tr:null,d=trDefault(kva);return{kva:kva,p0:t&&+t.p0>0?+t.p0:d.p0,pk:t&&+t.pk>0?+t.pk:d.pk,model:t?t.model:"примерни стойности"}}
+function tpTr(kva){var t=(S.elec.trMix||[]).filter(function(x){return+x.kva===+kva})[0]||(S.elec.tr&&+S.elec.tr.kva===+kva?S.elec.tr:null),d=trDefault(kva);return{kva:kva,p0:t&&+t.p0>0?+t.p0:d.p0,pk:t&&+t.pk>0?+t.pk:d.pk,model:t?t.model:"примерни стойности"}}
 function tpMixTxt(f){if(!f)return"";var u=f.tpUnits||[];if(!u.length)return nf(f.nTP)+" × "+nf(f.tpK)+" kVA";var c={};u.forEach(function(k){c[k]=(c[k]||0)+1});
   return Object.keys(c).sort(function(a,b){return b-a}).map(function(k){return nf(c[k])+" × "+nf(+k)+" kVA"}).join(" + ")}
 function refreshYield(){
@@ -6052,7 +6062,7 @@ function buildMonths(){
   });
 }
 function buildForms(){
-  buildForm("fSrc",SPEC_SRC);buildForm("fSS",SPEC_SS);buildForm("fTerr",SPEC_TERR);buildForm("fInv",SPEC_INV);buildForm("fStr",SPEC_STR);buildForm("fRoad",SPEC_ROAD);buildForm("fTp",SPEC_TP);buildForm("fCons",SPEC_CONS);buildForm("fSell",SPEC_SELL);
+  tpOpts();buildForm("fSrc",SPEC_SRC);buildForm("fSS",SPEC_SS);buildForm("fTerr",SPEC_TERR);buildForm("fInv",SPEC_INV);buildForm("fStr",SPEC_STR);buildForm("fRoad",SPEC_ROAD);buildForm("fTp",SPEC_TP);buildForm("fCons",SPEC_CONS);buildForm("fSell",SPEC_SELL);
   buildForm("fBat",SPEC_BAT);buildForm("fFin",SPEC_FIN);buildMonths();renderInvInfo();applyVis();
 }
 setTimeout(function(){if(S.terr.view)setTerrView()},800);
@@ -6211,9 +6221,17 @@ function libMsg(m){
     if(it.tilt!=null){if(P.mode==="ew")P.tiltE=+it.tilt;else if(P.mode==="fixed")P.tiltF=+it.tilt}
     P.tbl=it.model||"";writePrm();renderPoly();toast("Избрана маса: "+P.tbl,3000);
   }else if(m.type==="bat"||m.type==="pcs"){bessLib(m.type,it);return
+  }else if(m.type==="trmix"&&m.items&&m.items.length){
+    var MX=m.items.map(function(x){return{model:((x.man?x.man+" ":"")+x.model).trim(),kva:+x.kva,hv:+x.hv||null,lv:+x.lv||null,p0:+x.p0||0,pk:+x.pk||0,uk:+x.uk||6,w:+x.w||0,l:+x.l||0}}).filter(function(x){return x.kva>0}).sort(function(a,b){return b.kva-a.kva}).slice(0,3);
+    if(!MX.length)return;
+    S.elec.trMix=MX;S.elec.tr=Object.assign({},MX[0]);S.elec.tpKVA=MX[0].kva;S.elec.tp2=MX[1]?MX[1].kva:0;S.elec.tp3=MX[2]?MX[2].kva:0;
+    if(MX[0].w)S.elec.tpW=MX[0].w;if(MX[0].l)S.elec.tpL=MX[0].l;if([6,10,20,22,33,35].indexOf(+MX[0].hv)>=0)S.ss.mv=+MX[0].hv;
+    tpOpts();buildForm("fTp",SPEC_TP);applyVis();try{renderCables()}catch(_){trInfo()}
+    toast("Смес ТП: "+MX.map(function(x){return x.model+" "+nf(x.kva)+" kVA"}).join(" + "),5000);
   }else if(m.type==="tr"){
+    if(S.elec.trMix)S.elec.trMix=S.elec.trMix.filter(function(x){return x.kva!==+it.kva&&x.kva!==+S.elec.tpKVA});
     S.elec.tr={model:nm,kva:+it.kva,hv:+it.hv||null,lv:+it.lv||null,p0:+it.p0||0,pk:+it.pk||0,uk:+it.uk||6};S.elec.tpKVA=+it.kva;if(+it.w)S.elec.tpW=+it.w;if(+it.l)S.elec.tpL=+it.l;
-    if([6,10,20,22,33,35].indexOf(+it.hv)>=0)S.ss.mv=+it.hv;buildForm("fTp",SPEC_TP);applyVis();try{renderCables()}catch(_){trInfo()}toast("Избран трафопост: "+nm,3000);
+    if([6,10,20,22,33,35].indexOf(+it.hv)>=0)S.ss.mv=+it.hv;tpOpts();buildForm("fTp",SPEC_TP);applyVis();try{renderCables()}catch(_){trInfo()}toast("Избран трафопост: "+nm,3000);
   }
   save();schedule(true);renderInvInfo();
 }
