@@ -3977,8 +3977,9 @@ function elecCalc(p){
   }else o.ac={rel:0,len:0,central:true};
   /* ТП */
   if(util&&f){
-    var tr=S.elec.tr&&+S.elec.tr.kva===+f.tpK?S.elec.tr:trDefault(f.tpK);
-    var trd=trDefault(f.tpK);o.tp={n:f.nTP,kva:f.tpK,p0:+tr.p0>0?+tr.p0:trd.p0,pk:+tr.pk>0?+tr.pk:trd.pk,model:tr.model||"примерни стойности"};
+    var UU=f.tpUnits&&f.tpUnits.length?f.tpUnits:[];for(var uq=UU.length;uq<f.nTP;uq++)UU.push(f.tpK);
+    var sp0=0,spk=0,skv=0;UU.forEach(function(k){var t=tpTr(k);sp0+=t.p0;spk+=t.pk;skv+=k});
+    var nU=Math.max(1,UU.length);o.tp={n:nU,kva:skv/nU,p0:sp0/nU,pk:spk/nU,model:tpTypes().length>1?tpMixTxt(f):tpTr(f.tpK).model,mix:tpMixTxt(f)};
     /* СН колектор: радиални изводи */
     var Umv=S.ss.mv,Itp=(acKW/f.nTP)/(Math.sqrt(3)*Umv),cap=Umv>=30?14000:(Umv>=20?9000:5000),nF=Math.max(1,Math.ceil(acKW/cap)),m=Math.ceil(f.nTP/nF),seg=f.lenMV/f.nTP/1000;
     var sm=autoSec(m*Itp,AMP_MV,L.mvSec),rM=(R_AL[sm.sec]||0.164)*TFAC/sm.par;
@@ -5113,6 +5114,20 @@ function subFit(){
   if(b.getNorthEast().equals(b.getSouthWest()))map.setView(b.getCenter(),Math.max(map.getZoom(),17));
   else map.fitBounds(b,mob?{paddingTopLeft:[20,70],paddingBottomRight:[20,innerHeight*0.5],maxZoom:19}:{paddingTopLeft:[40,90],paddingBottomRight:[r,40],maxZoom:19});
 }
+/* ---------- смесени трафопостове: до 3 вида, най-големите първо, допълване с по-малки ---------- */
+function tpTypes(){
+  var L=[+S.elec.tpKVA||2500];[S.elec.tp2,S.elec.tp3].forEach(function(v){v=+v;if(v>0&&L.indexOf(v)<0)L.push(v)});
+  return L.sort(function(a,b){return b-a});
+}
+function tpUnits(acKW){
+  var T=tpTypes(),rem=acKW,u=[];if(!(acKW>0))return[T[0]];
+  T.forEach(function(k,i){var n=Math.floor(rem/k+1e-9);for(var j=0;j<n;j++)u.push(k);rem-=n*k});
+  if(rem>1e-6){var asc=T.slice().sort(function(a,b){return a-b}),pick=asc.filter(function(k){return k>=rem-1e-6})[0]||T[0];u.push(pick)}
+  return u.length?u:[T[0]];
+}
+function tpTr(kva){var t=S.elec.tr&&+S.elec.tr.kva===+kva?S.elec.tr:null,d=trDefault(kva);return{kva:kva,p0:t&&+t.p0>0?+t.p0:d.p0,pk:t&&+t.pk>0?+t.pk:d.pk,model:t?t.model:"примерни стойности"}}
+function tpMixTxt(f){if(!f)return"";var u=f.tpUnits||[];if(!u.length)return nf(f.nTP)+" × "+nf(f.tpK)+" kVA";var c={};u.forEach(function(k){c[k]=(c[k]||0)+1});
+  return Object.keys(c).sort(function(a,b){return b-a}).map(function(k){return nf(c[k])+" × "+nf(+k)+" kVA"}).join(" + ")}
 function refreshYield(){
   setTimeout(renderHorizon,0);setModel();
   var prm=S.prm,loss=dcLossParam(),corr=1+prm.corr/100,ov=parseFloat(prm.yover),clip=1/Math.max(0.5,S.elec.ratio);lossInfo();
@@ -5938,7 +5953,9 @@ var SPEC_ROAD=[
 ];
 var SPEC_TP=[
   {p:"elec.tpLay",adv:1,t:"select",l:"Разположение на ТП",full:true,o:[["group","По групи – близо до инверторите"],["axis","На една ос през средата на петната"]]},
-  {p:"elec.tpKVA",t:"select",l:"Трафопост (kVA)",num:1,full:true,o:[[1000,"1000"],[1250,"1250"],[1600,"1600"],[2000,"2000"],[2500,"2500"],[3150,"3150"],[4000,"4000"],[5000,"5000"],[6300,"6300"]]},
+  {p:"elec.tpKVA",t:"select",l:"Основен ТП (kVA)",num:1,full:true,o:[[1000,"1000"],[1250,"1250"],[1600,"1600"],[2000,"2000"],[2500,"2500"],[3150,"3150"],[4000,"4000"],[5000,"5000"],[6300,"6300"],[8000,"8000"],[10000,"10000"]]},
+  {p:"elec.tp2",adv:1,t:"select",l:"Втори вид ТП (допълване)",num:1,o:[[0,"—"],[630,"630"],[1000,"1000"],[1250,"1250"],[1600,"1600"],[2000,"2000"],[2500,"2500"],[3150,"3150"],[4000,"4000"],[5000,"5000"],[6300,"6300"],[8000,"8000"],[10000,"10000"]]},
+  {p:"elec.tp3",adv:1,t:"select",l:"Трети вид ТП (допълване)",num:1,o:[[0,"—"],[630,"630"],[1000,"1000"],[1250,"1250"],[1600,"1600"],[2000,"2000"],[2500,"2500"],[3150,"3150"],[4000,"4000"],[5000,"5000"],[6300,"6300"],[8000,"8000"],[10000,"10000"]]},
   {p:"elec.tpW",adv:1,l:"ТП ширина (m)",min:1,step:0.1},
   {p:"elec.tpL",adv:1,l:"ТП дължина (m)",min:1,step:0.1}
 ];
@@ -6339,7 +6356,8 @@ function infraPlot(ctx,pts,rects,o){
   var kwpPre=rects.length*o.perRect*o.wp/1000;
   var nInv=invCount(kwpPre),acKW=nInv*inv.kw;
   var central=inv.kind==="central",tpK=central?inv.kw:S.elec.tpKVA;
-  var nTP=central?nInv:Math.max(1,Math.ceil(acKW/tpK));
+  var units=central?null:tpUnits(acKW);
+  var nTP=central?nInv:units.length;if(units)tpK=units[0];
   var cen=rects.map(function(r){return[r[0]+o.du/2,r[1]+o.fp/2]});
   var tps=[];
   if(cen.length&&AXS&&AXS.length){
@@ -6361,11 +6379,14 @@ function infraPlot(ctx,pts,rects,o){
     var nc=Math.max(1,Math.min(nTP,Math.round(Math.sqrt(nTP*eu/ev))));
     cen.sort(function(p,q){return p[0]-q[0]});
     var groups=[],base=0;
+    /* групите са пропорционални на мощността на ТП */
+    var Wt=[],WS=0;for(i=0;i<nTP;i++){var wv=units?units[i]:1;Wt.push(wv);WS+=wv}
+    var cw=[0];for(i=0;i<nTP;i++)cw.push(cw[i]+Wt[i]);
     for(i=0;i<nc;i++){
-      var cnt=Math.round((i+1)*nTP/nc)-Math.round(i*nTP/nc);
-      var colN=Math.floor((i+1)*cen.length/nc)-Math.floor(i*cen.length/nc);
-      var col=cen.slice(Math.floor(i*cen.length/nc),Math.floor(i*cen.length/nc)+colN).sort(function(p,q){return p[1]-q[1]});
-      for(j=0;j<cnt;j++)groups.push(col.slice(Math.floor(j*col.length/cnt),Math.floor((j+1)*col.length/cnt)));
+      var t0=Math.round(i*nTP/nc),t1=Math.round((i+1)*nTP/nc);
+      var c0=Math.floor(cw[t0]/WS*cen.length),c1=Math.floor(cw[t1]/WS*cen.length);
+      var col=cen.slice(c0,c1).sort(function(p,q){return p[1]-q[1]}),cs=cw[t1]-cw[t0]||1;
+      for(j=t0;j<t1;j++)groups.push(col.slice(Math.floor((cw[j]-cw[t0])/cs*col.length),Math.floor((cw[j+1]-cw[t0])/cs*col.length)));
     }
     for(i=0;i<nTP;i++){
       var g=groups[i]&&groups[i].length?groups[i]:[cen[Math.min(cen.length-1,i)]];
@@ -6389,6 +6410,7 @@ function infraPlot(ctx,pts,rects,o){
       tps.push({u:tu,v:tv,i:o.tpBase+i});
     }
   }
+  tps.forEach(function(t,k){t.kva=units?units[k]||units[units.length-1]:tpK});
   var ex=S.elec.tpW/2+1.5,ey=S.elec.tpL/2+1.5,keep2=[];
   rects.forEach(function(r){
     var bad=false;
@@ -6405,7 +6427,7 @@ function infraPlot(ctx,pts,rects,o){
   if(perim)for(i=0;i<perim.length;i++){var a2=perim[i],b2=perim[(i+1)%perim.length];lenRoads+=Math.hypot(b2.x-a2.x,b2.y-a2.y)}
   var OB1=roadObstacles(ctx);
   if(true){var nr1=[];lenRoads=0;roads.forEach(function(r){roadSplit(r.a,r.b,OB1,ctx.plots).forEach(function(sg){var o2=Object.assign({},r,{a:sg[0],b:sg[1],len:Math.hypot(sg[1].x-sg[0].x,sg[1].y-sg[0].y)});lenRoads+=o2.len;nr1.push(o2)})});roads=nr1}
-  return{rects:rects,roads:roads,perim:perim,tps:tps,nTP:nTP,tpK:tpK,central:central,lenRoads:lenRoads,hw:hw};
+  return{rects:rects,roads:roads,perim:perim,tps:tps,nTP:nTP,tpK:tpK,units:units,central:central,lenRoads:lenRoads,hw:hw};
 }
 function utilSS(){return S.sys==="utility"&&S.ss&&S.ss.on}
 function buildInfra(ctx,rects,o){
@@ -6419,13 +6441,13 @@ function buildInfra(ctx,rects,o){
     f.roads.forEach(function(r){r.pi=pi;roads.push(r)});
     if(f.perim){perims.push(f.perim);perimPi.push(pi)}
     f.tps.forEach(function(t){t.pi=pi;tps.push(t)});
-    lenRoads+=f.lenRoads;nTP+=f.nTP;tpK=f.tpK;central=f.central;
+    lenRoads+=f.lenRoads;nTP+=f.nTP;tpK=Math.max(tpK,f.tpK);central=f.central;
   });
   /* ръчно добавени ТП */
   var c0=o.c,s0=o.s,exX=S.elec.tpW/2+1.5,eyX=S.elec.tpL/2+1.5;
   S.tpExtra.forEach(function(q,k){
     var x=(q[1]-ctx.lng0)*ctx.mLng,y=(q[0]-ctx.lat0)*ctx.mLat,u=x*c0+y*s0,v=-x*s0+y*c0;
-    tps.push({u:u,v:v,x:x,y:y,i:tps.length,extra:k});nTP++;
+    tps.push({u:u,v:v,x:x,y:y,i:tps.length,extra:k,kva:+S.elec.tpKVA});nTP++;
     keep=keep.filter(function(r){return!(r[0]+o.du>u-exX&&r[0]<u+exX&&r[1]+o.fp>v-eyX&&r[1]<v+eyX)});
   });
   var poi=null;
@@ -6577,7 +6599,8 @@ function buildInfra(ctx,rects,o){
   }
   /* пътищата не минават през забранени зони и през други подобекти */
   if(true){var nr=[];lenRoads=0;roads.forEach(function(r){roadSplit(r.a,r.b,OBST,ctx.plots).forEach(function(sg){var o2=Object.assign({},r,{a:sg[0],b:sg[1],len:dpt(sg[0],sg[1])});lenRoads+=o2.len;nr.push(o2)})});roads=nr}
-  return{ss:ssO,rects:keep,roads:roads,perims:perims,tps:tps,poi:poi,gates:gates,nTP:nTP,tpK:tpK,central:central,lenRoads:lenRoads,lenMV:tot*1.15};
+  var tpUnitsA=central?[]:tps.map(function(t){return t.kva||tpK}),tpSum=central?nTP*tpK:tpUnitsA.reduce(function(a,b){return a+b},0);
+  return{ss:ssO,rects:keep,roads:roads,perims:perims,tps:tps,poi:poi,gates:gates,nTP:nTP,tpK:tpK,tpUnits:tpUnitsA,tpSum:tpSum,central:central,lenRoads:lenRoads,lenMV:tot*1.15};
 }
 var infraGroup=null;
 function drawInfra(plan,ctx){
@@ -6679,7 +6702,7 @@ function renderElec(){
   tile("Клипинг",cl==null?"—":nf(cl*100,2)+" %","загуба от DC/AC");
   var f=!last.roof&&last.plan.infra;
   if(S.sys==="utility"&&f){
-    tile("Трафопостове",nf(f.nTP)+" бр.",nf(f.tpK)+" kVA"+(f.central?" (в станцията)":""));
+    tile("Трафопостове",nf(f.nTP)+" бр.",(f.central?nf(f.tpK)+" kVA (в станцията)":tpMixTxt(f)));
     tile("Пътища",nf(f.lenRoads+aroadTotal())+" m","вътрешни"+(aroadTotal()?" + "+nf(aroadTotal())+" m за достъп":""));
     tile("СН кабел",nf(f.lenMV)+" m","ТП до ПС, по MST ×1,15");
     var area=last.ctx.area/10000;
@@ -6775,7 +6798,7 @@ function recalcFin(){
   items.push(["Инвертори",E.acKW*F.invEurKW]);
   }
   if(!wpMode&&util&&f){
-    items.push(["Трафопостове",f.nTP*f.tpK*F.tpEurKVA]);
+    items.push(["Трафопостове",(f.tpSum||f.nTP*f.tpK)*F.tpEurKVA]);
     items.push(["Пътища",(f.lenRoads+aroadTotal())*F.roadEurM]);
     items.push(["СН кабел",f.lenMV*F.mvEurM]);
     if(S.ss.on&&f.ss)items.push(["Подстанция "+S.ss.mv+"/"+S.ss.hv+" kV ("+f.ss.nTr+" × "+String(f.ss.mva).replace(".",",")+" MVA)",f.ss.nTr*f.ss.mva*F.ssEurMVA]);
@@ -6991,7 +7014,7 @@ function buildKML(){
     });
     var pc=last.plan.c,ps=last.plan.s,w2=S.elec.tpW/2,l2=S.elec.tpL/2;
     f.tps.forEach(function(t){
-      var q=ll(t);L2.push("<Placemark><name>ТП"+(t.i+1)+"</name><description>"+nf(f.tpK)+" kVA</description><Point><coordinates>"+q[1].toFixed(7)+","+q[0].toFixed(7)+",0</coordinates></Point></Placemark>");
+      var q=ll(t);L2.push("<Placemark><name>ТП"+(t.i+1)+"</name><description>"+nf(t.kva||f.tpK)+" kVA</description><Point><coordinates>"+q[1].toFixed(7)+","+q[0].toFixed(7)+",0</coordinates></Point></Placemark>");
       var ring=[[-w2,-l2],[w2,-l2],[w2,l2],[-w2,l2]].map(function(d){var u=t.u+d[0],v=t.v+d[1];return ll({x:u*pc-v*ps,y:u*ps+v*pc})});
       poly("ТП"+(t.i+1)+" (сграда)",ring,"zone");
     });
@@ -7225,7 +7248,7 @@ function reportHTML(mapOk,RS){
   }else{
   var t=rp.tree||(roof&&last.facets[0]&&last.facets[0].tree);
   h+='<div class="rcols"><div>'+'<h4>Техника</h4>'+tbl([["Система",sysName],["Монтаж",mount],["Панели",nf(cnt)+" × "+pan.name],["Мощност DC / AC",P(kwp)+" / "+(E.acKW>=1000?nf(E.acKW/1000,2)+" MW":nf(E.acKW)+" kW")],["Инвертори",nf(E.nInv)+" × "+inv.name],
-    !roof&&rp.infra&&S.sys==="utility"?["Трафопостове",rp.infra.nTP+" × "+nf(rp.infra.tpK)+" kVA"]:null,!roof&&rp.infra&&rp.infra.ss?["Подстанция",S.ss.mv+"/"+S.ss.hv+" kV, "+rp.infra.ss.nTr+" × "+nf(rp.infra.ss.mva,1)+" MVA"]:null,[roof?"Площ на скатовете":"Площ на терена",roof?nf(area)+" m²":nf(area/10000,2)+" ха"]],"rsm")+
+    !roof&&rp.infra&&S.sys==="utility"?["Трафопостове",tpMixTxt(rp.infra)]:null,!roof&&rp.infra&&rp.infra.ss?["Подстанция",S.ss.mv+"/"+S.ss.hv+" kV, "+rp.infra.ss.nTr+" × "+nf(rp.infra.ss.mva,1)+" MVA"]:null,[roof?"Площ на скатовете":"Площ на терена",roof?nf(area)+" m²":nf(area/10000,2)+" ха"]],"rsm")+
     '</div><div><h4>Добив и икономика</h4>'+tbl([["Лъчение GHI / POA",(rp.ghi?nf(rp.ghi,0):"—")+" / "+(rp.poa?nf(rp.poa,0):"—")+" kWh/m²"],["Годишен добив",E.annual!=null?nf(E.annual/1000,1)+" MWh":"—"],["Специфичен добив",E.spec?nf(E.spec,0)+" kWh/kWp":"—"],["Performance ratio",pr?nf(pr,1)+" %":"—"],(function(){var X=E&&E.annual>0?pxx(E.annual):null;return X?["P75 / P90 (1 г.) / P90 (10 г.)",nf(X.p75/1000,1)+" / "+nf(X.p90/1000,1)+" / "+nf(X.p90y10/1000,1)+" MWh"]:null})(),
     LF?["CAPEX",eur(LF.capex)+" ("+nf(LF.capex/(kwp*1000),2)+" EUR/Wp)"]:null,LF?["Приход / спестяване г. 1",eur(LF.y1)]:null,LF?["IRR / NPV",(LF.irr==null?"—":nf(LF.irr*100,1)+" %")+" / "+eur(LF.npv)]:null,LF?["LCOE / откупуване",(LF.lcoe==null?"—":nf(LF.lcoe,0)+" EUR/MWh")+" / "+(LF.pay==null?"над "+LF.life+" г.":nf(LF.pay,1)+" г.")]:null],"rsm")+'</div></div>';
   var mon=null;
@@ -7813,7 +7836,7 @@ function sldSVG(light){
   if(util){
     var ss=ssParams(E.acKW),tps=f.tps.slice(),nT=tps.length;
     var perTP=Math.max(1,Math.round(E.nInv/Math.max(1,nT))),feedCap=S.ss.mv>=30?14000:(S.ss.mv>=20?9000:5000);
-    var tpk=f.tpK,nF=Math.max(1,Math.ceil(nT*tpk/feedCap)),poi=f.poi;
+    var tpk=f.tpK,nF=Math.max(1,Math.ceil((f.tpSum||nT*tpk)/feedCap)),poi=f.poi;
     tps.sort(function(a,b){return Math.atan2(a.y-poi.y,a.x-poi.x)-Math.atan2(b.y-poi.y,b.x-poi.x)});
     var feeders=[];for(var i=0;i<nF;i++)feeders.push(tps.slice(Math.floor(i*nT/nF),Math.floor((i+1)*nT/nF)));
     var showMax=6,colW=120,x0=60;
