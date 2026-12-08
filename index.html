@@ -5937,6 +5937,7 @@ var SPEC_ROAD=[
   {p:"roads.gates",t:"select",l:"Входове",num:1,full:true,o:[[0,"Автоматично (2 при над 100 ха)"],[1,"1 вход"],[2,"2 входа"],[3,"3 входа"],[4,"4 входа"]]},
 ];
 var SPEC_TP=[
+  {p:"elec.tpLay",adv:1,t:"select",l:"Разположение на ТП",full:true,o:[["group","По групи – близо до инверторите"],["axis","На една ос през средата на петната"]]},
   {p:"elec.tpKVA",t:"select",l:"Трафопост (kVA)",num:1,full:true,o:[[1000,"1000"],[1250,"1250"],[1600,"1600"],[2000,"2000"],[2500,"2500"],[3150,"3150"],[4000,"4000"],[5000,"5000"],[6300,"6300"]]},
   {p:"elec.tpW",adv:1,l:"ТП ширина (m)",min:1,step:0.1},
   {p:"elec.tpL",adv:1,l:"ТП дължина (m)",min:1,step:0.1}
@@ -6318,6 +6319,16 @@ function infraPlot(ctx,pts,rects,o){
       }
     }
   }
+  /* ТП на една ос през средата: път, перпендикулярен на вътрешните пътища, през центъра на всички петна */
+  var AXS=null,axN=null;
+  if(S.elec.tpLay==="axis"){
+    var nxA=-rs,nyA=rc,C0=o.axC||{x:0,y:0};
+    function axLine(C){var v0=nxA*C.x+nyA*C.y;return clipLineU(clipRing,nxA,nyA,v0).map(function(sg){return{a:{x:v0*nxA-sg[0]*nyA,y:v0*nyA+sg[0]*nxA},b:{x:v0*nxA-sg[1]*nyA,y:v0*nyA+sg[1]*nxA},len:sg[1]-sg[0]}})}
+    AXS=axLine(C0);
+    if(!AXS.length){var cx0=0,cy0=0;pts.forEach(function(p){cx0+=p.x;cy0+=p.y});AXS=axLine({x:cx0/pts.length,y:cy0/pts.length})}
+    axN={x:nxA,y:nyA};
+    AXS.forEach(function(sg,k){roads.push({k:"ax"+k,pi:o.pi,axis:true,a:sg.a,b:sg.b,len:sg.len})});
+  }
   var hw=R.width/2+0.3;
   /* пътищата в рамката на редовете, за махане на масите и за ТП */
   var RS=roads.map(function(r){return[r.a.x*c+r.a.y*s,-r.a.x*s+r.a.y*c,r.b.x*c+r.b.y*s,-r.b.x*s+r.b.y*c]});
@@ -6331,7 +6342,19 @@ function infraPlot(ctx,pts,rects,o){
   var nTP=central?nInv:Math.max(1,Math.ceil(acKW/tpK));
   var cen=rects.map(function(r){return[r[0]+o.du/2,r[1]+o.fp/2]});
   var tps=[];
-  if(cen.length){
+  if(cen.length&&AXS&&AXS.length){
+    var totA=0;AXS.forEach(function(sg){totA+=sg.len});
+    var offA=hw+Math.max(S.elec.tpW,S.elec.tpL)/2+0.7;
+    for(i=0;i<nTP;i++){
+      var d0=(i+0.5)/nTP*totA,sgA=AXS[0];for(var q0=0;q0<AXS.length;q0++){sgA=AXS[q0];if(d0<=sgA.len)break;d0-=sgA.len}
+      var tA=sgA.len?Math.min(1,d0/sgA.len):0,px=sgA.a.x+(sgA.b.x-sgA.a.x)*tA,py=sgA.a.y+(sgA.b.y-sgA.a.y)*tA;
+      var ex0=sgA.b.x-sgA.a.x,ey0=sgA.b.y-sgA.a.y,le=Math.hypot(ex0,ey0)||1,side=(i%2?1:-1);
+      px+=-ey0/le*offA*side;py+=ex0/le*offA*side;
+      var tu=px*c+py*s,tv=-px*s+py*c,man=o.cur&&S.tpPos[o.tpBase+i];
+      if(man){var mx=(man[1]-ctx.lng0)*ctx.mLng,my=(man[0]-ctx.lat0)*ctx.mLat;tu=mx*c+my*s;tv=-mx*s+my*c}
+      tps.push({u:tu,v:tv,i:o.tpBase+i});
+    }
+  }else if(cen.length){
     var ur=0,vr=0,umn=1e18,umx=-1e18,vmn=1e18,vmx=-1e18;
     cen.forEach(function(q){umn=Math.min(umn,q[0]);umx=Math.max(umx,q[0]);vmn=Math.min(vmn,q[1]);vmx=Math.max(vmx,q[1])});
     var eu=Math.max(1,umx-umn),ev=Math.max(1,vmx-vmn);
@@ -6386,15 +6409,16 @@ function infraPlot(ctx,pts,rects,o){
 }
 function utilSS(){return S.sys==="utility"&&S.ss&&S.ss.on}
 function buildInfra(ctx,rects,o){
-  var R0hw=S.roads.width/2+0.3,roads=[],perims=[],tps=[],keep=[],lenRoads=0,nTP=0,tpK=0,central=false,i,j;
+  var R0hw=S.roads.width/2+0.3,roads=[],perims=[],perimPi=[],tps=[],keep=[],lenRoads=0,nTP=0,tpK=0,central=false,i,j;
+  var axC={x:0,y:0};ctx.pts.forEach(function(p){axC.x+=p.x/ctx.pts.length;axC.y+=p.y/ctx.pts.length});
   ctx.plots.forEach(function(pts,pi){
     var rs=rects.filter(function(r){return(r[2]||0)===pi});
     if(!rs.length)return;
-    var f=infraPlot(ctx,pts,rs,Object.assign({},o,{pi:pi,tpBase:tps.length}));
+    var f=infraPlot(ctx,pts,rs,Object.assign({},o,{pi:pi,tpBase:tps.length,axC:axC}));
     f.rects.forEach(function(r){keep.push(r)});
-    f.roads.forEach(function(r){roads.push(r)});
-    if(f.perim)perims.push(f.perim);
-    f.tps.forEach(function(t){tps.push(t)});
+    f.roads.forEach(function(r){r.pi=pi;roads.push(r)});
+    if(f.perim){perims.push(f.perim);perimPi.push(pi)}
+    f.tps.forEach(function(t){t.pi=pi;tps.push(t)});
     lenRoads+=f.lenRoads;nTP+=f.nTP;tpK=f.tpK;central=f.central;
   });
   /* ръчно добавени ТП */
@@ -6431,8 +6455,8 @@ function buildInfra(ctx,rects,o){
   }
   /* ---- входове и свързаност: всеки ТП и ПС трябва да има път до вход ---- */
   var SEG=[];
-  roads.forEach(function(r){SEG.push({a:r.a,b:r.b})});
-  perims.forEach(function(pm){for(i=0;i<pm.length;i++)SEG.push({a:pm[i],b:pm[(i+1)%pm.length]})});
+  roads.forEach(function(r){SEG.push({a:r.a,b:r.b,pi:r.pi})});
+  perims.forEach(function(pm,k){for(i=0;i<pm.length;i++)SEG.push({a:pm[i],b:pm[(i+1)%pm.length],pi:perimPi[k]})});
   function near(p,a,b){var dx=b.x-a.x,dy=b.y-a.y,l2=dx*dx+dy*dy,t=l2?((p.x-a.x)*dx+(p.y-a.y)*dy)/l2:0;t=Math.max(0,Math.min(1,t));return{x:a.x+t*dx,y:a.y+t*dy}}
   function dpt(p,q){return Math.hypot(p.x-q.x,p.y-q.y)}
   function orient(p,q,r){return(q.x-p.x)*(r.y-p.y)-(q.y-p.y)*(r.x-p.x)}
@@ -6454,7 +6478,7 @@ function buildInfra(ctx,rects,o){
   }
   var par=SEG.map(function(_,k){return k});
   function fd(k){while(par[k]!==k){par[k]=par[par[k]];k=par[k]}return k}
-  for(i=0;i<SEG.length;i++)for(j=i+1;j<SEG.length;j++)if(fd(i)!==fd(j)&&segsTouch(SEG[i],SEG[j]))par[fd(i)]=fd(j);
+  for(i=0;i<SEG.length;i++)for(j=i+1;j<SEG.length;j++)if(SEG[i].pi===SEG[j].pi&&fd(i)!==fd(j)&&segsTouch(SEG[i],SEG[j]))par[fd(i)]=fd(j);
   var main=[],spurs=[],root=-1;
   function nearestOn(p,list){var best=null,bd=1e18;list.forEach(function(s){var q=near(p,s.a,s.b),d=dpt(p,q);if(d<bd){bd=d;best=q}});return{q:best,d:bd}}
   function addSeg(a,b){if(dpt(a,b)<0.5)return;var s={a:{x:a.x,y:a.y},b:{x:b.x,y:b.y}};spurs.push(s);main.push(s)}
@@ -6490,24 +6514,38 @@ function buildInfra(ctx,rects,o){
     addSeg(best.B.q,b);
   }
   if(gates.length){
-    var g0=gates[0];
-    if(SEG.length){
-      var bd2=1e18;
-      SEG.forEach(function(s,k){var d=dpt(g0,near(g0,s.a,s.b));if(d<bd2){bd2=d;root=fd(k)}});
-      SEG.forEach(function(s,k){if(fd(k)===root)main.push(s)});
-      var nb=nearestOn(g0,main);if(nb.d>1)addSpur(g0,nb.q);
-    }else main.push({a:{x:g0.x,y:g0.y},b:{x:g0.x,y:g0.y}});
-    var comps={};SEG.forEach(function(s,k){var r=fd(k);if(r!==root)(comps[r]=comps[r]||[]).push(s)});
-    Object.keys(comps).forEach(function(r){
-      var best=null,bd3=1e18;
-      comps[r].forEach(function(s){[s.a,s.b].forEach(function(p){var nn=nearestOn(p,main);if(nn.d<bd3){bd3=nn.d;best=[p,nn.q]}})});
-      comps[r].forEach(function(s){main.push(s)});
-      if(best&&bd3>1)addSpur(best[0],best[1]);
+    /* всяко петно има собствена пътна мрежа и вход; петната не се свързват помежду си */
+    function plotOf(p){var best=0,bd=1e18;for(var k=0;k<ctx.plots.length;k++){var pts=ctx.plots[k];if(pipXY(pts,p.x,p.y))return k;for(var e=0;e<pts.length;e++){var d=dpt(p,near(p,pts[e],pts[(e+1)%pts.length]));if(d<bd){bd=d;best=k}}}return best}
+    gates.forEach(function(g){g.pi=plotOf(g)});
+    var piList=[];SEG.forEach(function(sg){if(piList.indexOf(sg.pi)<0)piList.push(sg.pi)});
+    piList.forEach(function(pk){
+      if(gates.some(function(g){return g.pi===pk}))return;
+      var ring=perimPi.indexOf(pk)>=0?perims[perimPi.indexOf(pk)]:ctx.plots[pk],ref=poi||gates[0],gb=null;
+      for(var e=0;e<ring.length;e++){var a2=ring[e],b2=ring[(e+1)%ring.length],m={x:(a2.x+b2.x)/2,y:(a2.y+b2.y)/2};if(!gb||dpt(m,ref)<dpt(gb,ref))gb=m}
+      if(gb)gates.push({x:gb.x,y:gb.y,i:gates.length,pi:pk,auto:true});
     });
-    gates.slice(1).forEach(function(g){var nn=nearestOn(g,main);if(nn.d>1)addSpur(g,nn.q)});
+    var allMain=[],mainBy={};
+    piList.forEach(function(pk){
+      var idx=[];SEG.forEach(function(sg,k){if(sg.pi===pk)idx.push(k)});
+      var gs=gates.filter(function(g){return g.pi===pk});if(!gs.length)return;
+      main=[];var g0=gs[0],rt=-1,bd2=1e18;
+      idx.forEach(function(k){var d=dpt(g0,near(g0,SEG[k].a,SEG[k].b));if(d<bd2){bd2=d;rt=fd(k)}});
+      idx.forEach(function(k){if(fd(k)===rt)main.push(SEG[k])});
+      var nb=nearestOn(g0,main);if(nb.d>1)addSpur(g0,nb.q);
+      var comps={};idx.forEach(function(k){var r=fd(k);if(r!==rt)(comps[r]=comps[r]||[]).push(SEG[k])});
+      Object.keys(comps).forEach(function(r){
+        var best=null,bd3=1e18;
+        comps[r].forEach(function(sg){[sg.a,sg.b].forEach(function(p){var nn=nearestOn(p,main);if(nn.d<bd3){bd3=nn.d;best=[p,nn.q]}})});
+        comps[r].forEach(function(sg){main.push(sg)});
+        if(best&&bd3>1)addSpur(best[0],best[1]);
+      });
+      gs.slice(1).forEach(function(g){var nn=nearestOn(g,main);if(nn.d>1)addSpur(g,nn.q)});
+      mainBy[pk]=main;main.forEach(function(sg){allMain.push(sg)});
+    });
+    main=allMain;
     var reach=R0hw+Math.max(S.elec.tpW,S.elec.tpL)/2+1.5;
-    tps.forEach(function(t){var nn=nearestOn(t,main);if(nn.d>reach)addSpur(t,nn.q)});
-    if(poi){var np=nearestOn(poi,main);if(np.d>3)addSpur(poi,np.q)}
+    tps.forEach(function(t){var pk=t.pi!=null?t.pi:plotOf(t),mm=mainBy[pk]||allMain;if(!mm.length)return;var save0=main;main=mm;var nn=nearestOn(t,main);if(nn.d>reach)addSpur(t,nn.q);main=save0});
+    if(poi&&allMain.length){var np=nearestOn(poi,allMain);if(np.d>3)addSpur(poi,np.q)}
   }
   if(spurs.length){
     var hwS=S.roads.width/2+0.3;
