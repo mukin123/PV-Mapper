@@ -6495,7 +6495,7 @@ function buildInfra(ctx,rects,o){
   }
   /* ---- входове и свързаност: всеки ТП и ПС трябва да има път до вход ---- */
   var SEG=[];
-  roads.forEach(function(r){SEG.push({a:r.a,b:r.b,pi:r.pi})});
+  roads.forEach(function(r){SEG.push({a:r.a,b:r.b,pi:r.pi,road:true})});
   perims.forEach(function(pm,k){for(i=0;i<pm.length;i++)SEG.push({a:pm[i],b:pm[(i+1)%pm.length],pi:perimPi[k]})});
   function near(p,a,b){var dx=b.x-a.x,dy=b.y-a.y,l2=dx*dx+dy*dy,t=l2?((p.x-a.x)*dx+(p.y-a.y)*dy)/l2:0;t=Math.max(0,Math.min(1,t));return{x:a.x+t*dx,y:a.y+t*dy}}
   function dpt(p,q){return Math.hypot(p.x-q.x,p.y-q.y)}
@@ -6527,7 +6527,7 @@ function buildInfra(ctx,rects,o){
   var OBST=roadObstacles(ctx);
   var CURPI=-1;
   function inAny(p){for(var z=0;z<OBST.length;z++)if(pipXY(OBST[z],p.x,p.y))return false;if(CURPI>=0)return pipXY(ctx.plots[CURPI],p.x,p.y);for(var q=0;q<ctx.plots.length;q++)if(pipXY(ctx.plots[q],p.x,p.y))return true;return false}
-  function segInside(a,b){var n=Math.max(2,Math.ceil(dpt(a,b)/4));for(var q=0;q<=n;q++){var t=q/n;if(!inAny({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t}))return false}return true}
+  function segInside(a,b){var L=dpt(a,b),n=Math.max(2,Math.ceil(L/4));for(var q=0;q<=n;q++){var t=q/n;if(t*L<8||(1-t)*L<8)continue;if(!inAny({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t}))return false}return true}
   function onRing(rg,p){var best=null;for(var e=0;e<rg.length;e++){var a=rg[e],b=rg[(e+1)%rg.length],q=near(p,a,b),d=dpt(p,q);if(!best||d<best.d)best={d:d,e:e,q:q}}return best}
   function ringWay(rg,A,B){
     var n=rg.length,L=[0];for(var e=0;e<n;e++)L.push(L[e]+dpt(rg[e],rg[(e+1)%n]));
@@ -6540,6 +6540,7 @@ function buildInfra(ctx,rects,o){
   }
   function addSpur(a,b){
     var st=dpt(a,b),ok=segInside(a,b),best=null;
+    if(ok){addSeg(a,b);return}
     RINGS.forEach(function(rg,ri){
       if(!rg||rg.length<3||(CURPI>=0&&ri!==CURPI))return;
       var A=onRing(rg,a),B=onRing(rg,b);
@@ -6557,13 +6558,21 @@ function buildInfra(ctx,rects,o){
   if(gates.length){
     /* всеки масив има собствена пътна мрежа и вход; масивите не се свързват помежду си */
     function plotOf(p){var best=0,bd=1e18;for(var k=0;k<ctx.plots.length;k++){var pts=ctx.plots[k];if(pipXY(pts,p.x,p.y))return k;for(var e=0;e<pts.length;e++){var d=dpt(p,near(p,pts[e],pts[(e+1)%pts.length]));if(d<bd){bd=d;best=k}}}return best}
-    gates.forEach(function(g){g.pi=plotOf(g)});
+    gates.forEach(function(g){g.pi=plotOf(g);var pts=ctx.plots[g.pi],dmin=pipXY(pts,g.x,g.y)?0:1e18;if(dmin)for(var e=0;e<pts.length;e++)dmin=Math.min(dmin,dpt(g,near(g,pts[e],pts[(e+1)%pts.length])));if(dmin>15)g.pi=-1});
     var piList=[];SEG.forEach(function(sg){if(piList.indexOf(sg.pi)<0)piList.push(sg.pi)});
     tps.forEach(function(t){var pk=t.pi!=null?t.pi:plotOf(t);t.pi=pk;if(piList.indexOf(pk)<0)piList.push(pk)});
     piList.forEach(function(pk){
       if(gates.some(function(g){return g.pi===pk}))return;
       var ring=perimPi.indexOf(pk)>=0?perims[perimPi.indexOf(pk)]:ctx.plots[pk],ref=poi||gates[0],gb=null;
-      for(var e=0;e<ring.length;e++){var a2=ring[e],b2=ring[(e+1)%ring.length],m={x:(a2.x+b2.x)/2,y:(a2.y+b2.y)/2};if(!gb||dpt(m,ref)<dpt(gb,ref))gb=m}
+      /* входът е там, където продължението на вътрешен път стига границата – пътят влиза право */
+      var PL=ctx.plots[pk];
+      SEG.forEach(function(sg){if(sg.pi!==pk||!sg.road)return;var dx=sg.b.x-sg.a.x,dy=sg.b.y-sg.a.y,L=Math.hypot(dx,dy);if(L<1)return;dx/=L;dy/=L;
+        var tmin=1e18,tmax=-1e18;
+        for(var e=0;e<PL.length;e++){var p1=PL[e],p2=PL[(e+1)%PL.length],ex=p2.x-p1.x,ey=p2.y-p1.y,den=dx*ey-dy*ex;if(Math.abs(den)<1e-9)continue;
+          var t=((p1.x-sg.a.x)*ey-(p1.y-sg.a.y)*ex)/den,u=((p1.x-sg.a.x)*dy-(p1.y-sg.a.y)*dx)/den;if(u<-1e-9||u>1+1e-9)continue;
+          if(t<=0.5&&(tmin>1e17||t>tmin))tmin=t;if(t>=L-0.5&&(tmax<-1e17||t<tmax))tmax=t}
+        [tmin<1e17?tmin:null,tmax>-1e17?tmax:null].forEach(function(t){if(t==null)return;var q={x:sg.a.x+dx*t,y:sg.a.y+dy*t};if(!gb||dpt(q,ref)<dpt(gb,ref))gb=q})});
+      if(!gb)for(var e=0;e<ring.length;e++){var a2=ring[e],b2=ring[(e+1)%ring.length],m={x:(a2.x+b2.x)/2,y:(a2.y+b2.y)/2};if(!gb||dpt(m,ref)<dpt(gb,ref))gb=m}
       if(gb)gates.push({x:gb.x,y:gb.y,i:gates.length,pi:pk,auto:true});
     });
     var allMain=[],mainBy={};
@@ -6575,11 +6584,16 @@ function buildInfra(ctx,rects,o){
       idx.forEach(function(k){if(fd(k)===rt)main.push(SEG[k])});
       if(main.length){var nb=nearestOn(g0,main);if(nb.d>1)addSpur(g0,nb.q)}else main.push({a:{x:g0.x,y:g0.y},b:{x:g0.x,y:g0.y}});
       var comps={};idx.forEach(function(k){var r=fd(k);if(r!==rt)(comps[r]=comps[r]||[]).push(SEG[k])});
-      Object.keys(comps).forEach(function(r){
-        var best=null,bd3=1e18;
-        comps[r].forEach(function(sg){[sg.a,sg.b].forEach(function(p){var nn=nearestOn(p,main);if(nn.d<bd3){bd3=nn.d;best=[p,nn.q]}})});
+      /* отделни вътрешни пътища в масива се свързват покрай оградата (от страната на входа), не през панелите */
+      var RG=RINGS[pk];
+      Object.keys(comps).sort(function(a,b){var da=Math.min.apply(null,comps[a].map(function(sg){return Math.min(dpt(sg.a,g0),dpt(sg.b,g0))})),db=Math.min.apply(null,comps[b].map(function(sg){return Math.min(dpt(sg.a,g0),dpt(sg.b,g0))}));return da-db}).forEach(function(r){
+        var pc=null,dc=1e18;comps[r].forEach(function(sg){[sg.a,sg.b].forEach(function(p){var d=dpt(p,g0);if(d<dc){dc=d;pc=p}})});
+        var pm=null,dm=1e18;main.forEach(function(sg){[sg.a,sg.b].forEach(function(p){var d=dpt(p,pc)+0.3*dpt(p,g0);if(d<dm){dm=d;pm=p}})});
         comps[r].forEach(function(sg){main.push(sg)});
-        if(best&&bd3>1)addSpur(best[0],best[1]);
+        if(!pc||!pm||dpt(pc,pm)<1)return;
+        if(RG&&RG.length>2){var A=onRing(RG,pc),B=onRing(RG,pm);
+          if(A.d<40&&B.d<40){var w=ringWay(RG,A,B);addSeg(pc,A.q);for(var k=1;k<w.pts.length;k++)addSeg(w.pts[k-1],w.pts[k]);addSeg(B.q,pm);return}}
+        addSpur(pc,pm);
       });
       gs.slice(1).forEach(function(g){var nn=nearestOn(g,main);if(nn.d>1)addSpur(g,nn.q)});
       /* ТП на този масив – само към пътищата му */
