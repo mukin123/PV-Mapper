@@ -1092,14 +1092,83 @@ table.rt td:first-child{width:38%;color:#445}
   .rfoot{position:fixed;bottom:0;left:0;right:0;margin:0;background:#fff}
 }
 #toolbar{top:calc(10px + env(safe-area-inset-top))}.leaflet-top{top:env(safe-area-inset-top)}#side{top:calc(10px + env(safe-area-inset-top))}
+
+/* ===== v2: горна лента, панел вляво, резултат вдясно ===== */
+:root{--tbh:46px;--top2:66px;--dw:340px;--sw:420px}
+#topbar{position:absolute;z-index:1400;top:10px;left:10px;right:10px;height:var(--tbh);display:flex;align-items:center;gap:8px;padding:0 8px;
+  background:var(--panel-solid);border:1px solid var(--line);border-radius:14px;box-shadow:0 6px 24px rgba(0,0,0,.45)}
+#topbar .tlogo{font:700 14px var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--accent);white-space:nowrap;padding:0 4px}
+#tProj{max-width:230px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:6px 10px;flex:0 1 auto}
+#tSub{display:flex;gap:4px;align-items:center;flex:0 1 270px;min-width:120px}#tSub #subSel{flex:1;min-width:0;font-weight:600;padding:6px 8px}#tSub button{padding:6px 9px;flex:none}
+#tSteps{flex:1;min-width:0;overflow-x:auto;scrollbar-width:none}#tSteps::-webkit-scrollbar{display:none}
+#tSteps #tabs{flex-wrap:nowrap;gap:4px}#tSteps #tabs button{flex:0 0 auto;padding:6px 9px;white-space:nowrap}
+#tRight{display:flex;gap:4px;align-items:center;flex:none}#tRight button{padding:6px 10px}#tRight #qSave{pointer-events:auto}
+#sidehead>b{display:none}
+#side{top:var(--top2);left:10px;right:auto;width:var(--sw)}
+#side.full{left:10px;right:calc(var(--dw) + 20px);width:auto}
+html.dockoff #side.full{right:10px}
+#side.hide{transform:translateX(calc(-100% - 24px))}
+#btnShow{top:var(--top2)!important;left:10px;right:auto!important}
+#dock{position:absolute;z-index:1200;top:var(--top2);right:10px;bottom:10px;width:var(--dw);overflow:auto;display:flex;flex-direction:column;gap:10px;padding:10px;
+  background:var(--panel);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:16px;box-shadow:0 10px 40px rgba(0,0,0,.6);scrollbar-width:thin}
+#dock .card{padding:10px}#dock .tiles{grid-template-columns:1fr 1fr}
+#dockHead{display:flex;gap:6px;align-items:center;position:sticky;top:-10px;z-index:3;background:var(--panel-solid);margin:-10px -10px 0;padding:10px;border-radius:16px 16px 0 0;border-bottom:1px solid var(--line)}#dockHead .seg{flex:1}#dockHead #dockHide{padding:6px 10px}
+#dockMini{display:none}
+#dock [hidden]{display:none!important}
+#dock #btnFull,#dock #steps{display:none!important}
+html.dockoff #dock{display:none}
+#dockShow{position:absolute;z-index:1200;top:var(--top2);right:10px;display:none}html.dockoff #dockShow{display:block}
+#tabbar #kpi{display:none}
+#toolbar,#mapwrap.open #toolbar{top:var(--top2);left:calc(var(--sw) + 70px);right:calc(var(--dw) + 24px)}
+@media (min-width:861px){#tabbar{display:none}#side.full{background:var(--panel-solid)}}
+html.dockoff #toolbar,html.dockoff #mapwrap.open #toolbar{right:10px}
+html.sidehid #toolbar,html.sidehid #mapwrap.open #toolbar{left:60px}
+.leaflet-top{top:56px}
+#mapwrap.open .leaflet-top.leaflet-left{margin-left:calc(var(--sw) + 12px)}
+html.sidehid #mapwrap .leaflet-top.leaflet-left{margin-left:0}
+.leaflet-bottom.leaflet-right{margin-right:calc(var(--dw) + 14px)}html.dockoff .leaflet-bottom.leaflet-right{margin-right:0}
+#hud{left:calc(var(--sw) + 24px)}html.sidehid #hud{left:10px}
+#searchbox{display:flex;gap:6px;align-items:flex-start}#searchbox #qBtn{flex:none}#searchbox.col #q,#searchbox.col #results{display:none!important}#searchbox:not(.col) #qBtn{display:none}
+.dtile{display:grid;grid-template-columns:1fr 1fr;gap:8px}.dtile div{border:1px solid var(--line);border-radius:10px;padding:8px}.dtile span{display:block;font-size:11px;color:var(--muted)}.dtile b{font:700 17px var(--display);color:var(--good)}
+.pwrow{display:flex;gap:8px;align-items:center;padding:8px;border:1px solid var(--line);border-radius:10px;cursor:pointer}.pwrow:hover{border-color:var(--accent)}.pwrow span{flex:1;min-width:0}.pwrow small{display:block;color:var(--muted)}
+#pwList{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+@media (max-width:1250px) and (min-width:861px){:root{--dw:300px;--sw:380px}#topbar .tlogo{display:none}}
+@media (max-width:860px){
+  :root{--tbh:44px;--top2:56px}
+  #topbar{top:6px;left:6px;right:6px;gap:5px;padding:0 5px}
+  #topbar .tlogo,#tSteps{display:none}
+  #tProj{max-width:30vw;padding:6px 8px}
+  #topbar .lbl,#tRight #btnTheme{display:none}
+  #tSub{flex:1 1 auto}
+  #tRight button{padding:6px 8px;min-height:36px}
+  #side,#side.full{top:auto;left:6px;right:6px}
+  #dock{top:var(--top2);left:6px;right:6px;bottom:auto;width:auto;max-height:44px;overflow:hidden;padding:6px 10px;z-index:1250}
+  #dock>*:not(#dockMini){display:none}
+  #dockMini{display:block;font:600 13px var(--font);color:var(--good);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;line-height:30px}
+  html.dockopen #dock{max-height:70vh;overflow:auto;padding:10px;z-index:1450}
+  html.dockopen #dock>*:not(#dockMini){display:block}html.dockopen #dock>#dockHead{display:flex}html.dockopen #dock>[hidden]:not(#dockMini){display:none}
+  html.dockopen #dock #dockHide{display:block}
+  #dockShow,html.dockoff #dockShow{display:none}html.dockoff #dock{display:flex}
+  #toolbar,#mapwrap.open #toolbar{top:calc(var(--top2) + 50px);left:54px;right:10px}
+  .leaflet-top{top:100px}#mapwrap.open .leaflet-top.leaflet-left{margin-left:0}
+  .leaflet-bottom.leaflet-right{margin-right:0}
+  #hud{left:10px}
+}
 </style>
 </head>
 <body>
 <div id="app">
+  <header id="topbar">
+    <b class="tlogo">PV Планер</b>
+    <button type="button" id="tProj" title="Проекти: отвори, търси, нов">📁 <span id="tProjName">Без име</span></button>
+    <div id="tSub"></div>
+    <nav id="tSteps"></nav>
+    <span id="tRight"></span>
+  </header>
   <div id="mapwrap" class="open">
     <div id="map"></div>
     <div id="toolbar">
-      <div id="searchbox">
+      <div id="searchbox"><button type="button" class="tb" id="qBtn" title="Търсене на адрес, координати или имот" aria-label="Търсене">🔍</button>
         <input id="q" type="search" placeholder="Адрес, координати или имот (10135.1504.5 · 000450 Дъбово)" aria-label="Търсене на място" autocomplete="off">
         <div id="results"></div>
       </div>
@@ -1115,7 +1184,7 @@ table.rt td:first-child{width:38%;color:#445}
       <button id="btnUndo" class="tb" type="button" title="Отмени (Ctrl+Z)" aria-label="Отмени" disabled>↶</button>
       <button id="btnRedo" class="tb" type="button" title="Повтори (Ctrl+Y)" aria-label="Повтори" disabled>↷</button>
       <button id="btnTpMap" class="tb" type="button" data-s="utility">+ ТП</button><button id="btnGateMap" class="tb" type="button" data-s="utility">Вход</button><button id="btn3d" class="tb" type="button" disabled>3D преглед</button>
-      <button id="qSave" class="tb" type="button" title="Запази проекта" aria-label="Запази проекта">💾 Запази</button>
+      <button id="qSave" class="tb" type="button" title="Запази проекта" aria-label="Запази проекта">💾<span class="lbl"> Запази</span></button>
       <div id="drawhint">Клик = точка · двоен клик или Enter = край · Backspace = назад · Esc = отказ</div>
     </div>
     <div id="hud">— панела</div>
@@ -1127,21 +1196,18 @@ table.rt td:first-child{width:38%;color:#445}
     <div id="sidehead"><div id="grip" role="button" aria-label="Размер на панела"></div><b>PV Планер</b><span><button id="btnSet" type="button" title="Настройки по подразбиране" aria-label="Настройки">⚙</button><button id="btnTheme" type="button" title="Светла / тъмна тема" aria-label="Смени темата">☀</button> <button id="btnFull2" type="button" title="Цял екран">⛶ Цял екран</button> <button id="btnHide" type="button">Скрий ›</button></span><div id="sumline"></div></div>
 
     <div id="tabbar">
-      <div id="subbar"><select id="subSel" aria-label="Подобект"></select><div id="subTot" hidden></div><select id="subKind" title="Вид на подобекта"><option value="pv">PV (панели)</option><option value="bess">BESS</option><option value="empty">Празно</option><option value="roof" hidden>Покрив</option></select><button type="button" id="subAdd" title="Нов подобект с отделна конфигурация">+ Подобект</button><button type="button" id="subFit" title="Покажи подобекта на картата">⌖</button><button type="button" id="subRen" title="Преименувай">✎</button><button type="button" id="subDel" title="Изтрий подобекта">×</button></div>
+      <div id="subbar"><select id="subSel" aria-label="Подобект"></select><div id="subTot" hidden></div><select id="subKind" title="Вид на подобекта"><option value="pv">PV (панели)</option><option value="bess">BESS</option><option value="empty">Празно</option><option value="roof" hidden>Покрив</option></select><button type="button" id="subAdd" title="Нов подобект с отделна конфигурация">+<span class="lbl"> Подобект</span></button><button type="button" id="subFit" title="Покажи подобекта на картата">⌖</button><button type="button" id="subRen" title="Преименувай">✎</button><button type="button" id="subDel" title="Изтрий подобекта">×</button></div>
       <div id="calcbar" hidden><span id="calcMsg"></span><button type="button" id="calcGo">Изчисли</button><button type="button" id="calcTgl"></button></div>
       <button type="button" id="kpi" title="Към пълните резултати"><span id="kpiTxt">Начертай терен, за да видиш резултата</span><i>›</i></button>
       <div id="tabs">
-        <button type="button" data-go="res">Резултат</button>
-        <button type="button" data-go="site"><i>1</i>Обект</button>
-        <button type="button" data-go="plots" data-m="fixed ew track"><i>1+</i>Площи</button>
-        <button type="button" data-go="terrain"><i>2</i>Терен</button>
-        <button type="button" data-go="mount"><i>3</i>Оборудване</button>
+        <button type="button" data-go="site"><i>1</i>Площи и подобекти</button>
+        <button type="button" data-go="mount"><i>2</i>Оборудване</button>
+        <button type="button" data-go="terrain"><i>3</i>Разположение</button>
         <button type="button" data-go="elec"><i>4</i><span class="lElec">Ел. част</span></button>
-        <button type="button" data-go="bess" hidden><i>B</i>BESS</button>
-        <button type="button" data-go="yield"><i>5</i>Добив</button>
-        <button type="button" data-go="energy"><i>6</i><span class="lEnergy">Енергия</span></button>
+        <button type="button" data-go="bess" hidden><i>5</i>BESS</button>
+        <button type="button" data-go="yield"><i>6</i>Добив</button>
         <button type="button" data-go="fin"><i>7</i>Финанси</button>
-        <button type="button" data-go="file"><i>8</i>Отчет</button>
+        <button type="button" data-go="file"><i>8</i>Анализ и отчет</button>
       </div>
     </div>
     <section class="card" aria-live="polite" data-tab="res">
@@ -1170,18 +1236,23 @@ table.rt td:first-child{width:38%;color:#445}
       </ol>
     </section>
 
-    <section class="card" data-tab="yield res">
+    <section class="card" data-tab="file" id="cmpCard">
       <h2 id="cmpTitle">Сравнение на монтажите</h2>
       <table class="cmp" id="cmp"><thead><tr><th>Монтаж</th><th>Панели</th><th>MWp</th><th>kWh/kWp</th><th>MWh/год</th></tr></thead><tbody><tr><td colspan="5" style="text-align:left;color:var(--muted)">Начертай полигон.</td></tr></tbody></table>
       <p class="note" id="cmpNote">Всеки монтаж е разположен със същия панел, отстъп и междини. Най-доброто е в зелено.</p>
     </section>
 
-    <section class="card" data-tab="site">
+    <section class="card" data-tab="proj" id="projCard">
       <h2>Проект</h2>
       <div class="projbar"><input id="pName" type="text" placeholder="Име на проекта, напр. Варна 5 MW"><button id="pSave" class="primary" type="button" title="Запази на сървъра" aria-label="Запази на сървъра">💾</button></div>
       <p class="note" id="pStatus"></p>
       <div class="projbar" style="margin-top:6px"><select id="pList" aria-label="Проекти"></select><button id="pLoad" type="button">Отвори</button></div>
       <div class="row" style="margin-top:6px"><button id="pNew" type="button">Нов проект</button><button id="pDel" type="button">Изтрий избрания</button></div>
+    </section>
+    <section class="card" data-tab="site" id="subCfg">
+      <h2>Подобект</h2>
+      <div id="subCfgBody" class="row"></div>
+      <p class="note">Смяната на вида (PV / BESS / празно) пита за потвърждение, защото променя подобекта.</p>
     </section>
     <section class="card" data-tab="site">
       <h2>Вид на системата</h2>
@@ -1232,13 +1303,8 @@ table.rt td:first-child{width:38%;color:#445}
       <p class="note">Профилът на хоризонта е от PVGIS: изчислен от модела на релефа, с околните хълмове и планини, без сгради и дървета. Сивото е закритото небе. Оранжевото е пътят на слънцето на 21 юни, синьото на 21 декември. Където пътят на слънцето е в сивото, слънцето е зад хоризонта. Добивът по PVGIS вече отчита това.</p>
     </section>
 
-    <section class="card" data-tab="site" data-m="fixed ew track">
-      <h2>Площи</h2>
-      <button type="button" id="btnReas" class="primary" style="width:100%">Площи и зони: добави, преименувай, слей, разпредели</button>
-      <p class="note">Всичко за площите е в прозореца, който се отваря отляво: имоти по идентификатор, импорт, преименуване, сливане, изтриване, забранени зони, пътища за достъп и подобекти.</p>
-    </section>
 
-    <section class="card" data-tab="plots" data-m="fixed ew track" id="plotsCard">
+    <section class="card" data-tab="site" data-m="fixed ew track" id="plotsCard">
       <h2>Площи и зони</h2>
       <div id="plotsBody"></div>
   <div id="plotsExtra" style="margin-top:12px">
@@ -1274,7 +1340,7 @@ table.rt td:first-child{width:38%;color:#445}
       <div hidden><select id="panelSel"></select><div id="libList"></div><input id="fName"><input id="fWp"><input id="fL"><input id="fW"><button id="fSave" type="button"></button><button id="fNew" type="button"></button><button id="fReset" type="button"></button></div>
     </section>
 
-    <section class="card" data-tab="mount">
+    <section class="card" data-tab="terrain">
       <h2>Маси и разположение</h2>
       <div class="selbox only" data-m="fixed ew track"><b id="tblName"></b><p class="note" id="tblInfo"></p></div>
       <button type="button" class="openLib primary only" data-m="fixed ew track" data-k="tbl" style="width:100%;margin:6px 0 10px">Избери маса от библиотеката</button>
@@ -1326,7 +1392,7 @@ table.rt td:first-child{width:38%;color:#445}
       <div class="tiles" id="radOut" style="margin-top:10px"></div>
       <div class="bars" id="bars" aria-label="Добив по месеци"></div>
     </section>
-    <section class="card" data-tab="res" id="pxCard" style="display:none">
+    <section class="card" data-tab="yield" id="pxCard" style="display:none">
       <h2>Вероятност на добива – P50 / P75 / P90</h2>
       <div id="pxOut"></div>
       <details class="more"><summary>Неопределености</summary>
@@ -1349,7 +1415,7 @@ table.rt td:first-child{width:38%;color:#445}
       <h2>Резултат по парцели</h2>
       <div id="plotRes"></div>
     </section>
-    <section class="card" data-tab="yield res">
+    <section class="card" data-tab="yield">
       <h2>Дърво на загубите</h2>
       <div id="lossTree"><p class="note">Начертай площ.</p></div>
       <p class="note">Добивът се смята час по час: лъчение в равнината на панелите (от избрания източник), засенчване между редовете, ъгъл на падане, температура на клетките по коефициента на панела, клипинг на инвертора и загубите от шаблона. Кабелите, трафопостовете и присъединяването се смятат от лейаута в „Ел. част“. Performance ratio (PR) е резултат, а не входни данни.</p>
@@ -1410,7 +1476,7 @@ table.rt td:first-child{width:38%;color:#445}
     </section>
 
 
-    <section class="card" data-tab="energy" data-s="roof ground">
+    <section class="card" data-tab="energy fin" data-s="roof ground">
       <h2>Консумация</h2>
       <div class="mon" id="consGrid"></div>
       <div class="grid2">
@@ -1421,13 +1487,13 @@ table.rt td:first-child{width:38%;color:#445}
       <p class="note">Въведи kWh за месец от сметките. Цените са примерни, замени ги с твоите. Денонощният профил е предположение (няма почасови данни): добавя точност само ако подбереш най-близкия до реалния. Излишъкът се брои по „цена на излишъка“ без лимит, затова при система доста над консумацията сметката може да стане отрицателна.</p>
     </section>
 
-    <section class="card" data-tab="energy" data-s="utility">
+    <section class="card" data-tab="energy fin" data-s="utility">
       <h2>Продажба на енергия</h2>
       <div class="grid2" id="fSell"></div>
       <p class="note">Примерна цена за продажба. Въведи реалната от договора или борсата.</p>
     </section>
 
-    <section class="card" data-tab="energy">
+    <section class="card" data-tab="energy fin">
       <h2>Батерия (BESS)</h2>
       <div class="grid2" id="fBat"></div>
       <p class="note" data-s="roof ground">Собствено потребление: зарежда от излишъка на PV и разрежда при нужда. Арбитраж: зарежда от мрежата на нощна цена и разрежда през деня, ако дневната цена е достатъчно по-висока. „И двата“ използва излишъка и допълва от мрежата само докъм остатъка.</p>
@@ -1448,6 +1514,11 @@ table.rt td:first-child{width:38%;color:#445}
       <p class="note">Всички стойности са примерни и редактируеми, не са оферта. Заложи реалните цени от оферти. Анализът е без данъци и без финансиране. Приходът през годините расте с „Ръст на цената“ и спада с деградацията.</p>
     </section>
 
+    <section class="card" data-tab="file" id="anaCard">
+      <h2>Анализ</h2>
+      <div id="anaBody"></div>
+      <p class="note">Оптималният ъгъл и сравнението на монтажите се смятат за текущия подобект.</p>
+    </section>
     <section class="card" data-tab="file">
       <h2>Отчет и експорт</h2>
       <div class="explist">
@@ -1465,20 +1536,26 @@ table.rt td:first-child{width:38%;color:#445}
     </section>
     <div id="stepnav"><button type="button" id="stPrev">‹ Назад</button><button type="button" id="stNext" class="primary">Напред ›</button></div>
   </aside>
+  <aside id="dock" aria-label="Резултат">
+    <div id="dockHead"><div class="seg" id="dockSeg"><button type="button" data-d="tot">Общо</button><button type="button" data-d="sub">Подобект</button><button type="button" data-d="tbl">Таблица</button></div><button type="button" id="dockHide" title="Скрий резултата" aria-label="Скрий резултата">›</button></div>
+    <div id="dockMini"></div>
+    <div id="dockCalc"></div>
+    <div id="dockTot"></div>
+    <div id="dockSub"></div>
+    <div id="dockTbl"></div>
+  </aside>
+  <button type="button" id="dockShow" class="tb">‹ Резултат</button>
 </div>
 
 <nav id="bnav" aria-label="Раздели">
-  <button type="button" data-go="res">Резултат</button>
-  <button type="button" data-go="site">1 Обект</button>
-  <button type="button" data-go="bess" hidden>BESS</button>
-  <button type="button" data-go="plots" data-m="fixed ew track">1+ Площи</button>
-  <button type="button" data-go="terrain">2 Терен</button>
-  <button type="button" data-go="mount">3 Оборудване</button>
+  <button type="button" data-go="site">1 Площи</button>
+  <button type="button" data-go="mount">2 Оборудване</button>
+  <button type="button" data-go="terrain">3 Разположение</button>
   <button type="button" data-go="elec">4 <span class="lElec">Ел. част</span></button>
-  <button type="button" data-go="yield">5 Добив</button>
-  <button type="button" data-go="energy">6 <span class="lEnergy">Енергия</span></button>
+  <button type="button" data-go="bess" hidden>5 BESS</button>
+  <button type="button" data-go="yield">6 Добив</button>
   <button type="button" data-go="fin">7 Финанси</button>
-  <button type="button" data-go="file">8 Отчет</button>
+  <button type="button" data-go="file">8 Анализ</button>
   <button type="button" id="bn3d">3D</button>
 </nav>
 <div id="toast" hidden></div>
@@ -2644,7 +2721,7 @@ try{
   if(raw){
     if(raw.sys)S.sys=raw.sys;else if(raw.prm&&raw.prm.mode==="roof")S.sys="roof";
     if(raw.src)S.src=raw.src;
-    if(raw.tab)S.tab={proj:"site"}[raw.tab]||raw.tab;
+    if(raw.tab)S.tab={proj:"site",res:"site",plots:"site",energy:"fin"}[raw.tab]||raw.tab;
     if(Array.isArray(raw.invLib)&&raw.invLib.length)S.invLib=raw.invLib;
     S.invLib.forEach(function(p){var d=DEF_INV.filter(function(x){return x.id===p.id})[0];if(d&&p.vmin==null)["vmin","vmax","vdcmax","imppt","nmppt"].forEach(function(k){p[k]=d[k]})});
     ["elec","cons","bat","fin","terr","ss"].forEach(function(k){if(raw[k])S[k]=Object.assign({},S[k],raw[k])});
@@ -4427,7 +4504,7 @@ function impAssign(polys,src,reas,nofit){
     toast(idx.length+" площи → "+out.length+(out.length>1?" (не се допират)":""),3500);
   }
   function close(){if(impPrev){map.removeLayer(impPrev);impPrev=null}window.impReas=false;
-    if(reas){BODY.innerHTML="";window.reasClose=null;if(S.tab==="plots")setTimeout(function(){if(S.tab==="plots"&&!window.impReas)subReassign(true)},30);return}
+    if(reas){BODY.innerHTML="";window.reasClose=null;if(S.tab==="site")setTimeout(function(){if(S.tab==="site"&&!window.impReas)subReassign(true)},30);return}
     o.hidden=true;o.classList.remove("side");window.impClose=null}
   if(reas)window.reasClose=function(){if(impPrev){map.removeLayer(impPrev);impPrev=null}window.impReas=false;BODY.innerHTML="";window.reasClose=null};
   if(!reas)window.impClose=close;
@@ -4495,7 +4572,7 @@ function subUI(){
   (S.subs&&S.subs.length?S.subs:[{name:"Обект"}]).forEach(function(sb,i){var o=document.createElement("option");o.value=i;o.textContent=sb.name+(sb.res&&sb.res.kwp?" · "+(sb.res.kwp>=1000?nf(sb.res.kwp/1000,2)+" MWp":nf(sb.res.kwp,0)+" kWp"):"");sel.appendChild(o)});
   sel.value=S.subIdx||0;
   $("subRen").hidden=$("subDel").hidden=!has;
-  renderSubSum();subTotLine();drawOtherSubs();if(typeof ssSelUI==="function")ssSelUI();
+  renderSubSum();subTotLine();try{dockTotUI()}catch(_){}drawOtherSubs();if(typeof ssSelUI==="function")ssSelUI();
 }
 function subSwitch(i){
   if(!S.subs||i===S.subIdx||!S.subs[i])return;
@@ -4973,7 +5050,7 @@ function infraForm(){
   if($("goBess"))$("goBess").onclick=function(){setTab("bess")};
   ssSelUI();
 }
-var STEPS_PV=["site","plots","terrain","mount","elec","yield","energy","fin","file"];
+var STEPS_PV=["site","mount","terrain","elec","yield","fin","file"];
 function infraUI(){
   var on=!!S.noPV,k=subKindOf();
   if($("subKind")){$("subKind").value=(k==="fixed"||k==="ew"||k==="track")?"pv":k;$("subKind").disabled=k==="roof";var ro=$("subKind").querySelector('option[value="roof"]');if(ro)ro.hidden=k!=="roof"}
@@ -4981,7 +5058,7 @@ function infraUI(){
   document.body.classList.toggle("nopv",on);
   ["mount","elec","yield","energy"].forEach(function(t){Array.prototype.forEach.call(document.querySelectorAll('[data-go="'+t+'"]'),function(b){b.hidden=on})});
   Array.prototype.forEach.call(document.querySelectorAll('[data-go="bess"]'),function(b){b.hidden=!S.bessOn});
-  STEPS.length=0;(on?["site","plots","terrain"].concat(S.bessOn?["bess"]:[],["fin","file"]):STEPS_PV).forEach(function(x){STEPS.push(x)});
+  STEPS.length=0;(on?["site","terrain"].concat(S.bessOn?["bess"]:[],["fin","file"]):STEPS_PV).forEach(function(x){STEPS.push(x)});
   if(on&&["mount","elec","yield","energy"].indexOf(S.tab)>=0)setTab("site");
   if(!S.bessOn&&S.tab==="bess")setTab("site");
   if(on){infraForm();bessUI()}else infraClear();
@@ -6016,7 +6093,7 @@ function applyVis(){
   var m=S.prm.mode,sys=S.sys,tab=S.tab;
   Array.prototype.forEach.call(document.querySelectorAll("[data-tab],[data-m],[data-s]"),function(el){
     var ok=true,a=el.getAttribute("data-tab");
-    if(a&&a.split(" ").indexOf(tab)<0)ok=false;
+    if(a&&a!=="dock"&&a.split(" ").indexOf(tab)<0)ok=false;
     a=el.getAttribute("data-m");if(a&&a.split(" ").indexOf(m)<0)ok=false;
     a=el.getAttribute("data-s");if(a&&a.split(" ").indexOf(sys)<0)ok=false;
     el.hidden=!ok;
@@ -6052,13 +6129,61 @@ function onSysChange(sys){
   writePrm();buildForms();renderPoly();renderFacetUI();save();
   calc(true);recalcFin();
 }
-var STEPS=["site","plots","terrain","mount","elec","yield","energy","fin","file"];
+var STEPS=["site","mount","terrain","elec","yield","fin","file"];
 function stepUI(){var t=S.tab,a=$("app");STEPS.concat(["res"]).forEach(function(k){a.classList.toggle("st-"+k,k===t)});a.classList.toggle("hasplots",S.plots.length>0||S.facets.length>0);
   var i=STEPS.indexOf(t),n=$("stepnav");n.hidden=i<0;if(i<0)return;var lb=function(k){var b=document.querySelector('#tabs [data-go="'+k+'"]');return b?b.textContent.replace(/^\d/,"").trim():k};
   $("stPrev").hidden=i===0;$("stPrev").textContent="‹ "+(i>0?lb(STEPS[i-1]):"");$("stNext").hidden=i===STEPS.length-1;$("stNext").textContent=(i<STEPS.length-1?lb(STEPS[i+1]):"")+" ›"}
 $("stPrev").onclick=function(){var i=STEPS.indexOf(S.tab);if(i>0)setTab(STEPS[i-1])};$("stNext").onclick=function(){var i=STEPS.indexOf(S.tab);if(i<STEPS.length-1)setTab(STEPS[i+1])};
 $("btnTpMap").onclick=function(){$("btnTpAdd").click()};$("btnGateMap").onclick=function(){$("btnGateAdd").click()};
-function setTab(t){if(t!=="plots"&&window.reasClose)window.reasClose();S.tab=t;if(t==="plots")setTimeout(function(){subReassign()},0);syncSysUI();save();stepUI();$("kpi").classList.toggle("on",t==="res");if(t==="fin")recalcFin();if(t==="terrain")renderHorizon();if(t==="terrain")setTimeout(renderSlope,0);$("side").scrollTop=0}
+
+/* ===== v2: подреждане на интерфейса ===== */
+var FULLT={mount:1,elec:1,yield:1,fin:1,energy:1,file:1};
+(function(){
+  $("tSub").appendChild($("subSel"));$("tSub").appendChild($("subAdd"));
+  $("tSteps").appendChild($("tabs"));
+  ["qSave","btnSet","btnTheme"].forEach(function(id){if($(id))$("tRight").appendChild($(id))});
+  var sc=$("subCfgBody");["subKind","subFit","subRen","subDel"].forEach(function(id){if($(id))sc.appendChild($(id))});
+  $("dockCalc").appendChild($("calcbar"));
+  var rc=document.querySelector('#side section[data-tab="res"][aria-live]');if(rc){rc.setAttribute("data-tab","dock");$("dockSub").appendChild(rc)}
+  ["subCard","plotCard"].forEach(function(id){var e=$(id);if(e){e.setAttribute("data-tab","dock");$("dockTbl").appendChild(e)}});
+  $("dockTot").appendChild($("subTot"));
+  var fa=document.querySelectorAll("#btnFull2")[1];if(fa){fa.id="btnFullA";fa.hidden=false;fa.style.marginTop="0";fa.onclick=function(){$("btnFull").hidden=false;$("btnFull").click()};$("anaBody").appendChild(fa)}
+})();
+function dockSeg(d){S.ui.dock=d;Array.prototype.forEach.call(document.querySelectorAll("#dockSeg button"),function(b){b.classList.toggle("on",b.dataset.d===d)});
+  $("dockTot").hidden=d!=="tot";$("dockSub").hidden=d!=="sub";$("dockTbl").hidden=d!=="tbl";if(d==="tot")dockTotUI();try{save()}catch(_){}}
+Array.prototype.forEach.call(document.querySelectorAll("#dockSeg button"),function(b){b.onclick=function(){dockSeg(b.dataset.d)}});
+function dockShow(on){document.documentElement.classList.toggle("dockoff",!on);S.ui.dockOff=!on;try{save()}catch(_){};setTimeout(function(){try{map.invalidateSize()}catch(_){}},50)}
+$("dockHide").onclick=function(){if(innerWidth<=860){document.documentElement.classList.remove("dockopen");return}dockShow(false)};$("dockShow").onclick=function(){dockShow(true)};
+$("dockMini").onclick=function(){document.documentElement.classList.toggle("dockopen")};
+function dockTotUI(){
+  var R0=typeof subRows==="function"?subRows():[],multi=S.subs&&S.subs.length>1,t={dc:0,ac:0,mwh:0,area:0,nTP:0,bmw:0,bmwh:0,mod:0};
+  if(multi)R0.forEach(function(r){for(var k in t)t[k]+=r[k]||0});
+  var h="";
+  if(multi){h='<div class="dtile"><div><span>DC мощност</span><b>'+nf(t.dc,2)+' MWp</b></div><div><span>AC мощност</span><b>'+nf(t.ac,2)+' MW</b></div><div><span>Годишен добив</span><b>'+nf(t.mwh,0)+' MWh</b></div><div><span>Специфичен добив</span><b>'+(t.dc?nf(t.mwh/t.dc,0)+' kWh/kWp':'—')+'</b></div><div><span>DC/AC</span><b>'+(t.ac?nf(t.dc/t.ac,2):'—')+'</b></div><div><span>Площ</span><b>'+nf(t.area,1)+' ха</b></div>'+(t.bmw?'<div><span>BESS</span><b>'+nf(t.bmw,0)+' MW</b></div><div><span>BESS енергия</span><b>'+nf(t.bmwh,0)+' MWh</b></div>':'')+'</div><p class="note">'+S.subs.length+' подобекта. Разбивката е в „Таблица“.</p>'}
+  else h='<p class="note">Проектът има един подобект – общото е същото като „Подобект“.</p><div class="dtile"><div><span>Мощност DC</span><b>'+esc($("sPower").textContent)+'</b></div><div><span>Годишен добив</span><b>'+esc($("sYield").textContent)+'</b></div><div><span>Специфичен добив</span><b>'+esc($("sSpec").textContent)+'</b></div><div><span>Площ</span><b>'+esc($("sArea").textContent)+'</b></div></div>';
+  var b=$("dockTotBody");if(!b){b=document.createElement("div");b.id="dockTotBody";$("dockTot").insertBefore(b,$("dockTot").firstChild)}b.innerHTML=h;
+  $("dockMini").textContent=(multi?"Проект: "+nf(t.dc,2)+" MWp · "+nf(t.mwh,0)+" MWh":$("kpiTxt").textContent)+"  ▾";
+}
+function projWin(){var o=$("lossv");o.hidden=false;o.classList.remove("side");o.querySelector(".rbar b").textContent="Проекти";
+  try{renderProjList()}catch(_){}
+  $("lossBody").innerHTML='<div class="row"><input id="pwQ" type="search" placeholder="Търси проект…" style="flex:1"><button type="button" class="primary" id="pwNew">+ Нов проект</button></div>'+
+    '<div class="row" style="margin-top:8px"><input id="pwName" type="text" placeholder="Име на текущия проект" value="'+esc($("pName").value)+'" style="flex:1"><button type="button" id="pwSave">💾 Запази</button><button type="button" id="pwFile">Отвори JSON файл</button></div><p class="note" id="pwSt">'+esc($("pStatus").textContent)+'</p><div id="pwList"></div>';
+  function list(){var q=$("pwQ").value.trim().toLowerCase(),L=Array.prototype.filter.call($("pList").options,function(op){return op.value&&(!q||op.textContent.toLowerCase().indexOf(q)>=0)});
+    $("pwList").innerHTML=L.length?L.map(function(op){var t=op.textContent.split(" · ");return'<div class="pwrow" data-v="'+esc(op.value)+'"><span><b>'+esc(t[0])+'</b><small>'+esc(t.slice(1).join(" · "))+'</small></span><button type="button" data-del="'+esc(op.value)+'" title="Изтрий">🗑</button></div>'}).join(""):'<p class="note">Няма намерени проекти.</p>';
+    Array.prototype.forEach.call($("pwList").querySelectorAll(".pwrow"),function(r){r.onclick=function(e){if(e.target.dataset.del){$("pList").value=e.target.dataset.del;$("pDel").click();setTimeout(function(){try{renderProjList()}catch(_){}list()},800);return}$("pList").value=r.dataset.v;$("pLoad").click();o.hidden=true}})}
+  $("pwQ").oninput=list;list();setTimeout(function(){$("pwQ").focus()},50);
+  $("pwNew").onclick=function(){o.hidden=true;$("pNew").click()};
+  $("pwSave").onclick=function(){var n=$("pwName").value.trim();if(!n){$("pwName").focus();return}$("pName").value=n;try{$("pName").dispatchEvent(new Event("input"))}catch(_){}$("pSave").click();setTimeout(function(){$("pwSt").textContent=$("pStatus").textContent;try{renderProjList()}catch(_){}list()},1500)};
+  $("pwFile").onclick=function(){o.hidden=true;$("pOpenFile").click()};
+}
+$("tProj").onclick=projWin;
+function topbarUI(){$("tProjName").textContent=$("pName").value.trim()||"Без име"}
+(function(){var sb=$("searchbox");function col(){if(!$("q").value&&(S.plots.length||(S.subs&&S.subs.length>1)))sb.classList.add("col")}
+  col();$("qBtn").onclick=function(){sb.classList.remove("col");$("q").focus()};$("q").addEventListener("blur",function(){setTimeout(col,300)})})();
+function setTab(t){if(t==="res"){dockShow(true);dockSeg("sub");if(innerWidth<=860)document.documentElement.classList.add("dockopen");return}
+  if(t==="plots")t="site";if(t==="energy")t="fin";if(t==="proj"){projWin();return}
+  if(t!=="site"&&window.reasClose)window.reasClose();S.tab=t;if(t==="site"&&S.prm.mode!=="roof")setTimeout(function(){if(S.tab==="site")subReassign()},0);
+  if(innerWidth>860){$("side").classList.toggle("full",!!FULLT[t]);S.ui.full=!!FULLT[t];setTimeout(function(){try{map.invalidateSize()}catch(_){}},60)}syncSysUI();save();stepUI();$("kpi").classList.toggle("on",t==="res");if(t==="fin")recalcFin();if(t==="terrain")renderHorizon();if(t==="terrain")setTimeout(renderSlope,0);$("side").scrollTop=0}
 Array.prototype.forEach.call(document.querySelectorAll("#sysSeg button"),function(b){b.onclick=function(){var k=b.getAttribute("data-sys");if(k==="ground"&&S.sys!=="roof")return;onSysChange(k==="ground"?(S.lastGround||"ground"):"roof")}});
 Array.prototype.forEach.call(document.querySelectorAll("#useSeg button"),function(b){b.onclick=function(){S.lastGround=b.getAttribute("data-use");onSysChange(S.lastGround)}});
 Array.prototype.forEach.call(document.querySelectorAll("#tabs button,#bnav button[data-go]"),function(b){b.onclick=function(){
@@ -6211,7 +6336,7 @@ function kpiUpdate(){
   setTimeout(renderPxx,0);
   if(S.noPV)return;
   var g=function(id){var e=$(id);return e?e.textContent.trim():"—"},pw=g("sPower"),y=g("sYield"),sp=g("sSpec");
-  $("kpiTxt").textContent=pw==="—"?"Начертай терен, за да видиш резултата":pw+" · "+y+" · "+sp;
+  $("kpiTxt").textContent=pw==="—"?"Начертай терен, за да видиш резултата":pw+" · "+y+" · "+sp;try{dockTotUI()}catch(_){}
   if($("sumline"))$("sumline").textContent=pw==="—"?"Начертай терен ›":pw+" · "+y+" · "+sp+" ›";
 }
 $("kpi").onclick=function(){setTab("res")};
@@ -6235,16 +6360,18 @@ setInterval(function(){
   $("modeX").textContent=m.lbl||"Отказ";modeCur=m;c.hidden=false;c.classList.toggle("drw",!!drawing);
 },250);
 $("modeX").onclick=function(){if(modeCur)modeCur.x()};
-$("btnFull2").onclick=function(){$("btnFull").click()};$("btnXlsx").onclick=exportXlsx;
-$("btnReas").onclick=function(){setTab("plots")};$("btnSet").onclick=setPanel2;
+$("btnXlsx").onclick=exportXlsx;
+$("btnSet").onclick=setPanel2;
 $("calcGo").onclick=calcNow;$("calcTgl").onclick=function(){S.calcPause=!S.calcPause;S.calcAsked=true;save();if(!S.calcPause&&calcStale)calcNow();calcBar()};
-$("subKind").onchange=function(){setKind(this.value)};
+$("subKind").onchange=function(){var v=this.value,cur=S.noPV?(S.bessOn?"bess":"empty"):"pv";
+  if(v!==cur&&(S.plots.length||S.bessOn)&&!confirm("Смяна на вида на подобекта на „"+this.options[this.selectedIndex].text+"“?\nНастройките за панели/BESS на този подобект ще се променят.")){this.value=cur;return}
+  setKind(v)};
 $("subFit").onclick=subFit;setTimeout(infraUI,250);
 $("subSel").onchange=function(){subSwitch(+this.value)};$("subAdd").onclick=subAdd;$("subAll").onclick=subRecalcAll;
 $("subRen").onclick=function(){var sb=S.subs&&S.subs[S.subIdx];if(!sb)return;var n=prompt("Име на подобекта",sb.name);if(n&&n.trim()){sb.name=n.trim().slice(0,60);save();subUI()}};
 $("subDel").onclick=function(){if(!S.subs||S.subs.length<2)return;var sb=S.subs[S.subIdx];if(!confirm("Да изтрия ли подобект „"+sb.name+"“?"))return;S.subs.splice(S.subIdx,1);SUB3={};RPTC={};S.subIdx=0;subLoad(S.subs[0].state);if(S.subs.length===1){S.subs[0].state=subSnap()}writePrm();buildForms();renderLib();renderPoly();renderFacetUI();save();schedule(true);subUI()};
 setTimeout(subUI,200);$("btnImp").onclick=impForm;$("btnRoadReset").onclick=function(){S.roads.manual={};S.roads.rot={};S.roads.del={};S.roads.ang=0;buildForm("fRoad",SPEC_ROAD);save();schedule(true);toast("Пътищата са върнати в автоматично положение.")};
-new MutationObserver(function(){$("btnFull2").hidden=$("btnFull").hidden}).observe($("btnFull"),{attributes:true,attributeFilter:["hidden"]});
+
 loadLossSrv();lossInfo();loadFinSrv();finTplInfo();$("btnFinTpl").onclick=finForm;
 document.addEventListener("input",onPathEvent);
 document.addEventListener("change",onPathEvent);
@@ -7135,7 +7262,7 @@ function projStatus(){
   var sv=null;try{sv=JSON.parse(localStorage.getItem("pvplaner.saved")||"null")}catch(_){}
   if(localStorage.getItem("pvplaner.justLoaded")){localStorage.removeItem("pvplaner.justLoaded");sv={sig:projSig(),t:Date.now(),name:S.pname};localStorage.setItem("pvplaner.saved",JSON.stringify(sv))}
   var dirty=!sv||sv.sig!==projSig()||sv.name!==S.pname;
-  e.className="note "+(dirty?"dirty":"ok");if($("qSave"))$("qSave").classList.toggle("dirty",dirty);
+  e.className="note "+(dirty?"dirty":"ok");try{topbarUI()}catch(_){}if($("qSave"))$("qSave").classList.toggle("dirty",dirty);
   e.textContent=!sv?(S.plots.length||S.facets.length?"● Нов проект – не е запазен. Въведи име и натисни 💾.":"Нов проект."):(dirty?"● Има незапазени промени (последен запис "+new Date(sv.t).toLocaleString("bg-BG")+")":"✓ Запазен на сървъра · "+new Date(sv.t).toLocaleString("bg-BG"));
 }
 function markSaved(){localStorage.setItem("pvplaner.saved",JSON.stringify({sig:projSig(),t:Date.now(),name:S.pname}));projStatus()}
@@ -7149,7 +7276,9 @@ setTimeout(projStatus,300);
 function eqDefs(){try{return JSON.parse(localStorage.getItem("pvplaner.defaults")||"{}")||{}}catch(_){return{}}}
 function applyDefs(types){var D=eqDefs(),n=0;types.forEach(function(t,k){if(D[t]){try{libMsg({kind:"pvlib",type:t,item:D[t],t:Date.now()+k+Math.random()});n++}catch(e){}}});return n}
 delete S.newProj;
-if(S.tab==="plots")setTimeout(function(){subReassign()},900);
+if(S.tab==="site"&&S.prm.mode!=="roof")setTimeout(function(){if(S.tab==="site")subReassign()},900);
+dockSeg(S.ui.dock||(S.subs&&S.subs.length>1?"tot":"sub"));if(S.ui.dockOff&&innerWidth>860)document.documentElement.classList.add("dockoff");
+setTimeout(function(){setTab(S.tab||"site");topbarUI()},50);
 if(typeof DEFNEW!=="undefined"&&DEFNEW)setTimeout(function(){applyRatioDef();if(applyDefs(["tbl","pan","ond","tr"]))toast("Заредено е оборудването по подразбиране (★).",3500);save();eqUI()},600);
 renderProjList();loadSrvProjects();
 
@@ -7681,7 +7810,7 @@ $("rPrint").onclick=function(){window.print()};
 /* ---------- панел ---------- */
 function setPanel(open){
   S.ui.panel=open;
-  $("side").classList.toggle("hide",!open);
+  $("side").classList.toggle("hide",!open);document.documentElement.classList.toggle("sidehid",!open);
   $("mapwrap").classList.toggle("open",open);
   $("btnShow").hidden=open;
   save();
