@@ -1270,6 +1270,8 @@ table.rt td:first-child{width:38%;color:#445}
         <label class="only" data-m="fixed" id="lShT">Без сянка от (слънчево време)<select id="shT"><option value="12">12:00 (само по обяд)</option><option value="11.5">11:30 до 12:30</option><option value="11">11:00 до 13:00</option><option value="10.5">10:30 до 13:30</option><option value="10">10:00 до 14:00</option><option value="9.5">9:30 до 14:30</option><option value="9">9:00 до 15:00</option></select></label>
         <label class="only" data-m="fixed" id="lShAng">Ъгъл на засенчване (°)<input id="shAng" type="number" step="any" min="5" max="60" placeholder="напр. 20"></label>
         <label class="only" data-m="fixed ew track" id="lPitch">Стъпка на редовете (m)<input id="pitch" type="number" step="any" min="0" placeholder="авто"></label>
+        <label class="only" data-m="fixed ew track">Разстояние между масите в реда (m)<input id="tgap" type="number" step="any" min="0"></label>
+        <label class="only" data-m="ew">Празно между редовете (m)<input id="ewgap" type="number" step="any" min="0"></label>
       </div>
       <div class="note only" data-m="fixed ew track" id="rowInfo" style="margin-top:6px"></div>
       <details class="more" id="moreMount">
@@ -1278,8 +1280,6 @@ table.rt td:first-child{width:38%;color:#445}
           <label>Ориентация на панела<select id="orient"><option value="portrait">Портрет</option><option value="landscape">Пейзаж</option></select></label>
           <label class="only" data-m="fixed ew track">Панели по височина на маса<input id="nrows" type="number" step="1" min="1" max="8"></label>
           <label class="only" data-m="fixed ew track">Панели по дължина на маса (0 = непрекъсната)<input id="tk" type="number" step="1" min="0" max="200"></label>
-          <label class="only" data-m="fixed ew track">Разстояние между масите (m)<input id="tgap" type="number" step="any" min="0"></label>
-          <label class="only" data-m="ew">Проход между двойките (m)<input id="ewgap" type="number" step="any" min="0"></label>
           <label class="only" data-m="fixed ew track">Ъгъл на редовете (°)<input id="angle" type="number" step="any"></label>
           <label>Междина по ширина (mm)<input id="gu" type="number" step="any" min="0"></label>
           <label>Междина по височина (mm)<input id="gv" type="number" step="any" min="0"></label>
@@ -6240,7 +6240,7 @@ function libMsg(m){
     var P=S.prm;
     if(S.noPV&&!S.bessOn){S.noPV=false;delete S.bessOn}
     if(S.sys!=="roof"&&it.mode&&it.mode!==P.mode){$("mode").value=it.mode;onMode();P=S.prm}
-    P.orient=it.orient||"portrait";P.n=Math.max(1,+it.n||1);P.tk=Math.max(0,+it.k||0);P.tgap=+it.tgap||0;P.gu=it.gu!=null?+it.gu:P.gu;P.gv=it.gv!=null?+it.gv:P.gv;
+    P.orient=it.orient||"portrait";P.n=Math.max(1,+it.n||1);P.tk=Math.max(0,+it.k||0);P.tgap=+it.tgap||0;if(it.ewgap!=null&&it.ewgap!=="")P.ewgap=Math.max(0,+it.ewgap);P.gu=it.gu!=null?+it.gu:P.gu;P.gv=it.gv!=null?+it.gv:P.gv;
     if(it.tilt!=null){if(P.mode==="ew")P.tiltE=+it.tilt;else if(P.mode==="fixed")P.tiltF=+it.tilt}
     P.tbl=it.model||"";writePrm();renderPoly();try{infraUI()}catch(_){}toast("Избрана конструкция: "+P.tbl+" ("+({fixed:"юг",ew:"изток–запад",track:"тракер"}[P.mode]||P.mode)+")",3000);
   }else if(m.type==="bat"||m.type==="pcs"){bessLib(m.type,it);return
