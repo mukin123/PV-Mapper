@@ -3256,9 +3256,15 @@ function renderPoly(){
     });
     return;
   }
-  S.plots.forEach(function(p,i){editShape(p,{group:facetGroup,color:"#ff9f1c",fill:.06,label:S.plots.length>1?"Масив "+(i+1):null,live:true})});
+  S.plots.forEach(function(p,i){editShape(p,{group:facetGroup,color:"#ff9f1c",fill:.06,label:S.plots.length>1||(S.plotInfo[i]&&S.plotInfo[i].name)?plotName(i):null,live:true})});
   S.zones.forEach(function(p,i){editShape(p,{group:facetGroup,color:"#ff4d4d",fill:.22,dash:"6 5",label:"Забранена зона "+(i+1),live:false})});
 }
+/* име на масив: зададеното от потребителя, иначе оригиналното (KMZ полигон / номер на имот) */
+function plotOrig(i,long){var inf=S.plotInfo[i];return inf&&inf.merged&&inf.merged.length>1?(long?"Сляти имоти: "+inf.merged.join(", "):"Сляти имоти ("+inf.merged.length+")"):(inf&&inf.id?(inf.imp?inf.id:"Имот "+inf.id):"Масив "+(i+1))}
+function plotName(i,long){var inf=S.plotInfo[i];return inf&&inf.name?inf.name:plotOrig(i,long)}
+function plotRename(i){var inf=S.plotInfo[i]||(S.plotInfo[i]={}),o=plotOrig(i,true);
+  var n=prompt("Име на масива (празно = оригиналното)\nОригинал: "+o,inf.name||"");if(n===null)return;n=n.trim();
+  if(n&&n!==o)inf.name=n;else delete inf.name;save();renderPoly();renderShapeList();try{if(typeof rptCache==="function")rptCache()}catch(_){}}
 function renderShapeList(){
   var box=$("shapeList");if(!box)return;box.innerHTML="";
   if(S.prm.mode==="roof")return;
@@ -3269,8 +3275,9 @@ function renderShapeList(){
   }
   (S.aroads||[]).forEach(function(r,i){row("Път за достъп "+(i+1)+" · "+nf(aroadLen(r.pts),0)+" m × "+nf(r.w,1)+" m","",function(){S.aroads.splice(i,1);save();drawARoads();renderShapeList()})});
   S.plots.forEach(function(p,i){
-    var inf=S.plotInfo[i],nm=inf&&inf.merged&&inf.merged.length>1?"Сляти имоти ("+inf.merged.length+")":(inf&&inf.id?(inf.imp?inf.id:"Имот "+inf.id):"Масив "+(i+1));
-    row(nm+" · "+nf(areaLL(p)/10000,2)+" ха","",function(){S.plots.splice(i,1);S.plotInfo.splice(i,1);angCache={};renderPoly();renderShapeList();save();calc(true)});
+    var inf=S.plotInfo[i],nm=plotName(i),org=inf&&inf.name?plotOrig(i):"";
+    row(nm+(org?" ("+org+")":"")+" · "+nf(areaLL(p)/10000,2)+" ха","",function(){S.plots.splice(i,1);S.plotInfo.splice(i,1);angCache={};renderPoly();renderShapeList();save();calc(true)});
+    var d=box.lastChild,rb=document.createElement("button");rb.type="button";rb.textContent="✎";rb.title="Преименувай (оригиналното име се пази)";rb.setAttribute("aria-label","Преименувай");rb.onclick=function(){plotRename(i)};d.insertBefore(rb,d.lastChild);
   });
   if(S.plots.length>=2){
     var mb=document.createElement("button");mb.type="button";mb.textContent="Слей всички масиви в един (съседните имоти)";mb.style.width="100%";mb.style.margin="4px 0 8px";
@@ -4175,7 +4182,7 @@ function plotBreakdown(){
   var P=last.plan,per=P.perRect,cnt={},spec=P.spec||0,out=[];
   P.rects.forEach(function(r){var k=r[2]||0;cnt[k]=(cnt[k]||0)+1});
   S.plots.forEach(function(pl,i){
-    var inf=S.plotInfo[i],nm=inf&&inf.merged&&inf.merged.length>1?"Сляти имоти: "+inf.merged.join(", "):(inf&&inf.id?"Имот "+inf.id:"Масив "+(i+1));
+    var inf=S.plotInfo[i],nm=plotName(i,true);
     var n=(cnt[i]||0)*per,kwp=n*P.wp/1000,a=last.ctx.plots[i]?shoelace(last.ctx.plots[i])/10000:0;
     out.push({name:nm,area:a,n:n,kwp:kwp,mwh:kwp*spec*(1+S.prm.corr/100)/1000});
   });
@@ -4338,7 +4345,7 @@ function iaPad(){var m=innerWidth<=760,sb=document.querySelector("#side");var r=
 function subReassign(){
   if(!S.subs||!S.subs.length){S.subs=[{name:"Подобект 1",state:subSnap()}];S.subIdx=0}
   S.subs[S.subIdx].state=subSnap();
-  var all=[];S.subs.forEach(function(sb,k){(sb.state.plots||[]).forEach(function(p,i){var q=p.map(function(z){return[z[0],z[1]]}),inf=(sb.state.plotInfo||[])[i];q.nm=inf&&inf.id||("Площ "+(i+1));q.grp=sb.name;q.from=k;q.info=inf;all.push(q)})});
+  var all=[];S.subs.forEach(function(sb,k){(sb.state.plots||[]).forEach(function(p,i){var q=p.map(function(z){return[z[0],z[1]]}),inf=(sb.state.plotInfo||[])[i];q.nm=inf&&(inf.name||inf.id)||("Площ "+(i+1));q.grp=sb.name;q.from=k;q.info=inf;all.push(q)})});
   if(all.length<2){toast("Трябват поне 2 площи.",3000);return}
   impAssign(all,"Площ",true);
 }
@@ -5470,7 +5477,7 @@ $("btnExport").onclick=function(){
     S.facets.forEach(function(f,i){feats.push({type:"Feature",properties:{name:"Скат "+(i+1),tilt:f.tilt,azimuth:f.az},geometry:{type:"Polygon",coordinates:[close(f.poly)]}})});
   }else{
     var p=last.plan;rings=p.rings;count=p.count;kwp=p.kwp;mount=p.mode;
-    S.plots.forEach(function(pl,i){feats.push({type:"Feature",properties:{name:"Масив "+(i+1)},geometry:{type:"Polygon",coordinates:[close(pl)]}})});
+    S.plots.forEach(function(pl,i){feats.push({type:"Feature",properties:{name:plotName(i),orig:plotOrig(i,true)},geometry:{type:"Polygon",coordinates:[close(pl)]}})});
     S.zones.forEach(function(pl,i){feats.push({type:"Feature",properties:{name:"Забранена зона "+(i+1)},geometry:{type:"Polygon",coordinates:[close(pl)]}})});
   }
   feats.push({type:"Feature",properties:{name:"Панели",mount:mount,panel:curPanel().name,count:count,kWp:Math.round(kwp*100)/100},
@@ -7117,7 +7124,7 @@ function buildKML(){
     L2.push("</Folder>");
   }else{
     L2.push("<Folder><name>Масиви</name>");
-    S.plots.forEach(function(p,i){poly("Масив "+(i+1),p,"plot")});
+    S.plots.forEach(function(p,i){poly(plotName(i),p,"plot")});
     L2.push("</Folder><Folder><name>Забранени зони</name>");
     S.zones.forEach(function(p,i){poly("Забранена зона "+(i+1),p,"zone")});
     L2.push("</Folder>");
