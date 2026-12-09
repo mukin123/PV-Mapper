@@ -974,6 +974,7 @@ html.light #tabbar{box-shadow:0 4px 12px rgba(0,0,0,.08)}
 #lossv.side{inset:0 auto 0 0;width:min(580px,100vw);box-shadow:6px 0 30px rgba(0,0,0,.45)}
 #lossv.side #lossBody{padding:12px 14px}#lossv.side .rbar{padding:10px 14px}
 #iaTblW{max-height:calc(100vh - 300px);overflow:auto}
+#plotsBody #iaTblW{max-height:60vh}#plotsBody #iaTbl select{min-width:0;font-size:12px;padding:4px}#plotsBody #iaTbl td:last-child{width:112px}#plotsBody #iaTbl td,#plotsBody #iaTbl th{padding:3px 3px}#plotsBody .row button{padding:5px 9px;font-size:12px}#plotsBody #iaTbl .note{font-size:11px}
 #iaTbl tr[data-i]{cursor:pointer}#iaTbl tr.on td{background:rgba(34,211,238,.14)}#iaTbl select{width:100%;min-width:150px;max-width:none}#iaTbl td:last-child{width:165px}#iaTbl .iaNm{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word;font-size:13px}#iaTbl td:nth-child(4){white-space:nowrap}
 .iaNum{display:inline-block;color:#000;font:700 12px sans-serif;border-radius:10px;padding:1px 7px;border:2px solid transparent;white-space:nowrap}.iaNum.on{border-color:#fff;transform:scale(1.25)}
 @media(max-width:760px){#lossv.side{inset:auto 0 0 0;top:48vh;width:100%;box-shadow:0 -6px 30px rgba(0,0,0,.45)}#iaTblW{max-height:calc(52vh - 260px);min-height:120px}}
@@ -1129,6 +1130,7 @@ table.rt td:first-child{width:38%;color:#445}
       <div id="tabs">
         <button type="button" data-go="res">Резултат</button>
         <button type="button" data-go="site"><i>1</i>Обект</button>
+        <button type="button" data-go="plots" data-m="fixed ew track"><i>1б</i>Площи</button>
         <button type="button" data-go="terrain"><i>2</i>Терен</button>
         <button type="button" data-go="mount"><i>3</i>Оборудване</button>
         <button type="button" data-go="elec"><i>4</i><span class="lElec">Ел. част</span></button>
@@ -1233,6 +1235,20 @@ table.rt td:first-child{width:38%;color:#445}
       <p class="note">Всичко за площите е в прозореца, който се отваря отляво: имоти по идентификатор, импорт, преименуване, сливане, изтриване, забранени зони, пътища за достъп и подобекти.</p>
     </section>
 
+    <section class="card" data-tab="plots" data-m="fixed ew track" id="plotsCard">
+      <h2>Площи и зони</h2>
+      <div id="plotsBody"></div>
+  <div id="plotsExtra" style="margin-top:12px">
+    <h3 style="font-size:13px;margin:6px 0;color:var(--accent);text-transform:uppercase;letter-spacing:.06em">Пътища за достъп и забранени зони</h3>
+    <div id="shapeList"></div>
+    <div class="grid2" style="margin-top:8px">
+      <label style="grid-column:1/3">Добави имот по идентификатор<input id="parcelId" type="text" inputmode="decimal" placeholder="напр. 10135.1504.5, 10135.1504.6"></label>
+      <button id="btnParcelId" type="button" style="grid-column:1/3">Добави имотите</button>
+    </div>
+    <button type="button" id="btnImp" style="width:100%;margin-top:6px">Импорт: координати (Stereo 70, БГС2005, UTM…) или файл KML/DXF/GeoJSON</button>
+    <p class="note">Имотите идват от кадастралната карта на АГКК (INSPIRE). Нови площи се чертаят с „Добави масив“, а имоти от кадастъра – с „Имот от кадастъра“ на картата.</p>
+  </div>
+    </section>
     <section class="card" data-tab="mount" id="eqCard">
       <h2>Оборудване</h2>
       <div id="eqList"></div>
@@ -1452,6 +1468,7 @@ table.rt td:first-child{width:38%;color:#445}
   <button type="button" data-go="res">Резултат</button>
   <button type="button" data-go="site">1 Обект</button>
   <button type="button" data-go="bess" hidden>BESS</button>
+  <button type="button" data-go="plots" data-m="fixed ew track">1б Площи</button>
   <button type="button" data-go="terrain">2 Терен</button>
   <button type="button" data-go="mount">3 Оборудване</button>
   <button type="button" data-go="elec">4 <span class="lElec">Ел. част</span></button>
@@ -1471,16 +1488,6 @@ table.rt td:first-child{width:38%;color:#445}
 <div id="lossv" hidden>
   <div class="rbar"><b>Загуби и кабели</b><span><button type="button" onclick="var o=document.getElementById('lossv');if(window.impClose)window.impClose();else o.hidden=true">Затвори</button></span></div>
   <div id="lossBody"></div>
-  <div id="plotsExtra" hidden style="padding:0 14px 14px">
-    <h3 style="font-size:13px;margin:6px 0;color:var(--accent);text-transform:uppercase;letter-spacing:.06em">Пътища за достъп и забранени зони</h3>
-    <div id="shapeList"></div>
-    <div class="grid2" style="margin-top:8px">
-      <label style="grid-column:1/3">Добави имот по идентификатор<input id="parcelId" type="text" inputmode="decimal" placeholder="напр. 10135.1504.5, 10135.1504.6"></label>
-      <button id="btnParcelId" type="button" style="grid-column:1/3">Добави имотите</button>
-    </div>
-    <button type="button" id="btnImp" style="width:100%;margin-top:6px">Импорт: координати (Stereo 70, БГС2005, UTM…) или файл KML/DXF/GeoJSON</button>
-    <p class="note">Имотите идват от кадастралната карта на АГКК (INSPIRE). Нови площи се чертаят с „Добави масив“, а имоти от кадастъра – с „Имот от кадастъра“ на картата.</p>
-  </div>
 </div>
 <div id="finv" hidden>
   <div class="rbar"><b>Финансов анализ</b><span><button id="finvPrint" class="primary" type="button">Печат / PDF</button> <button id="finvClose" type="button">Затвори</button></span></div>
@@ -4339,7 +4346,7 @@ function impAdd(polys,src){
 }
 /* разпределяне на импортирани площи по подобекти */
 var impPrev=null;
-function iaPad(){var m=innerWidth<=760,sb=document.querySelector("#side");var r=sb&&!m?Math.max(40,innerWidth-sb.getBoundingClientRect().left+20):40;return m?{paddingTopLeft:[30,80],paddingBottomRight:[30,innerHeight*0.55]}:{paddingTopLeft:[Math.min(600,innerWidth/2),60],paddingBottomRight:[r,40]}}
+function iaPad(rs){var m=innerWidth<=760,sb=document.querySelector("#side");var r=sb&&!m?Math.max(40,innerWidth-sb.getBoundingClientRect().left+20):40;return m?{paddingTopLeft:[30,80],paddingBottomRight:[30,innerHeight*0.55]}:{paddingTopLeft:[rs?60:Math.min(600,innerWidth/2),60],paddingBottomRight:[r,40]}}
 function infOrig(inf,i){return inf&&inf.merged&&inf.merged.length>1?"Сляти имоти: "+inf.merged.join(", "):(inf&&inf.id?(inf.imp?inf.id:"Имот "+inf.id):"Масив "+(i+1))}
 function subReassign(nofit){
   if(!S.subs||!S.subs.length){S.subs=[{name:"Подобект 1",state:subSnap()}];S.subIdx=0}
@@ -4348,8 +4355,9 @@ function subReassign(nofit){
   impAssign(all,"Площ",true,nofit);
 }
 function impAssign(polys,src,reas,nofit){
-  $("plotsExtra").hidden=!reas;window.impReas=!!reas;
-  var o=$("lossv");o.hidden=false;o.classList.add("side");o.querySelector(".rbar b").textContent=reas?"Площи и зони":"Разпредели площите по подобекти";
+  window.impReas=!!reas;var BODY=reas?$("plotsBody"):$("lossBody");
+  if(window.reasClose&&!reas)window.reasClose();
+  var o=$("lossv");if(!reas){o.hidden=false;o.classList.add("side");o.querySelector(".rbar b").textContent="Разпредели площите по подобекти"}
   if(!S.subs||!S.subs.length){S.subs=[{name:"Подобект 1",state:subSnap()}];S.subIdx=0}
   var subs=S.subs,grps=[],touched={};polys.forEach(function(p,i){p.nm=p.nm||(src+" "+(i+1));if(p.grp&&grps.indexOf(p.grp)<0)grps.push(p.grp)});
   var NEW=["Нов A","Нов B","Нов C","Нов D","Нов E","Нов F","Нов G","Нов H"];
@@ -4368,12 +4376,12 @@ function impAssign(polys,src,reas,nofit){
       m.on("click",function(){pick(i,false)});
       layers.push({pl:pl,m:m});
     });
-    if(fit&&b.isValid())map.fitBounds(b,Object.assign({maxZoom:18},iaPad()));
+    if(fit&&b.isValid())map.fitBounds(b,Object.assign({maxZoom:18},iaPad(reas)));
   }
   function restyle(){layers.forEach(function(l,i){l.pl.setStyle(style(i));var d=l.m.getElement();if(d&&d.firstChild){d.firstChild.style.background=col(V[i]);d.firstChild.classList.toggle("on",i===act)}if(i===act)l.pl.bringToFront()});
     Array.prototype.forEach.call(document.querySelectorAll("#iaTbl tr[data-i]"),function(tr){tr.classList.toggle("on",+tr.dataset.i===act)})}
   function pick(i,pan){act=i;restyle();
-    if(pan){var bb=layers[i].pl.getBounds();map.flyToBounds(bb,Object.assign({maxZoom:Math.max(map.getZoom(),16),duration:.5},iaPad()))}
+    if(pan){var bb=layers[i].pl.getBounds();map.flyToBounds(bb,Object.assign({maxZoom:Math.max(map.getZoom(),16),duration:.5},iaPad(reas)))}
     else{var tr=document.querySelector('#iaTbl tr[data-i="'+i+'"]');if(tr)tr.scrollIntoView({block:"nearest",behavior:"smooth"})}}
   function render(){
     var nc=chk.filter(Boolean).length;
@@ -4386,7 +4394,7 @@ function impAssign(polys,src,reas,nofit){
       '<label style="display:block;margin-top:8px">Имена на новите подобекти<select id="iaNm"><option value="g">'+(reas?"по име на площта":"по папка / име на площта")+'</option><option value="n">Подобект 2, 3, …</option></select></label>'+
       '<div class="row" style="margin-top:8px"><button type="button" class="primary" id="iaGo">'+(reas?"Приложи":"Добави")+'</button><button type="button" id="iaX">Отказ</button></div>';
     var nm=$("iaNm")?$("iaNm").value:"g";
-    $("lossBody").innerHTML=h;$("iaNm").value=nm;
+    BODY.innerHTML=h;$("iaNm").value=nm;
     Array.prototype.forEach.call(document.querySelectorAll(".iaSel"),function(x){var i=+x.dataset.i;x.value=V[i];x.onchange=function(){V[i]=x.value;act=i;restyle();this.parentNode.parentNode.querySelector(".iaNum").style.background=col(V[i])};x.onfocus=function(){pick(i,true)}});
     Array.prototype.forEach.call(document.querySelectorAll(".iaChk"),function(x){x.onchange=function(){chk[+x.dataset.i]=x.checked;var n=chk.filter(Boolean).length,mb=$("iaMerge");mb.disabled=n<2;mb.textContent="Слей отметнатите"+(n?" ("+n+")":"");restyle()}});
     Array.prototype.forEach.call(document.querySelectorAll("#iaTbl tr[data-i]"),function(tr){tr.onclick=function(e){if(e.target.tagName!=="SELECT"&&e.target.tagName!=="INPUT")pick(+tr.dataset.i,true)};tr.onmouseenter=function(){if(act!==+tr.dataset.i){act=+tr.dataset.i;restyle()}}});
@@ -4415,8 +4423,11 @@ function impAssign(polys,src,reas,nofit){
     drawMap(false);render();
     toast(idx.length+" площи → "+out.length+(out.length>1?" (не се допират)":""),3500);
   }
-  function close(){if(impPrev){map.removeLayer(impPrev);impPrev=null}o.hidden=true;o.classList.remove("side");window.impClose=null;window.impReas=false;$("plotsExtra").hidden=true}
-  window.impClose=close;
+  function close(){if(impPrev){map.removeLayer(impPrev);impPrev=null}window.impReas=false;
+    if(reas){BODY.innerHTML="";window.reasClose=null;if(S.tab==="plots")setTimeout(function(){if(S.tab==="plots"&&!window.impReas)subReassign(true)},30);return}
+    o.hidden=true;o.classList.remove("side");window.impClose=null}
+  if(reas)window.reasClose=function(){if(impPrev){map.removeLayer(impPrev);impPrev=null}window.impReas=false;BODY.innerHTML="";window.reasClose=null};
+  if(!reas)window.impClose=close;
   function apply(){
     var cur=S.subIdx,byNew={},nmMode=$("iaNm").value,tot=0,nNew=0;
     S.subs[cur].state=subSnap();
@@ -4924,7 +4935,7 @@ function infraForm(){
   if($("goBess"))$("goBess").onclick=function(){setTab("bess")};
   ssSelUI();
 }
-var STEPS_PV=["site","terrain","mount","elec","yield","energy","fin","file"];
+var STEPS_PV=["site","plots","terrain","mount","elec","yield","energy","fin","file"];
 function infraUI(){
   var on=!!S.noPV,k=subKindOf();
   if($("subKind")){$("subKind").value=(k==="fixed"||k==="ew"||k==="track")?"pv":k;$("subKind").disabled=k==="roof";var ro=$("subKind").querySelector('option[value="roof"]');if(ro)ro.hidden=k!=="roof"}
@@ -4932,7 +4943,7 @@ function infraUI(){
   document.body.classList.toggle("nopv",on);
   ["mount","elec","yield","energy"].forEach(function(t){Array.prototype.forEach.call(document.querySelectorAll('[data-go="'+t+'"]'),function(b){b.hidden=on})});
   Array.prototype.forEach.call(document.querySelectorAll('[data-go="bess"]'),function(b){b.hidden=!S.bessOn});
-  STEPS.length=0;(on?["site","terrain"].concat(S.bessOn?["bess"]:[],["fin","file"]):STEPS_PV).forEach(function(x){STEPS.push(x)});
+  STEPS.length=0;(on?["site","plots","terrain"].concat(S.bessOn?["bess"]:[],["fin","file"]):STEPS_PV).forEach(function(x){STEPS.push(x)});
   if(on&&["mount","elec","yield","energy"].indexOf(S.tab)>=0)setTab("site");
   if(!S.bessOn&&S.tab==="bess")setTab("site");
   if(on){infraForm();bessUI()}else infraClear();
@@ -5988,13 +5999,13 @@ function onSysChange(sys){
   writePrm();buildForms();renderPoly();renderFacetUI();save();
   calc(true);recalcFin();
 }
-var STEPS=["site","terrain","mount","elec","yield","energy","fin","file"];
+var STEPS=["site","plots","terrain","mount","elec","yield","energy","fin","file"];
 function stepUI(){var t=S.tab,a=$("app");STEPS.concat(["res"]).forEach(function(k){a.classList.toggle("st-"+k,k===t)});a.classList.toggle("hasplots",S.plots.length>0||S.facets.length>0);
   var i=STEPS.indexOf(t),n=$("stepnav");n.hidden=i<0;if(i<0)return;var lb=function(k){var b=document.querySelector('#tabs [data-go="'+k+'"]');return b?b.textContent.replace(/^\d/,"").trim():k};
   $("stPrev").hidden=i===0;$("stPrev").textContent="‹ "+(i>0?lb(STEPS[i-1]):"");$("stNext").hidden=i===STEPS.length-1;$("stNext").textContent=(i<STEPS.length-1?lb(STEPS[i+1]):"")+" ›"}
 $("stPrev").onclick=function(){var i=STEPS.indexOf(S.tab);if(i>0)setTab(STEPS[i-1])};$("stNext").onclick=function(){var i=STEPS.indexOf(S.tab);if(i<STEPS.length-1)setTab(STEPS[i+1])};
 $("btnTpMap").onclick=function(){$("btnTpAdd").click()};$("btnGateMap").onclick=function(){$("btnGateAdd").click()};
-function setTab(t){S.tab=t;syncSysUI();save();stepUI();$("kpi").classList.toggle("on",t==="res");if(t==="fin")recalcFin();if(t==="terrain")renderHorizon();if(t==="terrain")setTimeout(renderSlope,0);$("side").scrollTop=0}
+function setTab(t){if(t!=="plots"&&window.reasClose)window.reasClose();S.tab=t;if(t==="plots")setTimeout(function(){subReassign()},0);syncSysUI();save();stepUI();$("kpi").classList.toggle("on",t==="res");if(t==="fin")recalcFin();if(t==="terrain")renderHorizon();if(t==="terrain")setTimeout(renderSlope,0);$("side").scrollTop=0}
 Array.prototype.forEach.call(document.querySelectorAll("#sysSeg button"),function(b){b.onclick=function(){var k=b.getAttribute("data-sys");if(k==="ground"&&S.sys!=="roof")return;onSysChange(k==="ground"?(S.lastGround||"ground"):"roof")}});
 Array.prototype.forEach.call(document.querySelectorAll("#useSeg button"),function(b){b.onclick=function(){S.lastGround=b.getAttribute("data-use");onSysChange(S.lastGround)}});
 Array.prototype.forEach.call(document.querySelectorAll("#tabs button,#bnav button[data-go]"),function(b){b.onclick=function(){
@@ -6172,7 +6183,7 @@ setInterval(function(){
 },250);
 $("modeX").onclick=function(){if(modeCur)modeCur.x()};
 $("btnFull2").onclick=function(){$("btnFull").click()};$("btnXlsx").onclick=exportXlsx;
-$("btnReas").onclick=function(){subReassign()};
+$("btnReas").onclick=function(){setTab("plots")};
 $("calcGo").onclick=calcNow;$("calcTgl").onclick=function(){S.calcPause=!S.calcPause;S.calcAsked=true;save();if(!S.calcPause&&calcStale)calcNow();calcBar()};
 $("subKind").onchange=function(){setKind(this.value)};
 $("subFit").onclick=subFit;setTimeout(infraUI,250);
@@ -7085,6 +7096,7 @@ setTimeout(projStatus,300);
 function eqDefs(){try{return JSON.parse(localStorage.getItem("pvplaner.defaults")||"{}")||{}}catch(_){return{}}}
 function applyDefs(types){var D=eqDefs(),n=0;types.forEach(function(t,k){if(D[t]){try{libMsg({kind:"pvlib",type:t,item:D[t],t:Date.now()+k+Math.random()});n++}catch(e){}}});return n}
 delete S.newProj;
+if(S.tab==="plots")setTimeout(function(){subReassign()},900);
 if(typeof DEFNEW!=="undefined"&&DEFNEW)setTimeout(function(){if(applyDefs(["tbl","pan","ond","tr"]))toast("Заредено е оборудването по подразбиране (★).",3500);save();eqUI()},600);
 renderProjList();loadSrvProjects();
 
