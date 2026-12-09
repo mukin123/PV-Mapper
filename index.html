@@ -970,6 +970,7 @@ html.light #tabbar{box-shadow:0 4px 12px rgba(0,0,0,.08)}
 #lossv{position:fixed;inset:0;z-index:5000;background:var(--panel-solid);color:var(--ink);overflow:auto}
 #lossv .rbar{position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;padding:10px 20px;background:#162033;color:#fff;z-index:2}
 #lossBody{max-width:900px;margin:0 auto;padding:18px}
+#plotsExtra h3:has(+#shapeList:empty){display:none}
 #lossv.side{inset:0 auto 0 0;width:min(580px,100vw);box-shadow:6px 0 30px rgba(0,0,0,.45)}
 #lossv.side #lossBody{padding:12px 14px}#lossv.side .rbar{padding:10px 14px}
 #iaTblW{max-height:calc(100vh - 300px);overflow:auto}
@@ -1227,15 +1228,9 @@ table.rt td:first-child{width:38%;color:#445}
     </section>
 
     <section class="card" data-tab="site" data-m="fixed ew track">
-      <h2>Площи за строене и забранени зони</h2>
-      <div id="shapeList"></div>
-      <div class="grid2" style="margin-top:8px">
-        <label style="grid-column:1/3">Добави имот по идентификатор<input id="parcelId" type="text" inputmode="decimal" placeholder="напр. 10135.1504.5, 10135.1504.6"></label>
-        <button id="btnParcelId" type="button" style="grid-column:1/3">Добави имотите</button>
-      <button type="button" id="btnImp" style="width:100%;margin-top:6px">Импорт: координати (Stereo 70, БГС2005, UTM…) или файл KML/DXF/GeoJSON</button>
-      <button type="button" id="btnReas" style="width:100%;margin-top:6px">Площи: преименувай, слей, разпредели по подобекти</button>
-      </div>
-      <p class="note">Имотите идват от кадастралната карта на АГКК (услуга INSPIRE). „Имот от кадастъра“: кликай върху имоти, за да ги добавиш; клик върху вече добавен имот го маха. Слоят „Кадастър (АГКК)“ в менюто на слоевете показва границите при приближение. Съседните имоти може да слееш в един масив, иначе всеки има собствен отстъп от границата. Очертанието е информативно, не е официална скица. Можеш да добавиш няколко масиви за строене. „Забранена зона“ е място, на което не се слагат панели (дере, дърво, сграда). Точки: натисни „✎ Точки“ горе, за да се покажат. Влачи за преместване, кликни върху малкия кръг между две точки за нова, двоен или десен клик върху точка за изтриване.</p>
+      <h2>Площи</h2>
+      <button type="button" id="btnReas" class="primary" style="width:100%">Площи и зони: добави, преименувай, слей, разпредели</button>
+      <p class="note">Всичко за площите е в прозореца, който се отваря отляво: имоти по идентификатор, импорт, преименуване, сливане, изтриване, забранени зони, пътища за достъп и подобекти.</p>
     </section>
 
     <section class="card" data-tab="mount" id="eqCard">
@@ -1476,6 +1471,16 @@ table.rt td:first-child{width:38%;color:#445}
 <div id="lossv" hidden>
   <div class="rbar"><b>Загуби и кабели</b><span><button type="button" onclick="var o=document.getElementById('lossv');if(window.impClose)window.impClose();else o.hidden=true">Затвори</button></span></div>
   <div id="lossBody"></div>
+  <div id="plotsExtra" hidden style="padding:0 14px 14px">
+    <h3 style="font-size:13px;margin:6px 0;color:var(--accent);text-transform:uppercase;letter-spacing:.06em">Пътища за достъп и забранени зони</h3>
+    <div id="shapeList"></div>
+    <div class="grid2" style="margin-top:8px">
+      <label style="grid-column:1/3">Добави имот по идентификатор<input id="parcelId" type="text" inputmode="decimal" placeholder="напр. 10135.1504.5, 10135.1504.6"></label>
+      <button id="btnParcelId" type="button" style="grid-column:1/3">Добави имотите</button>
+    </div>
+    <button type="button" id="btnImp" style="width:100%;margin-top:6px">Импорт: координати (Stereo 70, БГС2005, UTM…) или файл KML/DXF/GeoJSON</button>
+    <p class="note">Имотите идват от кадастралната карта на АГКК (INSPIRE). Нови площи се чертаят с „Добави масив“, а имоти от кадастъра – с „Имот от кадастъра“ на картата.</p>
+  </div>
 </div>
 <div id="finv" hidden>
   <div class="rbar"><b>Финансов анализ</b><span><button id="finvPrint" class="primary" type="button">Печат / PDF</button> <button id="finvClose" type="button">Затвори</button></span></div>
@@ -3265,7 +3270,9 @@ function plotName(i,long){var inf=S.plotInfo[i];return inf&&inf.name?inf.name:pl
 function plotRename(i){var inf=S.plotInfo[i]||(S.plotInfo[i]={}),o=plotOrig(i,true);
   var n=prompt("Име на масива (празно = оригиналното)\nОригинал: "+o,inf.name||"");if(n===null)return;n=n.trim();
   if(n&&n!==o)inf.name=n;else delete inf.name;save();renderPoly();renderShapeList();try{if(typeof rptCache==="function")rptCache()}catch(_){}}
+var reasT=0;
 function renderShapeList(){
+  if(window.impReas){clearTimeout(reasT);reasT=setTimeout(function(){if(window.impReas)subReassign(true)},50)}
   var box=$("shapeList");if(!box)return;box.innerHTML="";
   if(S.prm.mode==="roof")return;
   function row(txt,cls,fn){
@@ -3274,7 +3281,7 @@ function renderShapeList(){
     d.children[0].textContent=txt;d.children[1].onclick=fn;box.appendChild(d);
   }
   (S.aroads||[]).forEach(function(r,i){row("Път за достъп "+(i+1)+" · "+nf(aroadLen(r.pts),0)+" m × "+nf(r.w,1)+" m","",function(){S.aroads.splice(i,1);save();drawARoads();renderShapeList()})});
-  if($("btnReas")){$("btnReas").textContent=S.plots.length||(S.subs&&S.subs.length>1)?"Площи ("+(S.subs&&S.subs.length>1?S.subs.reduce(function(a,sb,k){return a+((k===S.subIdx?S.plots:(sb.state&&sb.state.plots)||[]).length)},0):S.plots.length)+"): преименувай, слей, изтрий, разпредели по подобекти":"Площи: преименувай, слей, разпредели по подобекти";$("btnReas").disabled=!S.plots.length&&!(S.subs&&S.subs.length>1)}
+  if($("btnReas")){$("btnReas").textContent=S.plots.length||(S.subs&&S.subs.length>1)?"Площи ("+(S.subs&&S.subs.length>1?S.subs.reduce(function(a,sb,k){return a+((k===S.subIdx?S.plots:(sb.state&&sb.state.plots)||[]).length)},0):S.plots.length)+") и зони: добави, преименувай, слей, разпредели":"Площи и зони: добави, преименувай, слей, разпредели";}
   S.zones.forEach(function(p,i){row("Забранена зона "+(i+1)+" · "+nf(areaLL(p)/1000,1)+" дка","z",function(){S.zones.splice(i,1);renderPoly();renderShapeList();save();calc(true)})});
   if(!S.plots.length&&!S.zones.length)box.innerHTML='<p class="note" style="margin:0">Още няма масиви. Натисни „Добави масив“ и обиколи терена.</p>';
 }
@@ -4334,15 +4341,15 @@ function impAdd(polys,src){
 var impPrev=null;
 function iaPad(){var m=innerWidth<=760,sb=document.querySelector("#side");var r=sb&&!m?Math.max(40,innerWidth-sb.getBoundingClientRect().left+20):40;return m?{paddingTopLeft:[30,80],paddingBottomRight:[30,innerHeight*0.55]}:{paddingTopLeft:[Math.min(600,innerWidth/2),60],paddingBottomRight:[r,40]}}
 function infOrig(inf,i){return inf&&inf.merged&&inf.merged.length>1?"Сляти имоти: "+inf.merged.join(", "):(inf&&inf.id?(inf.imp?inf.id:"Имот "+inf.id):"Масив "+(i+1))}
-function subReassign(){
+function subReassign(nofit){
   if(!S.subs||!S.subs.length){S.subs=[{name:"Подобект 1",state:subSnap()}];S.subIdx=0}
   S.subs[S.subIdx].state=subSnap();
   var all=[];S.subs.forEach(function(sb,k){(sb.state.plots||[]).forEach(function(p,i){var q=p.map(function(z){return[z[0],z[1]]}),inf=(sb.state.plotInfo||[])[i];q.orig=inf?infOrig(inf,i):"Площ "+(i+1);q.nm=inf&&inf.name||q.orig;q.pidx=i;q.grp=sb.name;q.from=k;q.info=inf;all.push(q)})});
-  if(!all.length){toast("Няма площи.",3000);return}
-  impAssign(all,"Площ",true);
+  impAssign(all,"Площ",true,nofit);
 }
-function impAssign(polys,src,reas){
-  var o=$("lossv");o.hidden=false;o.classList.add("side");o.querySelector(".rbar b").textContent=reas?"Площи: разпредели и слей":"Разпредели площите по подобекти";
+function impAssign(polys,src,reas,nofit){
+  $("plotsExtra").hidden=!reas;window.impReas=!!reas;
+  var o=$("lossv");o.hidden=false;o.classList.add("side");o.querySelector(".rbar b").textContent=reas?"Площи и зони":"Разпредели площите по подобекти";
   if(!S.subs||!S.subs.length){S.subs=[{name:"Подобект 1",state:subSnap()}];S.subIdx=0}
   var subs=S.subs,grps=[],touched={};polys.forEach(function(p,i){p.nm=p.nm||(src+" "+(i+1));if(p.grp&&grps.indexOf(p.grp)<0)grps.push(p.grp)});
   var NEW=["Нов A","Нов B","Нов C","Нов D","Нов E","Нов F","Нов G","Нов H"];
@@ -4408,7 +4415,7 @@ function impAssign(polys,src,reas){
     drawMap(false);render();
     toast(idx.length+" площи → "+out.length+(out.length>1?" (не се допират)":""),3500);
   }
-  function close(){if(impPrev){map.removeLayer(impPrev);impPrev=null}o.hidden=true;o.classList.remove("side");window.impClose=null}
+  function close(){if(impPrev){map.removeLayer(impPrev);impPrev=null}o.hidden=true;o.classList.remove("side");window.impClose=null;window.impReas=false;$("plotsExtra").hidden=true}
   window.impClose=close;
   function apply(){
     var cur=S.subIdx,byNew={},nmMode=$("iaNm").value,tot=0,nNew=0;
@@ -4440,7 +4447,7 @@ function impAssign(polys,src,reas){
     if(reas){toast("Готово"+(nNew?" · "+nNew+" нови подобекта":"")+(nZ?" · "+nZ+" забранени зони":"")+(nX?" · изтрити "+nX:"")+". Натисни „Преизчисли всички“ в Резултат.",6000);return}
     toast("Добавени "+tot+" площи"+(nNew?" · "+nNew+" нови подобекта. Задай конфигурацията им и натисни „Преизчисли всички“.":""),6000);
   }
-  drawMap(true);render();
+  drawMap(!nofit);render();
 }
 function impForm(){
   var o=$("lossv");o.hidden=false;o.querySelector(".rbar b").textContent="Импорт на граници";
@@ -6165,7 +6172,7 @@ setInterval(function(){
 },250);
 $("modeX").onclick=function(){if(modeCur)modeCur.x()};
 $("btnFull2").onclick=function(){$("btnFull").click()};$("btnXlsx").onclick=exportXlsx;
-$("btnReas").onclick=subReassign;
+$("btnReas").onclick=function(){subReassign()};
 $("calcGo").onclick=calcNow;$("calcTgl").onclick=function(){S.calcPause=!S.calcPause;S.calcAsked=true;save();if(!S.calcPause&&calcStale)calcNow();calcBar()};
 $("subKind").onchange=function(){setKind(this.value)};
 $("subFit").onclick=subFit;setTimeout(infraUI,250);
