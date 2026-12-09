@@ -746,6 +746,8 @@ dt{color:var(--muted)}dd{margin:0;text-align:right;font-variant-numeric:tabular-
 .warn{color:var(--warn)}
 #toolbar{position:absolute;z-index:1000;top:10px;left:54px;right:130px;display:flex;flex-wrap:wrap;gap:8px;pointer-events:none;transition:right .28s ease}
 #mapwrap.open #toolbar{right:440px}
+#qSave.dirty{border-color:#ffb020!important;color:#ffb020!important;box-shadow:0 0 10px rgba(255,176,32,.35)}
+#toolbar #hud{position:static;pointer-events:auto;display:block!important;padding:6px 10px;font-size:13px;align-self:center}
 #toolbar>*{pointer-events:auto}
 #searchbox{position:relative;z-index:6;flex:1 1 220px;max-width:360px}
 #searchbox input{background:var(--panel);backdrop-filter:blur(10px);border-color:var(--line);box-shadow:0 0 14px rgba(39,230,255,.12)}
@@ -1099,7 +1101,7 @@ table.rt td:first-child{width:38%;color:#445}
       <button id="btnDraw" class="tb primary" type="button">Добави масив</button>
       <button id="btnParcel" class="tb" type="button" data-m="fixed ew track">Имот от кадастъра</button>
       <button id="btnZone" class="tb" type="button" data-m="fixed ew track">Забранена зона</button>
-      <button id="btnARoad" class="tb" type="button" data-m="fixed ew track" title="Начертай път за достъп извън или между площите">Път за достъп</button>
+      <button id="btnARoad" class="tb" type="button" data-m="fixed ew track" title="Път за достъп – общ за целия проект. Свързва подобектите, подстанцията и пътя. Залепва за входовете. Цената му се брои веднъж (в първия подобект).">Път за достъп</button>
       <button id="btnAddPt" class="tb primary" type="button">+ Точка</button>
       <button id="btnBack" class="tb" type="button">Назад</button>
       <button id="btnFinish" class="tb" type="button" style="display:none">Завърши</button>
@@ -1108,6 +1110,7 @@ table.rt td:first-child{width:38%;color:#445}
       <button id="btnUndo" class="tb" type="button" title="Отмени (Ctrl+Z)" aria-label="Отмени" disabled>↶</button>
       <button id="btnRedo" class="tb" type="button" title="Повтори (Ctrl+Y)" aria-label="Повтори" disabled>↷</button>
       <button id="btnTpMap" class="tb" type="button" data-s="utility">+ ТП</button><button id="btnGateMap" class="tb" type="button" data-s="utility">Вход</button><button id="btn3d" class="tb" type="button" disabled>3D преглед</button>
+      <button id="qSave" class="tb" type="button" title="Запази проекта" aria-label="Запази проекта">💾 Запази</button>
       <div id="drawhint">Клик = точка · двоен клик или Enter = край · Backspace = назад · Esc = отказ</div>
     </div>
     <div id="hud">— панела</div>
@@ -1273,6 +1276,7 @@ table.rt td:first-child{width:38%;color:#445}
         <label class="only" data-m="fixed ew track">Разстояние между масите в реда (m)<input id="tgap" type="number" step="any" min="0"></label>
         <label class="only" data-m="ew">Празно между редовете (m)<input id="ewgap" type="number" step="any" min="0"></label>
       </div>
+      <button type="button" class="only" data-m="fixed ew track" id="btnRowLine" style="width:100%;margin-top:8px">↗ Посока на редовете – начертай линия на картата</button>
       <div class="note only" data-m="fixed ew track" id="rowInfo" style="margin-top:6px"></div>
       <details class="more" id="moreMount">
         <summary>Още настройки</summary>
@@ -1454,7 +1458,7 @@ table.rt td:first-child{width:38%;color:#445}
   <button type="button" data-go="site">1 Обект</button>
   <button type="button" data-go="bess" hidden>BESS</button>
   <button type="button" data-go="terrain">2 Терен</button>
-  <button type="button" data-go="mount">3 Панели</button>
+  <button type="button" data-go="mount">3 Оборудване</button>
   <button type="button" data-go="elec">4 <span class="lElec">Ел. част</span></button>
   <button type="button" data-go="yield">5 Добив</button>
   <button type="button" data-go="energy">6 <span class="lEnergy">Енергия</span></button>
@@ -3037,7 +3041,7 @@ function setDrawing(on){
 function renderDraft(){
   draftGroup.clearLayers();rubber=null;
   if(!draft.length)return;
-  var dc=drawKind==="zone"?"#ff4d4d":(drawKind==="aroad"?"#d9b26f":"#ff9f1c");
+  var dc=drawKind==="zone"?"#ff4d4d":(drawKind==="aroad"?"#d9b26f":drawKind==="rowline"?"#27e6ff":"#ff9f1c");
   rubber=L.polyline(draft.slice(),{color:dc,weight:2,dashArray:"5 4",interactive:false}).addTo(draftGroup);
   draft.forEach(function(p,i){L.circleMarker(p,{radius:i===0?7:4,color:"#fff",weight:2,fillColor:dc,fillOpacity:1,interactive:false}).addTo(draftGroup)});
 }
@@ -3118,6 +3122,11 @@ function makeRoofTpl(ll){
 $("btnTpl").onclick=function(){if(drawing)cancelDraw();startDraw("tpl");$("drawhint").textContent="Кликни 4-те ъгъла на сградата по ред · Backspace = назад · Esc = отказ"};
 function autoAllFacets(){S.facets.forEach(function(f,i){if(f.auto!==false)autoEave(i)})}
 function finishDraw(){
+  if(drawKind==="rowline"){if(draft.length<2){$("msg").textContent="Нужни са 2 точки.";return}
+    var A=draft[0],Bp=draft[draft.length-1],dx=(Bp.lng-A.lng)*Math.cos(A.lat*PI/180),dy=Bp.lat-A.lat;draft=[];renderDraft();setDrawing(false);$("msg").textContent="";
+    if(Math.hypot(dx,dy)<1e-7)return;var a=Math.atan2(dy,dx)*180/PI;while(a>90)a-=180;while(a<=-90)a+=180;a=Math.round(a*100)/100;
+    S.prm.auto=false;S.prm.angle=a;$("auto").checked=false;$("angle").value=a;save();if(typeof angCache!=="undefined")angCache={};schedule(true);
+    toast("Посока на редовете: "+nf(a,1)+"°. Автоматичният ъгъл е изключен.",4000);return}
   if(drawKind==="aroad"){if(draft.length<2){$("msg").textContent="Нужни са поне 2 точки.";return}
     var ap=draft.map(function(p){return[p.lat,p.lng]});draft=[];renderDraft();setDrawing(false);$("msg").textContent="";
     S.aroads=S.aroads||[];S.aroads.push({pts:ap,w:+S.roads.width||4});save();drawARoads();renderShapeList();toast("Път за достъп: "+nf(aroadLen(ap),0)+" m. Клик върху него – ширина или изтриване.",4000);return}
@@ -3148,18 +3157,19 @@ map.on("click",function(e){
   }
   if(tpAddMode){tpAddMode=false;$("map").classList.remove("picking");$("btnTpAdd").textContent="+ Добави ТП";S.tpExtra.push([e.latlng.lat,e.latlng.lng]);save();schedule(true);toast("Добавен е ТП.");return}
   if(!drawing)return;
-  var ll=snapLL(e.latlng,-1,-1);
+  var ll=snapLL(e.latlng,-1,-1);if(drawKind==="aroad")ll=aroadSnap(ll);
   if(draft.length>=3){
     var a=map.latLngToContainerPoint(draft[0]),b=map.latLngToContainerPoint(ll);
     if(a.distanceTo(b)<12){finishDraw();return}
   }
   draft.push(ll);renderDraft();
   if(drawKind==="tpl"&&draft.length===4)finishDraw();
+  if(drawKind==="rowline"&&draft.length===2)finishDraw();
 });
 map.on("dblclick",function(){if(drawing&&!$("mapwrap").classList.contains("touchdraw")){draft.pop();finishDraw()}});
 map.on("mousemove",function(e){
   if(!drawing)return;
-  var ll=snapLL(e.latlng,-1,-1);
+  var ll=snapLL(e.latlng,-1,-1);if(drawKind==="aroad")ll=aroadSnap(ll);
   showSnap(ll!==e.latlng?ll:null);
   if(rubber&&draft.length)rubber.setLatLngs(draft.concat([ll]));
 });
@@ -3297,15 +3307,17 @@ function renderFacetUI(){
 }
 $("btnDraw").onclick=function(){drawing?cancelDraw():startDraw()};
 $("btnZone").onclick=function(){startDraw("zone")};
-$("btnARoad").onclick=function(){startDraw("aroad");$("drawhint").textContent="Път за достъп: клик = точка · двоен клик или Enter = край · Esc = отказ"};
+$("btnRowLine").onclick=function(){startDraw("rowline");$("drawhint").textContent="Посока на редовете: кликни 2 точки по линията, по която да вървят редовете · Esc = отказ";if(window.innerWidth<900)try{$("panel").classList.add("hid")}catch(_){}};
+$("btnARoad").onclick=function(){startDraw("aroad");$("drawhint").textContent="Път за достъп (общ за проекта): клик = точка, залепва за входовете на всички подобекти · двоен клик или Enter = край · Esc = отказ"};
 $("btnFinish").onclick=finishDraw;
 function centerLL(){var r=map.getContainer().getBoundingClientRect(),c=map.containerPointToLatLng([r.width/2,r.height/2]);return snapLL(c,-1,-1)}
 $("btnAddPt").onclick=function(){
   if(!drawing)return;
-  var ll=centerLL();
+  var ll=centerLL();if(drawKind==="aroad")ll=aroadSnap(ll);
   if(draft.length>=3){var a=map.latLngToContainerPoint(draft[0]),b=map.latLngToContainerPoint(ll);if(a.distanceTo(b)<12){finishDraw();return}}
   draft.push(ll);renderDraft();
   if(drawKind==="tpl"&&draft.length===4)finishDraw();
+  if(drawKind==="rowline"&&draft.length===2)finishDraw();
 };
 $("btnBack").onclick=function(){if(drawing){draft.pop();renderDraft()}};
 map.on("move",function(){
@@ -4481,7 +4493,8 @@ function subStore(){
   var E=energyInfoCur(),M=last.roof?last:last.plan;if(!E)return;
   S.subs[S.subIdx].res={t:Date.now(),kwp:E.kwp,annual:E.annual,spec:E.spec,acKW:E.acKW,nInv:E.nInv,count:last.roof?last.total:M.count,area:last.roof?last.roofA:last.ctx.area,
     mode:last.roof?"Покрив":MODE_NAME[S.prm.mode],panel:curPanel().name,inv:curInv().name,poa:M.poa||null,pr:M.poa&&E.spec?E.spec/M.poa:null,
-    nTP:M.infra?M.infra.nTP:0,tpK:M.infra?M.infra.tpK:0,ssMVA:M.infra&&M.infra.ss?M.infra.ss.nTr*M.infra.ss.mva:0};
+    nTP:M.infra?M.infra.nTP:0,tpK:M.infra?M.infra.tpK:0,ssMVA:M.infra&&M.infra.ss?M.infra.ss.nTr*M.infra.ss.mva:0,
+    gl:M.infra&&last.ctx?(M.infra.gates||[]).map(function(g){return[last.ctx.lat0+g.y/last.ctx.mLat,last.ctx.lng0+g.x/last.ctx.mLng]}):[]};
   S.subs[S.subIdx].state=subSnap();
   if(!last.roof)SUB3[S.subIdx]={plan:last.plan,ctx:last.ctx};rptCache();
   try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
@@ -4884,7 +4897,7 @@ function calcInfra(final){
   $("btn3d").disabled=!S.plots.length&&anchor3D()<0;
   if(final&&S.subs&&S.subs.length){
     S.subs[S.subIdx].res={t:Date.now(),infra:true,kwp:0,annual:0,spec:null,acKW:0,nInv:0,count:0,area:c?c.area:0,mode:S.bessOn?"BESS":"Празен",panel:"—",inv:"—",nTP:0,
-      ssMVA:S.ss.on?M.n*M.mva:0,bessMW:bessRes?bessRes.mw:0,bessMWh:bessRes?bessRes.mwh:0,nCont:bessRes?bessRes.nB:0};
+      ssMVA:S.ss.on?M.n*M.mva:0,bessMW:bessRes?bessRes.mw:0,bessMWh:bessRes?bessRes.mwh:0,nCont:bessRes?bessRes.nB:0,gl:S.bGate?[S.bGate.slice()]:[]};
     S.subs[S.subIdx].state=subSnap();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}subUI();rptCache();
   }
 }
@@ -5097,7 +5110,16 @@ function collectSubs(done){
 /* ---------- пътища за достъп (чертае потребителят) ---------- */
 var aroadLayer=null;
 function aroadLen(pts){var l=0;for(var i=1;i<pts.length;i++){var a=pts[i-1],b=pts[i],mLat=111194.9,mLng=mLat*Math.cos(a[0]*PI/180);l+=Math.hypot((b[0]-a[0])*mLat,(b[1]-a[1])*mLng)}return l}
-function aroadTotal(){var l=0;(S.aroads||[]).forEach(function(r){l+=aroadLen(r.pts)});return l}
+function aroadTotal(){if(S.subs&&S.subs.length>1&&(S.subIdx||0)!==0)return 0;var l=0;(S.aroads||[]).forEach(function(r){l+=aroadLen(r.pts)});return l}
+/* пътят за достъп е общ за проекта: залепва за входовете на всички подобекти и за краищата на другите пътища */
+function aroadSnap(ll){
+  var P=[];try{var M=last&&last.plan;if(M&&M.infra&&last.ctx)(M.infra.gates||[]).forEach(function(g){P.push([last.ctx.lat0+g.y/last.ctx.mLat,last.ctx.lng0+g.x/last.ctx.mLng])});if(S.bGate)P.push(S.bGate)}catch(_){}
+  (S.subs||[]).forEach(function(sb,i){if(i!==S.subIdx&&sb.res&&sb.res.gl)sb.res.gl.forEach(function(q){P.push(q)})});
+  (S.aroads||[]).forEach(function(r){r.pts.forEach(function(q){P.push(q)})});
+  var pt=map.latLngToContainerPoint(ll),best=null,bd=16;
+  P.forEach(function(q){var d=pt.distanceTo(map.latLngToContainerPoint(q));if(d<bd){bd=d;best=L.latLng(q[0],q[1])}});
+  return best||ll;
+}
 function drawARoads(){
   if(aroadLayer){map.removeLayer(aroadLayer);aroadLayer=null}
   if(!S.aroads||!S.aroads.length)return;aroadLayer=L.layerGroup().addTo(map);
@@ -6121,7 +6143,7 @@ $("kpi").onclick=function(){setTab("res")};
 kpiUpdate();$("kpi").classList.toggle("on",S.tab==="res");
 function shh(){var h=$("sidehead");if(h)document.documentElement.style.setProperty("--shh",(h.offsetHeight-2)+"px")}shh();window.addEventListener("resize",shh);
 function modeState(){
-  if(drawing){var k=drawKind==="zone"?"забранена зона":drawKind==="facet"?"скат":drawKind==="tpl"?"покрив по 4 ъгъла":drawKind==="aroad"?"път за достъп":"площ за строене";return{t:"Чертаеш "+k+" · "+draft.length+" т.",x:function(){cancelDraw()}}}
+  if(drawing){var k=drawKind==="zone"?"забранена зона":drawKind==="facet"?"скат":drawKind==="tpl"?"покрив по 4 ъгъла":drawKind==="aroad"?"път за достъп":drawKind==="rowline"?"посока на редовете":"площ за строене";return{t:"Чертаеш "+k+" · "+draft.length+" т.",x:function(){cancelDraw()}}}
   if(pick!=null)return{t:"Посочи стрехата на ската",x:function(){cancelPick()}};
   if(parcelMode)return{t:"Избираш имоти от кадастъра",x:function(){setParcelMode(false)},lbl:"Готово"};
   if(tpAddMode)return{t:"Кликни, където да е новият ТП",x:function(){$("btnTpAdd").click()}};
@@ -6976,6 +6998,14 @@ function adoptState(st){
   try{localStorage.setItem(KEY,JSON.stringify(st));localStorage.setItem("pvplaner.justLoaded","1")}catch(e){alert("Не мога да заредя проекта.");return}
   location.reload();
 }
+$("qSave").onclick=function(){
+  if(!$("pName").value.trim()){var n=prompt("Име на проекта:",S.pname||"");if(!n||!n.trim())return;$("pName").value=n.trim();try{$("pName").dispatchEvent(new Event("input"))}catch(_){}}
+  $("pSave").click();setTimeout(projStatus,1500);
+};
+/* на телефон надписът с броя панели отива в горната лента, за да не се закрива */
+(function(){var mq=window.matchMedia("(max-width:860px)"),h=$("hud"),tb=$("toolbar"),home=h.parentNode,nx=h.nextSibling;
+  function f(){if(mq.matches){if(h.parentNode!==tb)tb.appendChild(h)}else if(h.parentNode!==home)home.insertBefore(h,nx)}
+  f();try{mq.addEventListener("change",f)}catch(_){mq.addListener(f)}})();
 $("pSave").onclick=function(){
   var n=$("pName").value.trim();
   if(!n){$("pName").focus();toast("Въведи име на проекта.");return}
@@ -7029,7 +7059,7 @@ function projStatus(){
   var sv=null;try{sv=JSON.parse(localStorage.getItem("pvplaner.saved")||"null")}catch(_){}
   if(localStorage.getItem("pvplaner.justLoaded")){localStorage.removeItem("pvplaner.justLoaded");sv={sig:projSig(),t:Date.now(),name:S.pname};localStorage.setItem("pvplaner.saved",JSON.stringify(sv))}
   var dirty=!sv||sv.sig!==projSig()||sv.name!==S.pname;
-  e.className="note "+(dirty?"dirty":"ok");
+  e.className="note "+(dirty?"dirty":"ok");if($("qSave"))$("qSave").classList.toggle("dirty",dirty);
   e.textContent=!sv?(S.plots.length||S.facets.length?"● Нов проект – не е запазен. Въведи име и натисни 💾.":"Нов проект."):(dirty?"● Има незапазени промени (последен запис "+new Date(sv.t).toLocaleString("bg-BG")+")":"✓ Запазен на сървъра · "+new Date(sv.t).toLocaleString("bg-BG"));
 }
 function markSaved(){localStorage.setItem("pvplaner.saved",JSON.stringify({sig:projSig(),t:Date.now(),name:S.pname}));projStatus()}
