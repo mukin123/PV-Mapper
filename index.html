@@ -938,6 +938,7 @@ body.sh-full .touchdraw #xhair{display:none}
 #app:not(.st-elec) #btnTpMap,#app:not(.st-elec) #btnGateMap{display:none}
 #calcbar{display:flex;gap:6px;align-items:center;margin:0 0 8px;font-size:12px;color:var(--muted)}#calcbar span{flex:1}#calcbar button{padding:4px 10px;font-size:12px}#calcbar[hidden],#calcbar button[hidden]{display:none}
 #rptLoad{position:fixed;inset:0;z-index:99999;background:rgba(6,10,20,.92);display:flex;align-items:center;justify-content:center}#rptLoad[hidden]{display:none}.rlbox{background:var(--panel-solid);border:1px solid var(--line);border-radius:14px;padding:22px 26px;min-width:280px;max-width:90vw;text-align:center;display:flex;flex-direction:column;gap:10px;align-items:center}.rlbar{width:100%;height:8px;border-radius:4px;background:rgba(148,163,184,.2);overflow:hidden}.rlbar i{display:block;height:100%;width:0;background:var(--accent);transition:width .3s}#rlEta{font-size:12px;color:var(--muted)}.rlspin{width:34px;height:34px;border-radius:50%;border:3px solid rgba(148,163,184,.3);border-top-color:var(--accent);animation:rls 1s linear infinite}@keyframes rls{to{transform:rotate(360deg)}}
+.eqr{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--line)}.eqr span{flex:0 0 92px;color:var(--muted);font-size:12px}.eqr b{flex:1;min-width:0;font-size:13px;overflow:hidden;text-overflow:ellipsis}.eqr button{padding:3px 9px;font-size:12px}
 #subbar{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}#subbar #subSel{flex:1 1 100%;min-width:0;font-weight:600;font-size:14px}#subbar #subKind{flex:1 1 140px;max-width:none!important;min-width:0}#subbar button{padding:4px 10px;flex:0 0 auto}#subbar button[hidden]{display:none}
 #tabbar{position:sticky;top:var(--shh,60px);z-index:4;margin:0 0 10px;padding:8px;border:1px solid var(--line);border-radius:14px;background:var(--panel-solid);box-shadow:0 6px 16px rgba(0,0,0,.35)}
 #kpi{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;margin:0 0 8px;padding:7px 10px;border-radius:10px;font:600 13px var(--font);text-align:left;color:var(--good);border:1px solid var(--line);background:transparent}
@@ -1118,14 +1119,14 @@ table.rt td:first-child{width:38%;color:#445}
     <div id="sidehead"><div id="grip" role="button" aria-label="Размер на панела"></div><b>PV Планер</b><span><button id="btnTheme" type="button" title="Светла / тъмна тема" aria-label="Смени темата">☀</button> <button id="btnFull2" type="button" title="Цял екран">⛶ Цял екран</button> <button id="btnHide" type="button">Скрий ›</button></span><div id="sumline"></div></div>
 
     <div id="tabbar">
-      <div id="subbar"><select id="subSel" aria-label="Подобект"></select><select id="subKind" title="Вид на подобекта"><option value="fixed">Фиксирана, юг</option><option value="ew">Изток–запад</option><option value="track">Тракер</option><option value="bess">BESS</option><option value="empty">Празно</option><option value="roof" hidden>Покрив</option></select><button type="button" id="subAdd" title="Нов подобект с отделна конфигурация">+ Подобект</button><button type="button" id="subFit" title="Покажи подобекта на картата">⌖</button><button type="button" id="subRen" title="Преименувай">✎</button><button type="button" id="subDel" title="Изтрий подобекта">×</button></div>
+      <div id="subbar"><select id="subSel" aria-label="Подобект"></select><select id="subKind" title="Вид на подобекта"><option value="pv">PV (панели)</option><option value="bess">BESS</option><option value="empty">Празно</option><option value="roof" hidden>Покрив</option></select><button type="button" id="subAdd" title="Нов подобект с отделна конфигурация">+ Подобект</button><button type="button" id="subFit" title="Покажи подобекта на картата">⌖</button><button type="button" id="subRen" title="Преименувай">✎</button><button type="button" id="subDel" title="Изтрий подобекта">×</button></div>
       <div id="calcbar" hidden><span id="calcMsg"></span><button type="button" id="calcGo">Изчисли</button><button type="button" id="calcTgl"></button></div>
       <button type="button" id="kpi" title="Към пълните резултати"><span id="kpiTxt">Начертай терен, за да видиш резултата</span><i>›</i></button>
       <div id="tabs">
         <button type="button" data-go="res">Резултат</button>
         <button type="button" data-go="site"><i>1</i>Обект</button>
         <button type="button" data-go="terrain"><i>2</i>Терен</button>
-        <button type="button" data-go="mount"><i>3</i>Панели</button>
+        <button type="button" data-go="mount"><i>3</i>Оборудване</button>
         <button type="button" data-go="elec"><i>4</i><span class="lElec">Ел. част</span></button>
         <button type="button" data-go="bess" hidden><i>B</i>BESS</button>
         <button type="button" data-go="yield"><i>5</i>Добив</button>
@@ -1234,7 +1235,13 @@ table.rt td:first-child{width:38%;color:#445}
       <p class="note">Имотите идват от кадастралната карта на АГКК (услуга INSPIRE). „Имот от кадастъра“: кликай върху имоти, за да ги добавиш; клик върху вече добавен имот го маха. Слоят „Кадастър (АГКК)“ в менюто на слоевете показва границите при приближение. Съседните имоти може да слееш в един масив, иначе всеки има собствен отстъп от границата. Очертанието е информативно, не е официална скица. Можеш да добавиш няколко масиви за строене. „Забранена зона“ е място, на което не се слагат панели (дере, дърво, сграда). Точки: натисни „✎ Точки“ горе, за да се покажат. Влачи за преместване, кликни върху малкия кръг между две точки за нова, двоен или десен клик върху точка за изтриване.</p>
     </section>
 
-    <section class="card" data-tab="mount">
+    <section class="card" data-tab="mount" id="eqCard">
+      <h2>Оборудване</h2>
+      <div id="eqList"></div>
+      <button type="button" class="openLib primary" id="eqWiz" data-k="wiz=pan,tbl,ond" style="width:100%;margin-top:8px">Избери оборудването стъпка по стъпка</button>
+      <p class="note">Отваря библиотеката. Минаваш по ред: панел, конструкция, инвертор и останалото. След избор преминава към следващото. Типът монтаж (юг, изток–запад, тракер) идва от избраната конструкция.</p>
+    </section>
+    <section class="card" data-tab="mount" data-s="none">
       <h2>Тип монтаж</h2>
       <select id="mode" aria-label="Тип монтаж">
         <option value="fixed">Фиксирана, наклон на юг</option>
@@ -2614,7 +2621,7 @@ S.bat={on:false,cap:200,pwr:100,eta:90,life:12,cost:300,mode:"both",buy:50,sell:
 S.fin={mode:"wp",eurWp:0.75,tname:"",ssEurMVA:45000,pvEurWp:0.65,adTrk:0.08,adEw:0.03,invEurKW:55,tpEurKVA:45,roadEurM:30,mvEurM:60,otherPct:8,opexKwp:12,landHa:0,batOpexPct:2,deg:0.5,esc:2,infl:2,disc:6,life:25,sellP:70};
 S.terr={show:false,max:15,excl:false,on3d:true,exag:1,yld:true,view:false,cont:true,vslope:true,ci:0};S.ss={on:true,hv:110,mv:20,mva:0,nTr:0,w:60,l:45};S.tpPos=[];S.tpExtra=[];S.gatePos=[];S.poi=null;S.plots=[];S.plotInfo=[];S.zones=[];S.pname="";
 try{
-  var raw=JSON.parse(localStorage.getItem(KEY)||"null");
+  var raw=JSON.parse(localStorage.getItem(KEY)||"null");var DEFNEW=!raw||!!raw.newProj;
   if(raw){
     if(raw.sys)S.sys=raw.sys;else if(raw.prm&&raw.prm.mode==="roof")S.sys="roof";
     if(raw.src)S.src=raw.src;
@@ -4732,8 +4739,8 @@ function projSSPos(){var p=null;(S.subs||[]).forEach(function(sb,i){if(i!==S.sub
 /* ---------- вид на подобекта и ПС ---------- */
 function subKindOf(){return S.prm.mode==="roof"?"roof":S.noPV?(S.bessOn?"bess":"empty"):S.prm.mode}
 function setKind(v){
-  if(v==="bess"||v==="empty"){S.noPV=true;S.bessOn=v==="bess";btpls()}
-  else{S.noPV=false;delete S.bessOn;if(S.prm.mode!==v){S.prm.mode=v;var m=$("mode");if(m){m.value=v;try{onMode()}catch(e){}}}}
+  if(v==="bess"||v==="empty"){var was=S.bessOn;S.noPV=true;S.bessOn=v==="bess";btpls();if(v==="bess"&&!was)applyDefs(["bat","pcs"])}
+  else{S.noPV=false;delete S.bessOn;if(v!=="pv"&&S.prm.mode!==v){S.prm.mode=v;var m=$("mode");if(m){m.value=v;try{onMode()}catch(e){}}}}
   save();infraUI();
   if(S.noPV)calcInfra(true);else{infraClear();schedule(true)}
   if(v==="bess")setTab("bess");
@@ -4895,7 +4902,7 @@ function infraForm(){
 var STEPS_PV=["site","terrain","mount","elec","yield","energy","fin","file"];
 function infraUI(){
   var on=!!S.noPV,k=subKindOf();
-  if($("subKind")){$("subKind").value=k;$("subKind").disabled=k==="roof";var ro=$("subKind").querySelector('option[value="roof"]');if(ro)ro.hidden=k!=="roof"}
+  if($("subKind")){$("subKind").value=(k==="fixed"||k==="ew"||k==="track")?"pv":k;$("subKind").disabled=k==="roof";var ro=$("subKind").querySelector('option[value="roof"]');if(ro)ro.hidden=k!=="roof"}
   if($("infraCard"))$("infraCard").style.display=on?"":"none";
   document.body.classList.toggle("nopv",on);
   ["mount","elec","yield","energy"].forEach(function(t){Array.prototype.forEach.call(document.querySelectorAll('[data-go="'+t+'"]'),function(b){b.hidden=on})});
@@ -5894,6 +5901,19 @@ var FIN_DEF={roof:{pvEurWp:0.8,eurWp:0.95},ground:{pvEurWp:0.65,eurWp:0.75},util
 var DIM=[31,28.25,31,30,31,30,31,31,30,31,30,31];
 function getP(path){var a=path.split("."),o=S;for(var i=0;i<a.length;i++){if(o==null)return undefined;o=o[a[i]]}return o}
 function setP(path,v){var a=path.split("."),o=S;for(var i=0;i<a.length-1;i++)o=o[a[i]];o[a[a.length-1]]=v}
+function eqUI(){
+  var el=$("eqList");if(!el)return;
+  var rows=[],pv=!S.noPV,MN={fixed:"фиксирана, юг",ew:"изток–запад",track:"тракер",roof:"покрив"},st=[];
+  function row(k,l,v){rows.push('<div class="eqr"><span>'+l+'</span><b>'+esc(v||"—")+'</b><button type="button" class="openLib" data-k="'+k+'">смени</button></div>')}
+  if(pv){var p=curPanel(),iv=curInv();
+    row("pan","Панел",p?p.name+" · "+nf(p.wp)+" Wp":"");st.push("pan");
+    if(S.sys!=="roof"){row("tbl","Конструкция",(S.prm.tbl||"по параметри")+" · "+(MN[S.prm.mode]||S.prm.mode));st.push("tbl")}
+    row("ond","Инвертор",iv?iv.name:"");st.push("ond")}
+  if(S.sys==="utility"&&(pv||S.bessOn)){var mx=S.elec.trMix&&S.elec.trMix.length>1?S.elec.trMix.map(function(x){return nf(x.kva)}).join(" + ")+" kVA":(S.elec.tr&&S.elec.tr.model)||(nf(S.elec.tpKVA||0)+" kVA");row("tr","Трафопост",mx);st.push("tr")}
+  if(S.bessOn){try{var T=btpls(),t=T[Math.min(tplCur,T.length-1)]||{};row("bat","Батерия",t.bat&&t.bat.model);row("pcs","PCS",t.pcs&&t.pcs.model)}catch(_){}st.push("bat","pcs")}
+  el.innerHTML=rows.join("")||'<p class="note">Подобектът е празен – няма оборудване за избор.</p>';
+  $("eqWiz").setAttribute("data-k","wiz="+st.join(","));$("eqWiz").hidden=!st.length;
+}
 function applyVis(){
   var m=S.prm.mode,sys=S.sys,tab=S.tab;
   Array.prototype.forEach.call(document.querySelectorAll("[data-tab],[data-m],[data-s]"),function(el){
@@ -5903,6 +5923,7 @@ function applyVis(){
     a=el.getAttribute("data-s");if(a&&a.split(" ").indexOf(sys)<0)ok=false;
     el.hidden=!ok;
   });
+  try{eqUI()}catch(_){}
 }
 function syncSysUI(){
   Array.prototype.forEach.call(document.querySelectorAll("#sysSeg button"),function(b){var k=b.getAttribute("data-sys");b.classList.toggle("on",k==="roof"?S.sys==="roof":S.sys!=="roof")});
@@ -6217,10 +6238,11 @@ function libMsg(m){
     S.invLib=S.invLib.filter(function(p){return p.id!==id});S.invLib.push(q);S.elec.invId=id;buildForm("fInv",SPEC_INV);applyVis();toast("Избран инвертор: "+nm,3000);
   }else if(m.type==="tbl"){
     var P=S.prm;
-    if(S.sys!=="roof"&&it.mode&&it.mode!==P.mode){P.mode=it.mode;P.angle=it.mode==="fixed"?0:90}
+    if(S.noPV&&!S.bessOn){S.noPV=false;delete S.bessOn}
+    if(S.sys!=="roof"&&it.mode&&it.mode!==P.mode){$("mode").value=it.mode;onMode();P=S.prm}
     P.orient=it.orient||"portrait";P.n=Math.max(1,+it.n||1);P.tk=Math.max(0,+it.k||0);P.tgap=+it.tgap||0;P.gu=it.gu!=null?+it.gu:P.gu;P.gv=it.gv!=null?+it.gv:P.gv;
     if(it.tilt!=null){if(P.mode==="ew")P.tiltE=+it.tilt;else if(P.mode==="fixed")P.tiltF=+it.tilt}
-    P.tbl=it.model||"";writePrm();renderPoly();toast("Избрана маса: "+P.tbl,3000);
+    P.tbl=it.model||"";writePrm();renderPoly();try{infraUI()}catch(_){}toast("Избрана конструкция: "+P.tbl+" ("+({fixed:"юг",ew:"изток–запад",track:"тракер"}[P.mode]||P.mode)+")",3000);
   }else if(m.type==="bat"||m.type==="pcs"){bessLib(m.type,it);return
   }else if(m.type==="trmix"&&m.items&&m.items.length){
     var MX=m.items.map(function(x){return{model:((x.man?x.man+" ":"")+x.model).trim(),kva:+x.kva,hv:+x.hv||null,lv:+x.lv||null,p0:+x.p0||0,pk:+x.pk||0,uk:+x.uk||6,w:+x.w||0,l:+x.l||0}}).filter(function(x){return x.kva>0}).sort(function(a,b){return b.kva-a.kva}).slice(0,3);
@@ -6234,7 +6256,7 @@ function libMsg(m){
     S.elec.tr={model:nm,kva:+it.kva,hv:+it.hv||null,lv:+it.lv||null,p0:+it.p0||0,pk:+it.pk||0,uk:+it.uk||6};S.elec.tpKVA=+it.kva;if(+it.w)S.elec.tpW=+it.w;if(+it.l)S.elec.tpL=+it.l;
     if([6,10,20,22,33,35].indexOf(+it.hv)>=0)S.ss.mv=+it.hv;tpOpts();buildForm("fTp",SPEC_TP);applyVis();try{renderCables()}catch(_){trInfo()}toast("Избран трафопост: "+nm,3000);
   }
-  save();schedule(true);renderInvInfo();
+  save();schedule(true);renderInvInfo();try{eqUI()}catch(_){}
 }
 try{new BroadcastChannel("pvplaner-lib").onmessage=function(e){libMsg(e.data)}}catch(e){}
 window.addEventListener("message",function(e){if(e.origin===location.origin||e.origin==="null")libMsg(e.data)});
@@ -7013,10 +7035,15 @@ function projStatus(){
 function markSaved(){localStorage.setItem("pvplaner.saved",JSON.stringify({sig:projSig(),t:Date.now(),name:S.pname}));projStatus()}
 $("pNew").onclick=function(){
   var e=$("pStatus");if(e&&e.classList.contains("dirty")&&!confirm("Има незапазени промени. Да започна ли нов проект?"))return;
-  try{localStorage.setItem(KEY,JSON.stringify({sys:S.sys,view:S.view,ui:S.ui,lib:S.lib,sel:S.sel,invLib:S.invLib,loss:S.loss,fin:S.fin}));localStorage.removeItem("pvplaner.saved")}catch(_){}
+  try{localStorage.setItem(KEY,JSON.stringify({sys:S.sys,view:S.view,ui:S.ui,lib:S.lib,sel:S.sel,invLib:S.invLib,loss:S.loss,fin:S.fin,newProj:1}));localStorage.removeItem("pvplaner.saved")}catch(_){}
   location.reload();
 };
 setTimeout(projStatus,300);
+/* оборудване по подразбиране (★ в библиотеката) за нов проект */
+function eqDefs(){try{return JSON.parse(localStorage.getItem("pvplaner.defaults")||"{}")||{}}catch(_){return{}}}
+function applyDefs(types){var D=eqDefs(),n=0;types.forEach(function(t,k){if(D[t]){try{libMsg({kind:"pvlib",type:t,item:D[t],t:Date.now()+k+Math.random()});n++}catch(e){}}});return n}
+delete S.newProj;
+if(typeof DEFNEW!=="undefined"&&DEFNEW)setTimeout(function(){if(applyDefs(["tbl","pan","ond","tr"]))toast("Заредено е оборудването по подразбиране (★).",3500);save();eqUI()},600);
 renderProjList();loadSrvProjects();
 
 /* ---------- KMZ ---------- */
