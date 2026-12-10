@@ -1573,7 +1573,7 @@ html.sidehid #mapwrap .leaflet-top.leaflet-left{margin-left:0}
 <div id="modechip" hidden><span id="modeTxt"></span><button type="button" id="modeX">Отказ</button></div>
 
 <div id="sldv" hidden>
-  <div class="rbar"><b>Еднолинейна схема</b><span><button id="sldvPrint" class="primary" type="button">Печат / PDF</button> <button id="sldvClose" type="button">Затвори</button></span></div>
+  <div class="rbar"><b>Еднолинейна схема</b><span><span class="seg" id="sldvSeg" style="display:inline-flex;margin-right:8px"><button type="button" data-v="all">Целия обект</button><button type="button" data-v="sub">Текущ подобект</button></span><button id="sldvPrint" class="primary" type="button">Печат / PDF</button> <button id="sldvClose" type="button">Затвори</button></span></div>
   <div id="sldvBody"></div>
 </div>
 <div id="lossv" hidden>
@@ -7854,7 +7854,7 @@ function reportHTML(mapOk,RS){
   }
   if(S.sys==="utility"&&f)h+=H3("Инфраструктура")+tbl([["Пътища",nf(f.lenRoads)+" m, ширина "+S.roads.width+" m"+(S.roads.perim?", с периметърен":"")],["Входове",(f.gates||[]).length+" бр."],f.ss?["Подстанция",S.ss.mv+"/"+S.ss.hv+" kV, двор "+S.ss.w+" × "+S.ss.l+" m"]:["Присъединяване","на "+S.ss.mv+" kV без собствена ПС"]],"rsm");
   if(B.on)h+=tbl([["Батерия",nf(B.cap)+" kWh / "+nf(B.pwr)+" kW, ефективност "+B.eta+" %"]],"rsm");
-  h+=H3("Еднолинейна схема (блокова)")+'<div class="rsld">'+sldSVG(true)+'</div></section>';
+  h+=H3("Еднолинейна схема (блокова)")+'<div class="rsld">'+(S.subs&&S.subs.length>1?sldAllSVG(true):sldSVG(true))+'</div></section>';
   /* добив */
   h+='<section class="rpage">'+H("Слънчева радиация и добив");
   h+=tbl([["Източник на лъчението",srcTxt],["Почасов профил","Open-Meteo (ERA5)"],["Шаблон на загубите",S.loss.name||"собствени"],rp.ghi!=null?["GHI",nf(rp.ghi,0)+" kWh/m²/г"]:null,rp.poa!=null?["POA (в равнината)",nf(rp.poa,0)+" kWh/m²/г"]:null,
@@ -8456,10 +8456,14 @@ function renderSLD(){
   b.innerHTML=sldSVG(document.documentElement.classList.contains("light"));
 }
 $("btnSldFull").onclick=function(){
-  var o=$("sldv");o.hidden=false;o.querySelector(".rbar b").textContent="Еднолинейна схема";$("sldvBody").innerHTML=sldSVG(true);
+  sldvShow(S.subs&&S.subs.length>1?"all":"sub");
 };
 $("sldvClose").onclick=function(){$("sldv").hidden=true};
-$("btnSldAll").onclick=function(){var o=$("sldv");o.hidden=false;o.querySelector(".rbar b").textContent="Схема на целия обект";$("sldvBody").innerHTML=sldAllSVG(true)};
+function sldvShow(v){var o=$("sldv"),multi=S.subs&&S.subs.length>1;if(!multi)v="sub";o.hidden=false;
+  o.querySelector(".rbar b").textContent=v==="all"?"Схема на целия обект":"Еднолинейна схема – "+(multi?S.subs[S.subIdx].name:"обект");
+  $("sldvSeg").style.display=multi?"inline-flex":"none";Array.prototype.forEach.call($("sldvSeg").querySelectorAll("button"),function(b){b.classList.toggle("on",b.dataset.v===v);b.onclick=function(){sldvShow(b.dataset.v)}});
+  $("sldvBody").innerHTML=v==="all"?sldAllSVG(true):sldSVG(true)}
+$("btnSldAll").onclick=function(){sldvShow("all")};
 $("btnCmpAll").onclick=cmpAllRun;
 $("sldvPrint").onclick=function(){document.body.classList.add("sldp");window.print();setTimeout(function(){document.body.classList.remove("sldp")},500)};
 
