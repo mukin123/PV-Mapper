@@ -4709,6 +4709,20 @@ function drawOtherSubs(){
   S.subs.forEach(function(sb,i){if(i===S.subIdx||!sb.state)return;(sb.state.plots||[]).forEach(function(p){
     L.polygon(p,{color:"#a78bfa",weight:2,dashArray:"6 5",fillOpacity:0.06,interactive:true}).bindTooltip(sb.name,{sticky:true}).on("click",function(){subSwitch(i)}).addTo(subLayer)})});
 }
+/* изчислява само подобектите без нужните данни и се връща на текущия */
+var subFillBusy=false;
+function subFillMissing(need,done,prog){
+  if(!S.subs||S.subs.length<2||subFillBusy){if(done&&!subFillBusy)done();return}
+  var idx=S.subs.map(function(sb,i){return i}).filter(function(i){return i!==S.subIdx&&need(S.subs[i].res||{})});
+  if(!idx.length){if(done)done();return}
+  subFillBusy=true;var k=0,start=S.subIdx;calcForce=true;
+  function next(){
+    if(k>=idx.length){subSwitch(start);calcForce=false;subFillBusy=false;setTimeout(function(){if(done)done()},1500);return}
+    var i=idx[k],t0=Date.now();if(prog)prog(k,idx.length,S.subs[i].name);subSwitch(i);
+    (function wait(){var r=S.subs[i]&&S.subs[i].res;if(r&&r.t>t0&&r.annual!=null||Date.now()-t0>60000){k++;setTimeout(next,200)}else setTimeout(wait,400)})();
+  }
+  next();
+}
 function subRecalcAll(){
   if(!S.subs||S.subs.length<2)return;
   var i=0,start=S.subIdx,btn=$("subAll");btn.disabled=true;calcForce=true;
@@ -8482,6 +8496,10 @@ $("sldvClose").onclick=function(){$("sldv").hidden=true};
 function sldvShow(v){var o=$("sldv"),multi=S.subs&&S.subs.length>1;if(!multi)v="sub";o.hidden=false;
   o.querySelector(".rbar b").textContent=v==="all"?"Схема на целия обект":"Еднолинейна схема – "+(multi?S.subs[S.subIdx].name:"обект");
   $("sldvSeg").style.display=multi?"inline-flex":"none";Array.prototype.forEach.call($("sldvSeg").querySelectorAll("button"),function(b){b.classList.toggle("on",b.dataset.v===v);b.onclick=function(){sldvShow(b.dataset.v)}});
+  if(v==="all"){var need=function(r){return!(r.sld||r.bessMW||r.infra)};
+    if(S.subs.some(function(sb,i){return i!==S.subIdx&&need(sb.res||{})})){
+      $("sldvBody").innerHTML='<p class="note" id="sldvWait" style="font-size:15px;padding:30px;text-align:center">Изчислявам подобектите, които още нямат данни за схемата…</p>';
+      subFillMissing(need,function(){if(!$("sldv").hidden)sldvShow("all")},function(k,n,nm){var w=$("sldvWait");if(w)w.textContent="Изчислявам подобектите за схемата: "+(k+1)+" / "+n+" – "+nm+"…"});return}}
   $("sldvBody").innerHTML=v==="all"?sldAllSVG(true):(S.sys==="utility"&&sldLive()?sldAllSVG(true,true):sldSVG(true))}
 $("btnSldAll").onclick=function(){sldvShow("all")};
 $("btnCmpAll").onclick=cmpAllRun;
