@@ -1238,7 +1238,7 @@ html.sidehid #mapwrap .leaflet-top.leaflet-left{margin-left:0}
     </section>
 
     <section class="card" data-tab="file" id="cmpCard">
-      <h2 id="cmpTitle">Сравнение на монтажите</h2>
+      <h2 id="cmpTitle">Юг, изток–запад или тракер?</h2>
       <table class="cmp" id="cmp"><thead><tr><th>Монтаж</th><th>Панели</th><th>MWp</th><th>kWh/kWp</th><th>MWh/год</th></tr></thead><tbody><tr><td colspan="5" style="text-align:left;color:var(--muted)">Начертай полигон.</td></tr></tbody></table>
       <p class="note" id="cmpNote">Всеки монтаж е разположен със същия панел, отстъп и междини. Най-доброто е в зелено.</p>
     </section>
@@ -1527,8 +1527,8 @@ html.sidehid #mapwrap .leaflet-top.leaflet-left{margin-left:0}
     <section class="card" data-tab="file" id="anaCard">
       <h2>Анализ</h2>
       <div id="anaBody"></div>
-      <div id="cmpAllBox" style="margin-top:10px"><button type="button" id="btnCmpAll" style="width:100%">Сравни монтажите за целия обект (всички подобекти)</button><div id="cmpAllOut" style="margin-top:8px"></div></div>
-      <p class="note">Оптималният ъгъл и сравнението на монтажите се смятат за текущия подобект.</p>
+      <div id="cmpAllBox" style="margin-top:10px"><button type="button" id="btnCmpAll" style="width:100%">Юг, изток–запад или тракер – за целия обект</button><div id="cmpAllOut" style="margin-top:8px"></div></div>
+      <p class="note">Оптималният ъгъл е за текущия подобект. Долу: какво става, ако целият обект е изцяло на юг, изток–запад или тракер.</p>
     </section>
     <section class="card" data-tab="file">
       <h2>Отчет и експорт</h2>
@@ -4235,7 +4235,6 @@ var SPEC_BLKS=[
 ];
 var SPEC_BLKT=[
   {p:"elec.nInvMan",l:"Брой инвертори общо (0 = авто)",min:0,step:1},
-  {p:"elec.nTPMan",l:"Брой ТП общо (0 = авто)",min:0,step:1},
   {p:"elec.tpPos2",t:"select",l:"Място на ТП в блока",o:[["center","В средата"],["edge","В края (до пътя)"]]}
 ];
 function blkEdOpen(k){window.blkEdK=k;var o=$("lossv");o.hidden=false;o.classList.remove("side");o.querySelector(".rbar b").textContent=k==="str"?"Типичен стрингов блок":"Типичен инверторен блок (ТП)";
@@ -4638,6 +4637,8 @@ function subStore(){
     mode:last.roof?"Покрив":MODE_NAME[S.prm.mode],panel:curPanel().name,inv:curInv().name,poa:M.poa||null,pr:M.poa&&E.spec?E.spec/M.poa:null,
     nTP:M.infra?M.infra.nTP:0,tpK:M.infra?M.infra.tpK:0,ssMVA:M.infra&&M.infra.ss?M.infra.ss.nTr*M.infra.ss.mva:0,
     cmp:(typeof plans!=="undefined"&&plans&&MODES.every(function(m){return plans[m]&&plans[m].spec!=null}))?MODES.reduce(function(o,m){o[m]={kwp:plans[m].kwp,spec:plans[m].spec,count:plans[m].count};return o},{}):(S.subs&&S.subs[S.subIdx]&&S.subs[S.subIdx].res&&S.subs[S.subIdx].res.cmp&&S.subs[S.subIdx].res.cmpSig===(S.prm.mode+S.plots.length)?S.subs[S.subIdx].res.cmp:null),cmpSig:S.prm.mode+S.plots.length,
+    sld:(function(){try{var f=!last.roof&&M.infra,iv=curInv(),sz=strSize(curPanel(),iv);if(!f)return null;var U=(f.tpUnits&&f.tpUnits.length?f.tpUnits.slice():[]);for(var q=U.length;q<f.nTP;q++)U.push(f.tpK);
+      return{tps:U,nInv:E.nInv,invKw:iv.kw,lv:iv.vac||(iv.kw>=200?800:400),str:sz&&sz.ok?strTxt(sz,true)+"×"+sz.n:"",mv:S.ss.mv,lenMV:f.lenMV||0,ssp:S.ss.on?ssParams(E.acKW):null}}catch(_){return null}})(),
     mk:last.roof?"roof":S.prm.mode,tpKVA:M.infra?(M.infra.tpSum||M.infra.nTP*M.infra.tpK||0):0,nStr:(function(){try{var z=strSize(curPanel(),curInv());return z&&z.nStr||0}catch(_){return 0}})(),
     gl:M.infra&&last.ctx?(M.infra.gates||[]).map(function(g){return[last.ctx.lat0+g.y/last.ctx.mLat,last.ctx.lng0+g.x/last.ctx.mLng]}):[]};
   S.subs[S.subIdx].state=subSnap();
@@ -5076,7 +5077,7 @@ function calcInfra(final){
   $("btn3d").disabled=!S.plots.length&&anchor3D()<0;
   if(final&&S.subs&&S.subs.length){
     S.subs[S.subIdx].res={t:Date.now(),infra:true,kwp:0,annual:0,spec:null,acKW:0,nInv:0,count:0,area:c?c.area:0,mode:S.bessOn?"BESS":"Празен",panel:"—",inv:"—",nTP:0,
-      ssMVA:S.ss.on?M.n*M.mva:0,bessMW:bessRes?bessRes.mw:0,bessMWh:bessRes?bessRes.mwh:0,nCont:bessRes?bessRes.nB:0,gl:S.bGate?[S.bGate.slice()]:[]};
+      ssMVA:S.ss.on?M.n*M.mva:0,bessMW:bessRes?bessRes.mw:0,bessMWh:bessRes?bessRes.mwh:0,nCont:bessRes?bessRes.nB:0,nPcs:bessRes?bessRes.nP:0,ssp:S.ss.on?ssParams((bessRes?bessRes.mw:0)*1000):null,gl:S.bGate?[S.bGate.slice()]:[]};
     S.subs[S.subIdx].state=subSnap();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}subUI();rptCache();
   }
 }
@@ -5333,6 +5334,12 @@ function tpOpts(){
     f.o=f.o.map(function(o){var lib=(S.elec.trMix||[]).filter(function(x){return+x.kva===+o[0]})[0]||(S.elec.tr&&+S.elec.tr.kva===+o[0]?S.elec.tr:null);return lib&&String(o[1]).indexOf("–")<0?[o[0],nf(+o[0])+" – "+lib.model]:o});
   });
 }
+/* ръчен брой ТП по видове: S.elec.nTPMix[k] за всеки вид от tpTypes(); при един вид – S.elec.nTPMan */
+function tpManList(){var T=tpTypes(),M=S.elec.nTPMix||[],u=[];
+  if(T.length>1&&M.some(function(v){return+v>0})){T.forEach(function(k,i){for(var q=0;q<Math.round(+M[i]||0);q++)u.push(k)})}
+  else if(+S.elec.nTPMan>0){for(var q=0;q<Math.round(+S.elec.nTPMan);q++)u.push(T[0])}
+  return u.length?u:null}
+function tpManOn(){return!!tpManList()}
 function tpTypes(){
   var L=[+S.elec.tpKVA||2500];[S.elec.tp2,S.elec.tp3].forEach(function(v){v=+v;if(v>0&&L.indexOf(v)<0)L.push(v)});
   return L.sort(function(a,b){return b-a});
@@ -5440,7 +5447,7 @@ function renderBars(m){
 function renderCompare(){
   var tb=$("cmp").querySelector("tbody"),roof=S.prm.mode==="roof";
   $("cmp").querySelector("thead th").textContent=roof?"Скат":"Монтаж";
-  $("cmpTitle").textContent=roof?"Добив по скатове":"Сравнение на монтажите";
+  $("cmpTitle").textContent=roof?"Добив по скатове":"Юг, изток–запад или тракер? – този подобект";
   $("cmpNote").textContent=roof?"Всеки скат има собствен наклон и посока, затова добивът на kWp се различава.":"Всеки монтаж е разположен със същия панел, отстъп и междини. Най-доброто е в зелено.";
   tb.innerHTML="";
   function row(name,cnt,kwp,spec,cls,bestE){
@@ -6274,7 +6281,6 @@ var SPEC_ROAD=[
   {p:"roads.gates",t:"select",l:"Входове",num:1,full:true,o:[[0,"Автоматично (2 при над 100 ха)"],[1,"1 вход"],[2,"2 входа"],[3,"3 входа"],[4,"4 входа"]]},
 ];
 var SPEC_TP=[
-  {p:"elec.nTPMan",l:"Брой ТП (0 = авто по мощността)",min:0,step:1,full:true},
   {p:"elec.tpLay",adv:1,t:"select",l:"Разположение на ТП",full:true,o:[["group","По групи – близо до инверторите"],["axis","На една ос през средата на масивите"]]},
   {p:"elec.tpKVA",t:"select",l:"Основен ТП (kVA)",num:1,full:true,o:[[1000,"1000"],[1250,"1250"],[1600,"1600"],[2000,"2000"],[2500,"2500"],[3150,"3150"],[4000,"4000"],[5000,"5000"],[6300,"6300"],[8000,"8000"],[10000,"10000"]]},
   {p:"elec.tp2",adv:1,t:"select",l:"Втори вид ТП (допълване)",num:1,o:[[0,"—"],[630,"630"],[1000,"1000"],[1250,"1250"],[1600,"1600"],[2000,"2000"],[2500,"2500"],[3150,"3150"],[4000,"4000"],[5000,"5000"],[6300,"6300"],[8000,"8000"],[10000,"10000"]]},
@@ -6708,7 +6714,7 @@ function infraPlot(ctx,pts,rects,o){
   var kwpPre=rects.length*o.perRect*o.wp/1000;
   var nInv=+S.elec.nInvMan>0&&o.nInvFix!=null?Math.max(1,o.nInvFix):invCountAuto(kwpPre),acKW=nInv*inv.kw;
   var central=inv.kind==="central",tpK=central?inv.kw:S.elec.tpKVA;
-  var units=central?null:(+S.elec.nTPMan>0&&o.nTPFix!=null?(function(){var nT=Math.max(1,o.nTPFix),k=tpTypes()[0],a=[];for(var q=0;q<nT;q++)a.push(k);return a})():tpUnits(acKW));
+  var units=central?null:(o.tpFixU&&o.tpFixU.length?o.tpFixU.slice():tpUnits(acKW));
   var nTP=central?nInv:units.length;if(units)tpK=units[0];
   var cen=rects.map(function(r){return[r[0]+o.du/2,r[1]+o.fp/2]});
   var tps=[];
@@ -6790,12 +6796,14 @@ function buildInfra(ctx,rects,o){
   function alloc(N){var W=wPl.reduce(function(a,b){return a+b},0),nz=wPl.filter(function(w){return w>0}).length,a=wPl.map(function(w){return W?Math.floor(N*w/W):0}),left=N-a.reduce(function(x,y){return x+y},0);
     var ord=wPl.map(function(w,i){return{i:i,f:W?N*w/W-a[i]:0}}).sort(function(x,y){return y.f-x.f});for(var k=0;k<ord.length&&left>0;k++){if(wPl[ord[k].i]>0){a[ord[k].i]++;left--}}
     if(N>=nz)wPl.forEach(function(w,i){if(w>0&&a[i]<1){var j=a.indexOf(Math.max.apply(null,a));a[j]--;a[i]=1}});return a}
-  var invFix=+S.elec.nInvMan>0?alloc(Math.round(+S.elec.nInvMan)):null,tpFix=+S.elec.nTPMan>0?alloc(Math.round(+S.elec.nTPMan)):null;
+  var invFix=+S.elec.nInvMan>0?alloc(Math.round(+S.elec.nInvMan)):null,tpFix=null,tpL=tpManList();
+  if(tpL){var W0=wPl.reduce(function(a,b){return a+b},0),tot=tpL.reduce(function(a,b){return a+b},0),asg=wPl.map(function(){return 0});tpFix=wPl.map(function(){return[]});
+    tpL.slice().sort(function(a,b){return b-a}).forEach(function(k){var bi=-1,bd=-1e18;wPl.forEach(function(w,i){if(w<=0)return;var d=tot*w/W0-asg[i]+(tpFix[i].length?0:1e9);if(d>bd){bd=d;bi=i}});if(bi>=0){tpFix[bi].push(k);asg[bi]+=k}})}
   ctx.plots.forEach(function(pts,pi){
     var rs=rects.filter(function(r){return(r[2]||0)===pi});
     if(!rs.length)return;
     var poiXY=S.poi?{x:(S.poi[1]-ctx.lng0)*ctx.mLng,y:(S.poi[0]-ctx.lat0)*ctx.mLat}:null;
-    var f=infraPlot(ctx,pts,rs,Object.assign({},o,{pi:pi,tpBase:tps.length,axC:axC,poiXY:poiXY,nInvFix:invFix?invFix[pi]:null,nTPFix:tpFix?tpFix[pi]:null}));
+    var f=infraPlot(ctx,pts,rs,Object.assign({},o,{pi:pi,tpBase:tps.length,axC:axC,poiXY:poiXY,nInvFix:invFix?invFix[pi]:null,tpFixU:tpFix?tpFix[pi]:null}));
     f.rects.forEach(function(r){keep.push(r)});
     f.roads.forEach(function(r){r.pi=pi;roads.push(r)});
     if(f.perim){perims.push(f.perim);perimPi.push(pi)}
@@ -7076,32 +7084,77 @@ function lockUI(){
   var nI=M.nInv||0,dcac=nI?M.kwp/(nI*iv.kw):0,man=+S.elec.nInvMan>0,w=man&&(dcac>1.6||dcac<0.95);
   $("invLock").innerHTML='<span>'+(man?"🔒 Заключено: ":"Авто: ")+'<b>'+nf(nI)+'</b> инв. · DC/AC <b'+(w?' style="color:#ff9f1c"':'')+'>'+nf(dcac,2)+'</b>'+(w?' – извън обичайното 0,95–1,6':'')+'</span><button type="button" id="invLk">'+(man?"🔓 Отключи (авто)":"🔒 Заключи "+nf(nI))+'</button>';
   $("invLk").onclick=function(){S.elec.nInvMan=man?0:nI;buildForms();save();schedule(true)};
-  var f=M.infra;if(f&&$("tpLock")){var mt=+S.elec.nTPMan>0,ac=nI*iv.kw,cap=f.tpSum||f.nTP*f.tpK,wt=mt&&cap<ac*0.98;
-    $("tpLock").innerHTML='<span>'+(mt?"🔒 Заключено: ":"Авто: ")+'<b>'+tpMixTxt(f)+'</b>'+(wt?' <b style="color:#ff9f1c">– '+nf(cap/1000,1)+' MVA < AC '+nf(ac/1000,1)+' MW</b>':'')+'</span><button type="button" id="tpLk">'+(mt?"🔓 Отключи (авто)":"🔒 Заключи "+nf(f.nTP))+'</button>';
-    $("tpLk").onclick=function(){S.elec.nTPMan=mt?0:f.nTP;buildForms();save();schedule(true)}}
+  var f=M.infra;if(f&&$("tpLock")){var mt=tpManOn(),ac=nI*iv.kw,cap=f.tpSum||f.nTP*f.tpK,wt=mt&&cap<ac*0.98,T=tpTypes();
+    var cnt=T.map(function(k){return(f.tpUnits||[]).filter(function(u){return+u===+k}).length});if(!(f.tpUnits||[]).length)cnt[0]=f.nTP;
+    var cur=T.length>1?(S.elec.nTPMix||[]):[S.elec.nTPMan||0];
+    $("tpLock").innerHTML='<div class="grid2" style="width:100%">'+T.map(function(k,i){return'<label>Брой ТП '+nf(k)+' kVA <input type="number" min="0" step="1" data-tpk="'+i+'" value="'+(mt?(+cur[i]||0):"")+'" placeholder="авто: '+cnt[i]+'"></label>'}).join("")+'</div>'+
+      '<span>'+(mt?"🔒 Заключено: ":"Авто: ")+'<b>'+tpMixTxt(f)+'</b> · '+nf(cap/1000,1)+' MVA'+(wt?' <b style="color:#ff9f1c">&lt; AC '+nf(ac/1000,1)+' MW</b>':'')+'</span><button type="button" id="tpLk">'+(mt?"🔓 Отключи (авто)":"🔒 Заключи "+nf(f.nTP))+'</button>';
+    function setMix(a){if(T.length>1){S.elec.nTPMix=a;S.elec.nTPMan=0}else{S.elec.nTPMan=a[0]||0;S.elec.nTPMix=[]}save();schedule(true)}
+    Array.prototype.forEach.call($("tpLock").querySelectorAll("[data-tpk]"),function(e){e.onchange=function(){var a=T.map(function(_,i){var x=$("tpLock").querySelector('[data-tpk="'+i+'"]');return x.value===""?cnt[i]:Math.max(0,Math.round(+x.value||0))});
+      if(a.every(function(v){return!v}))a=[];setMix(a)}});
+    $("tpLk").onclick=function(){setMix(mt?[]:cnt)}}
 }
 /* схема на целия обект (блокова): ПС/точка на присъединяване, шина СН, подобекти */
-function sldAllSVG(){
-  var L=(S.subs&&S.subs.length?S.subs:[{name:"Обект",res:null}]).map(function(sb,i){var r=sb.res||{};return{name:sb.name,r:r,i:i}});
-  var W=Math.max(700,L.length*180+80),H=350,x0=40,cw=(W-80)/L.length,o=[];
-  var ssM=L.reduce(function(a,q){return a+(q.r.ssMVA||0)},0),ac=L.reduce(function(a,q){return a+(q.r.infra?0:(q.r.acKW||0))},0),bm=L.reduce(function(a,q){return a+(q.r.bessMW||0)},0);
-  function box(x,y,w,h,t,sub,col){o.push('<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="8" fill="'+(col||"#0f1a2e")+'" stroke="#27e6ff" stroke-width="1.4"/>');
-    o.push('<text x="'+(x+w/2)+'" y="'+(y+18)+'" text-anchor="middle" font-size="13" font-weight="700" fill="#e6f0ff">'+esc(t)+'</text>');
-    (sub||[]).forEach(function(s2,k){o.push('<text x="'+(x+w/2)+'" y="'+(y+36+k*15)+'" text-anchor="middle" font-size="11" fill="#9fb3d1">'+esc(s2)+'</text>')})}
-  box(W/2-130,14,260,58,"Мрежа / точка на присъединяване",[S.ss&&S.ss.on?"ПС СН/ВН "+(ssM?nf(ssM)+" MVA":""):"присъединяване на СН"]);
-  o.push('<line x1="'+W/2+'" y1="72" x2="'+W/2+'" y2="110" stroke="#27e6ff" stroke-width="2"/>');
-  o.push('<line x1="'+(x0+cw/2)+'" y1="110" x2="'+(x0+cw*(L.length-0.5))+'" y2="110" stroke="#ff3df5" stroke-width="4"/>');
-  o.push('<text x="'+(x0)+'" y="102" font-size="11" fill="#ff3df5">Шина СН · AC '+nf(ac/1000,1)+' MW'+(bm?' · BESS '+nf(bm,0)+' MW':'')+'</text>');
-  L.forEach(function(q,k){var cx=x0+cw*(k+0.5),r=q.r,b=!!r.infra,y=150,bw=Math.min(160,cw-14);
-    o.push('<line x1="'+cx+'" y1="110" x2="'+cx+'" y2="'+y+'" stroke="#27e6ff" stroke-width="2"/><circle cx="'+cx+'" cy="128" r="5" fill="none" stroke="#27e6ff" stroke-width="1.5"/>');
-    var lines=b?[r.bessMW?"BESS "+nf(r.bessMW,1)+" MW":"без панели",r.bessMWh?nf(r.bessMWh,0)+" MWh":"",r.nCont?nf(r.nCont)+" контейнера":"",r.ssMVA?"ПС "+nf(r.ssMVA)+" MVA":""]:
-      [nf((r.kwp||0)/1000,2)+" MWp DC",nf((r.acKW||0)/1000,2)+" MW AC",(r.nTP?nf(r.nTP)+" ТП · "+nf((r.tpKVA||0)/1000,1)+" MVA":""),(r.nInv?nf(r.nInv)+" инвертора":""),(r.nStr?nf(r.nStr)+" стринга":"")];
-    box(cx-bw/2,y,bw,40+lines.filter(Boolean).length*15,q.name,lines.filter(Boolean),b?"#1a1230":"#0f1a2e");
-    if(!b&&r.nTP){var ty=y+40+lines.filter(Boolean).length*15+20;o.push('<line x1="'+cx+'" y1="'+(ty-20)+'" x2="'+cx+'" y2="'+ty+'" stroke="#27e6ff" stroke-width="1.5"/>');
-      var n=Math.min(r.nTP,6),sp=Math.min(24,(bw-10)/n);for(var t=0;t<n;t++){var tx=cx-(n-1)*sp/2+t*sp;o.push('<circle cx="'+tx+'" cy="'+(ty+10)+'" r="7" fill="none" stroke="#39ff88"/><circle cx="'+tx+'" cy="'+(ty+18)+'" r="7" fill="none" stroke="#39ff88"/>')}
-      if(r.nTP>6)o.push('<text x="'+cx+'" y="'+(ty+42)+'" text-anchor="middle" font-size="11" fill="#9fb3d1">… общо '+nf(r.nTP)+' ТП</text>')}
-  });
-  return'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+W+' '+H+'" width="100%" style="max-width:'+W+'px;background:#0a101d;border-radius:10px;font-family:sans-serif">'+o.join("")+'</svg>';
+function sldAllSVG(light){
+  /* схема на целия обект – като схемата на подобекта: мрежа/ПС → шина СН → изводи по подобекти → ТП → инвертори; BESS: PCS + контейнери */
+  var ink=light?"#1b2a44":"#cfe0ff",mut=light?"#5b6b86":"#8aa0c6",acc=light?"#0a6fc2":"#27e6ff",pv=light?"#b5179e":"#ff3df5",bt=light?"#0a8f4e":"#39ff88",out=[],W2=0,H2=0;
+  function T(x,y,t,o){o=o||{};out.push('<text x="'+x+'" y="'+y+'" font-size="'+(o.s||10)+'" fill="'+(o.c||ink)+'" text-anchor="'+(o.a||"middle")+'"'+(o.b?' font-weight="700"':'')+'>'+esc(t)+'</text>')}
+  function Ln(x1,y1,x2,y2,c,w,d){out.push('<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="'+(c||ink)+'" stroke-width="'+(w||1.4)+'"'+(d?' stroke-dasharray="4 3"':'')+'/>')}
+  function Rc(x,y,w,h,c,d){out.push('<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="4" fill="none" stroke="'+(c||ink)+'" stroke-width="1.2"'+(d?' stroke-dasharray="5 4" opacity=".6"':'')+'/>')}
+  function Tr(x,y,c){out.push('<circle cx="'+x+'" cy="'+(y-6)+'" r="8" fill="none" stroke="'+(c||ink)+'" stroke-width="1.4"/><circle cx="'+x+'" cy="'+(y+6)+'" r="8" fill="none" stroke="'+(c||ink)+'" stroke-width="1.4"/>')}
+  function Br(x,y){out.push('<rect x="'+(x-5)+'" y="'+(y-5)+'" width="10" height="10" fill="none" stroke="'+ink+'" stroke-width="1.4"/>')}
+  function Inv(x,y,c){c=c||pv;Rc(x-13,y-10,26,20,c);out.push('<path d="M'+(x-9)+' '+(y+6)+' L'+(x+9)+' '+(y-6)+'" stroke="'+c+'" stroke-width="1"/>');T(x-5,y-2,"=",{s:7,c:c});T(x+5,y+8,"~",{s:8,c:c})}
+  var L=(S.subs||[]).map(function(sb,i){return{name:sb.name,r:sb.res||{},i:i}}).filter(function(q){return q.r.sld||q.r.bessMW});
+  if(!L.length)return'<p class="note">Няма изчислени подобекти – натисни „Преизчисли всички“ в „Резултат → Таблица“.</p>';
+  var ssp=null;L.forEach(function(q){var sp=q.r.sld?q.r.sld.ssp:q.r.ssp;if(sp)ssp=sp});
+  var mv=(L[0].r.sld&&L[0].r.sld.mv)||S.ss.mv,feedCap=mv>=30?14000:(mv>=20?9000:5000),colW=120,x0=70,showMax=4;
+  /* изводи */
+  var groups=L.map(function(q){var r=q.r;if(r.sld){var U=r.sld.tps,nT=U.length,sum=U.reduce(function(a,b){return a+b},0),nF=Math.max(1,Math.ceil(sum/feedCap)),fs=[];
+      for(var k=0;k<nF;k++)fs.push(U.slice(Math.floor(k*nT/nF),Math.floor((k+1)*nT/nF)));var more=fs.length>4?fs.slice(3):null;if(more)fs=fs.slice(0,3).concat([{more:more}]);return{q:q,feeders:fs,pv:true,nF:nF}}
+    var nF2=Math.max(1,Math.ceil(r.bessMW*1000/feedCap)),fb=new Array(Math.min(nF2,3)).fill(0);if(nF2>3)fb.push({more:nF2-2});return{q:q,feeders:fb,pv:false,nF:nF2}});
+  var nCol=groups.reduce(function(a,g){return a+g.feeders.length},0);W2=Math.max(640,x0+nCol*colW+60);
+  var cx=W2/2,y=24,trX=[cx];
+  if(!ssp){T(cx,y,"Мрежа "+mv+" kV (ЕРП / ЕСО)",{b:1,s:12});y+=10;Ln(cx,y,cx,y+16);y+=16;Br(cx,y+5);T(cx+12,y+9,"прекъсвач СН (точка на присъединяване)",{a:"start",s:8,c:mut});Ln(cx,y+10,cx,y+22);y+=22;
+    out.push('<circle cx="'+cx+'" cy="'+(y+8)+'" r="8" fill="none" stroke="'+acc+'" stroke-width="1.4"/>');T(cx,y+11,"kWh",{s:6,c:acc});T(cx+14,y+11,"търговско измерване СН",{a:"start",s:8,c:mut});y+=16;Ln(cx,y,cx,y+18);y+=18}
+  else{T(cx,y,"Преносна мрежа "+ssp.hv+" kV (ЕСО)",{b:1,s:12});y+=10;Ln(cx,y,cx,y+16);y+=16;Br(cx,y+5);T(cx+12,y+9,"прекъсвач ВН",{a:"start",s:8,c:mut});Ln(cx,y+10,cx,y+22);y+=22;
+    out.push('<circle cx="'+cx+'" cy="'+(y+8)+'" r="8" fill="none" stroke="'+acc+'" stroke-width="1.4"/>');T(cx,y+11,"kWh",{s:6,c:acc});T(cx+14,y+11,"търговско измерване",{a:"start",s:8,c:mut});y+=16;
+    trX=[];for(var k=0;k<ssp.nTr;k++)trX.push(cx+(k-(ssp.nTr-1)/2)*90);Ln(trX[0],y,trX[trX.length-1],y);
+    trX.forEach(function(tx,k){Ln(tx,y,tx,y+14);Tr(tx,y+28,acc);T(tx+14,y+26,(ssp.nTr>1?"T"+(k+1)+": ":"")+String(ssp.mva).replace(".",",")+" MVA",{a:"start",s:9,b:1});T(tx+14,y+37,ssp.hv+"/"+ssp.mv+" kV",{a:"start",s:8,c:mut});Ln(tx,y+42,tx,y+56)});y+=56}
+  var bx0=x0+10,bx1=x0+nCol*colW-10;Ln(Math.min(bx0,trX[0]-20),y,Math.max(bx1,trX[trX.length-1]+20),y,acc,3);
+  T(Math.min(bx0,trX[0]-20)-4,y+4,"Шина "+mv+" kV",{a:"end",s:9,c:acc});T(W2-10,y-6,ssp?"ПС "+ssp.mv+"/"+ssp.hv+" kV":"РУ "+mv+" kV",{a:"end",s:9,b:1,c:acc});
+  var yF=y,col=0,totKW=0,totAC=0,totTP=0,totInv=0,totB=0,totBh=0;
+  groups.forEach(function(g){var r=g.q.r,gx=x0+col*colW,gw=g.feeders.length*colW;
+    var gy=yF;
+    T(gx+gw/2,yF+44,g.q.name,{b:1,s:10,c:g.pv?ink:bt});
+    T(gx+gw/2,yF+56,g.pv?nf((r.kwp||0)/1000,2)+" MWp · "+nf((r.acKW||0)/1000,2)+" MW AC":nf(r.bessMW,1)+" MW / "+nf(r.bessMWh,0)+" MWh",{s:8,c:mut});
+    if(g.pv){totKW+=r.kwp||0;totAC+=r.acKW||0;totTP+=r.sld.tps.length;totInv+=r.sld.nInv||0}else{totB+=r.bessMW||0;totBh+=r.bessMWh||0}
+    g.feeders.forEach(function(fd,j){var fx=gx+j*colW+colW/2,yy=yF;
+      if(fd&&fd.more){Ln(fx,yy,fx,yy+12,ink,1,true);var nm=g.pv?fd.more.length:fd.more,ntp=g.pv?fd.more.reduce(function(a,f){return a+f.length},0):0;
+        T(fx,yy+80,"⋯ още "+nm+" извода",{s:9,b:1,c:mut});if(ntp)T(fx,yy+94,"с "+ntp+" ТП",{s:8,c:mut});T(fx,yy+108,"(като съседните)",{s:8,c:mut});gy=Math.max(gy,yy+120);return}
+      Ln(fx,yy,fx,yy+12);Br(fx,yy+17);Ln(fx,yy+22,fx,yy+64);yy+=64;
+      if(g.pv){var kva=fd.reduce(function(a,b){return a+b},0),perTP=Math.max(1,Math.round((r.sld.nInv||0)/Math.max(1,r.sld.tps.length)));
+        T(fx,yy+10,"Извод · "+fd.length+" ТП · "+nf(kva/1000,1)+" MVA",{s:8,c:mut});yy+=16;Ln(fx,yy,fx,yy+6);yy+=6;
+        var list=fd.length>showMax?fd.slice(0,showMax-1).concat([null]):fd;
+        list.forEach(function(t,q){
+          if(t===null){T(fx,yy+14,"⋮ още "+(fd.length-(showMax-1))+" ТП",{s:9,c:mut});Ln(fx,yy,fx,yy+24,ink,1);yy+=24;return}
+          Ln(fx,yy,fx,yy+8);Tr(fx,yy+22);T(fx+14,yy+20,nf(t)+" kVA",{a:"start",s:8,b:1});T(fx+14,yy+30,r.sld.lv+" V/"+mv+" kV",{a:"start",s:7,c:mut});
+          Ln(fx,yy+36,fx-26,yy+48,ink,1);Inv(fx-34,yy+56);T(fx-18,yy+70,perTP+" × "+nf(r.sld.invKw)+" kW"+(r.sld.str?" · "+r.sld.str:""),{a:"start",s:7,c:pv});
+          if(q<list.length-1)Ln(fx,yy+36,fx,yy+70);yy+=70});
+      }else{var nP=Math.max(1,Math.round((r.nPcs||0)/g.nF)),nC=Math.round((r.nCont||0)/g.nF);
+        T(fx,yy+10,"Извод BESS",{s:8,c:mut});yy+=16;Ln(fx,yy,fx,yy+8);Tr(fx,yy+22,bt);T(fx+14,yy+20,"PCS трафо",{a:"start",s:8,b:1,c:bt});
+        Ln(fx,yy+36,fx,yy+48);Inv(fx,yy+58,bt);T(fx+18,yy+62,nP+" × PCS",{a:"start",s:8,c:bt});Ln(fx,yy+68,fx,yy+80);
+        Rc(fx-22,yy+80,44,24,bt);out.push('<line x1="'+(fx-12)+'" y1="'+(yy+87)+'" x2="'+(fx-12)+'" y2="'+(yy+97)+'" stroke="'+bt+'" stroke-width="2"/><line x1="'+(fx-6)+'" y1="'+(yy+89)+'" x2="'+(fx-6)+'" y2="'+(yy+95)+'" stroke="'+bt+'" stroke-width="2"/>');
+        T(fx,yy+118,(nC?nC+" контейнера":"батерии"),{s:8,c:bt});yy+=124}
+      H2=Math.max(H2,yy+10);gy=Math.max(gy,yy)});
+    Rc(gx+4,yF+30,gw-8,gy-yF-22,g.pv?ink:bt,true);
+    col+=g.feeders.length});
+  H2=Math.max(H2,yF+140)+60;
+  T(10,H2-46,"Общо PV: "+nf(totKW/1000,2)+" MWp DC · AC "+nf(totAC/1000,2)+" MW · DC/AC "+(totAC?nf(totKW/totAC,2):"—")+" · "+nf(totInv)+" инвертора · "+nf(totTP)+" ТП",{a:"start",s:9});
+  if(totB)T(10,H2-32,"Общо BESS: "+nf(totB,1)+" MW / "+nf(totBh,0)+" MWh",{a:"start",s:9});
+  T(10,H2-18,"Изводи СН до ≈ "+nf(feedCap/1000,0)+" MVA · подобектите са оградени с пунктир",{a:"start",s:9,c:mut});
+  var miss=(S.subs||[]).filter(function(sb){var r=sb.res||{};return!(r.sld||r.bessMW||(r.infra&&!r.bessMW))}).map(function(sb){return sb.name});if(miss.length)T(W2-10,H2-4,"Без данни (преизчисли всички): "+miss.join(", "),{a:"end",s:8,c:"#d97706"});
+  T(10,H2-4,"Блокова схема на целия обект, генерирана автоматично за оценка. Не е работен проект.",{a:"start",s:8,c:mut});
+  return'<svg viewBox="0 0 '+W2+' '+H2+'" style="width:100%;min-width:'+Math.min(W2,640)+'px;font-family:system-ui,sans-serif" role="img" aria-label="Еднолинейна схема на целия обект">'+out.join("")+'</svg>';
 }
 function cmpAllRender(){
   var L=(S.subs||[]).filter(function(sb){return sb.res&&!sb.res.infra}),out=$("cmpAllOut");if(!out)return;
@@ -7110,16 +7163,16 @@ function cmpAllRender(){
   var cur={kwp:0,e:0};L.forEach(function(sb){cur.kwp+=sb.res.kwp||0;cur.e+=sb.res.annual||0});
   MODES.forEach(function(m){var k=0,e=0,ok=true;L.forEach(function(sb){var c=sb.res.cmp&&sb.res.cmp[m];if(!c){ok=false;return}k+=c.kwp;e+=c.kwp*c.spec});rows.push({n:MODE_NAME[m],k:k,e:e,ok:ok})});
   var best=Math.max.apply(null,rows.filter(function(r){return r.ok}).map(function(r){return r.e}).concat([0]));
-  out.innerHTML='<table class="cmp"><thead><tr><th>Всички подобекти като</th><th>MWp</th><th>kWh/kWp</th><th>MWh/год</th></tr></thead><tbody>'+
+  out.innerHTML='<table class="cmp"><thead><tr><th>Ако целият обект е</th><th>MWp</th><th>kWh/kWp</th><th>MWh/год</th></tr></thead><tbody>'+
     rows.map(function(r){return'<tr><td>'+r.n+'</td><td>'+(r.ok?nf(r.k/1000,2):"—")+'</td><td>'+(r.ok&&r.k?nf(r.e/r.k,0):"—")+'</td><td'+(r.ok&&r.e===best?' class="best"':'')+'>'+(r.ok?nf(r.e/1000,0):"—")+'</td></tr>'}).join("")+
     '<tr class="cur"><td>Текущите монтажи</td><td>'+nf(cur.kwp/1000,2)+'</td><td>'+(cur.kwp?nf(cur.e/cur.kwp,0):"—")+'</td><td>'+nf(cur.e/1000,0)+'</td></tr></tbody></table>'+
-    (miss?'<p class="note">'+miss+' подобекта още нямат сравнение – натисни бутона горе.</p>':'');
+    (miss?'<p class="note">'+miss+' подобекта още не са изчислени във всички варианти – натисни бутона горе.</p>':'');
 }
 function cmpAllRun(){
   if(!S.subs||S.subs.length<2){$("btnFullA")&&$("btnFullA").click();return}
   var idx=S.subs.map(function(sb,i){return i}).filter(function(i){var st=S.subs[i].state||{};return i===S.subIdx?!S.noPV:!st.noPV}),k=0,start=S.subIdx,btn=$("btnCmpAll");btn.disabled=true;
   function next(){
-    if(k>=idx.length){btn.disabled=false;btn.textContent="Сравни монтажите за целия обект (всички подобекти)";subSwitch(start);cmpAllRender();toast("Сравнението за целия обект е готово.",3000);return}
+    if(k>=idx.length){btn.disabled=false;btn.textContent="Юг, изток–запад или тракер – за целия обект";subSwitch(start);cmpAllRender();toast("Вариантите за целия обект са изчислени.",3000);return}
     var i=idx[k],t0=Date.now();btn.textContent="Смятам "+(k+1)+" / "+idx.length+"…";if(i!==S.subIdx)subSwitch(i);
     setTimeout(function(){runFull();(function wait(){var r=S.subs[i]&&S.subs[i].res;if(r&&r.cmp&&r.t>t0||Date.now()-t0>60000){k++;setTimeout(next,200)}else setTimeout(wait,500)})()},300);
   }
@@ -7808,7 +7861,7 @@ function reportHTML(mapOk,RS){
     E.annual!=null?["Годишен добив, г. 1",nf(E.annual/1000,1)+" MWh"]:null,E.spec?["Специфичен добив",nf(E.spec,0)+" kWh/kWp"]:null,pr?["Performance ratio",nf(pr,1)+" %"]:null],"rsm");
   if(mon){var tot=0;mon.forEach(function(v){tot+=v});h+=H3("Добив по месеци")+monSVG()+'<table class="rt rsm rmon"><tr><th></th>'+names.map(function(n){return"<th>"+n+"</th>"}).join("")+'<th>Общо</th></tr><tr><td>MWh</td>'+mon.map(function(v){return"<td>"+nf(v,v<100?1:0)+"</td>"}).join("")+'<td><b>'+nf(tot,tot<100?1:0)+'</b></td></tr><tr><td>kWh/kWp</td>'+mon.map(function(v){return"<td>"+nf(v*1000/kwp,0)+"</td>"}).join("")+'<td><b>'+nf(tot*1000/kwp,0)+'</b></td></tr></table>'}
   if(t)h+=H3("Дърво на загубите")+treeTable(t,false);
-  if(!roof&&plans&&MODES.every(function(m){return plans[m]&&plans[m].spec!=null}))h+=H3("Сравнение на монтажите")+'<table class="rt rsm"><tr><th>Монтаж</th><th>Панели</th><th>Мощност</th><th>kWh/kWp</th><th>MWh/г</th></tr>'+MODES.map(function(m){var p=plans[m];return"<tr"+(m===S.prm.mode?' class="cur"':"")+"><td>"+MODE_NAME[m]+"</td><td>"+nf(p.count)+"</td><td>"+P(p.kwp)+"</td><td>"+nf(p.spec,0)+"</td><td>"+nf(p.kwp*p.spec/1000,0)+"</td></tr>"}).join("")+"</table>";
+  if(!roof&&plans&&MODES.every(function(m){return plans[m]&&plans[m].spec!=null}))h+=H3("Юг, изток–запад или тракер")+'<table class="rt rsm"><tr><th>Монтаж</th><th>Панели</th><th>Мощност</th><th>kWh/kWp</th><th>MWh/г</th></tr>'+MODES.map(function(m){var p=plans[m];return"<tr"+(m===S.prm.mode?' class="cur"':"")+"><td>"+MODE_NAME[m]+"</td><td>"+nf(p.count)+"</td><td>"+P(p.kwp)+"</td><td>"+nf(p.spec,0)+"</td><td>"+nf(p.kwp*p.spec/1000,0)+"</td></tr>"}).join("")+"</table>";
   h+='</section>';
   /* енергия и финанси */
   h+='<section class="rpage">'+H("Финансов анализ");
@@ -8406,7 +8459,7 @@ $("btnSldFull").onclick=function(){
   var o=$("sldv");o.hidden=false;o.querySelector(".rbar b").textContent="Еднолинейна схема";$("sldvBody").innerHTML=sldSVG(true);
 };
 $("sldvClose").onclick=function(){$("sldv").hidden=true};
-$("btnSldAll").onclick=function(){var o=$("sldv");o.hidden=false;o.querySelector(".rbar b").textContent="Схема на целия обект";$("sldvBody").innerHTML=sldAllSVG()};
+$("btnSldAll").onclick=function(){var o=$("sldv");o.hidden=false;o.querySelector(".rbar b").textContent="Схема на целия обект";$("sldvBody").innerHTML=sldAllSVG(true)};
 $("btnCmpAll").onclick=cmpAllRun;
 $("sldvPrint").onclick=function(){document.body.classList.add("sldp");window.print();setTimeout(function(){document.body.classList.remove("sldp")},500)};
 
