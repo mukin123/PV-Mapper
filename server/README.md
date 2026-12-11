@@ -8,6 +8,8 @@ Source for the helper functions on `pv-planer.netlify.app`, rewritten 2026-12 be
 | `/api/proj` | Shared projects. GET is open; POST and DELETE need the key. |
 | `/api/prefs` | Settings shared between devices (settings, ★ defaults, battery templates and values). GET is open; POST needs the key. Client side: `sync.js`. |
 | `/api/pvgis` | PVGIS proxy (PVGIS has no CORS). |
+| `/api/backup` | Backups, all calls need the key. GET lists them, GET `?date=YYYY-MM-DD` downloads one, POST makes one now. |
+| `backup-nightly` | Scheduled function: every night at 01:00 UTC copies library, projects and settings to the Blobs store `pvplaner-backup`, keeps the last 30. |
 
 The old `ancpi` and `geo` functions are not used by the current app and are not included.
 
@@ -22,8 +24,13 @@ Without that variable, all writes are refused. The app asks for the key the firs
 2. From this folder: `npm install`, then `netlify deploy --prod` (site `pv-planer`).
 3. Data is stored in Netlify Blobs (`pvplaner-lib`, `pvplaner-proj`, `pvplaner-prefs`). To load the old data, put the backup as
    `netlify/seed/seed.json` (`{"lib":{...},"proj":[...]}`, git-ignored) before deploying: an empty store fills itself
-   from it once. Or later: `PV_WRITE_KEY=... node scripts/restore.mjs <backup-folder>`
+   from it once. Or later: `PV_WRITE_KEY=... node scripts/restore.mjs <backup-folder-or-file>` (a folder like the 2026-12-11 one, or a nightly backup file)
 
 ## Local test
 
 `PV_WRITE_KEY=test netlify functions:serve --offline --port 9999`
+
+## Backups
+
+Download one: `curl -H "X-PV-Key: ..." "https://pv-planer.netlify.app/api/backup?date=2026-12-12" -o backup.json`.
+Restore it: `PV_WRITE_KEY=... node scripts/restore.mjs backup.json`. Restore adds or overwrites; it does not delete newer projects.
