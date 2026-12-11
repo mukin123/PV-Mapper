@@ -1,6 +1,7 @@
-// Loads a backup (lib.json + proj-*.json, as made on 2026-12-11) into the server.
-// Usage: PV_WRITE_KEY=... node scripts/restore.mjs <backup-folder> [https://pv-planer.netlify.app]
-import { readFileSync, readdirSync } from "node:fs";
+// Loads a backup into the server. The backup is either a folder (lib.json + proj-*.json, as made on 2026-12-11)
+// or one nightly backup file (pv-planer-backup-YYYY-MM-DD.json, from GET /api/backup?date=...).
+// Usage: PV_WRITE_KEY=... node scripts/restore.mjs <backup-folder-or-file> [https://pv-planer.netlify.app]
+import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 const dir = process.argv[2];
@@ -22,7 +23,9 @@ async function post(path, body) {
   return j;
 }
 
-const lib = JSON.parse(readFileSync(join(dir, "lib.json"), "utf8"));
+const isFile = statSync(dir).isFile();
+const snap = isFile ? JSON.parse(readFileSync(dir, "utf8")) : null;
+const lib = snap ? snap.lib || {} : JSON.parse(readFileSync(join(dir, "lib.json"), "utf8"));
 let n = 0;
 for (const [type, items] of Object.entries(lib)) {
   for (const item of items || []) {
@@ -32,9 +35,18 @@ for (const [type, items] of Object.entries(lib)) {
 }
 console.log(`Library: ${n} items restored`);
 
-for (const f of readdirSync(dir).filter((f) => /^proj-p.+\.json$/.test(f)).sort()) {
-  const p = JSON.parse(readFileSync(join(dir, f), "utf8"));
+const projects = snap
+  ? snap.proj || []
+  : readdirSync(dir).filter((f) => /^proj-p.+\.json$/.test(f)).sort().map((f) => JSON.parse(readFileSync(join(dir, f), "utf8")));
+for (const p of projects) {
   const { state, ...meta } = p;
   const j = await post("/api/proj", { ...meta, state, restore: true });
   console.log(`Project ${p.name}: ${j.meta.id}`);
+}
+
+if (snap && snap.prefs && Object.keys(snap.prefs).length) {
+  const items = {};
+  for (const [k, x] of Object.entries(snap.prefs)) items[k] = { v: x && typeof x.v === "string" ? x.v : null };
+  await post("/api/prefs", { items });
+  console.log(`Settings: ${Object.keys(items).length} restored`);
 }
