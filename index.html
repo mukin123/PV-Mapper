@@ -1556,6 +1556,7 @@ html.sidehid #mapwrap .leaflet-top.leaflet-left{margin-left:0}
       <div class="explist">
         <button id="btnPdf" type="button"><b>PDF</b><span>Технически отчет A4</span></button>
         <button id="btnKmz" type="button"><b>KMZ</b><span>Google Earth: граници, панели, пътища, ТП</span></button>
+        <button id="btnDxf" type="button"><b>DXF</b><span>AutoCAD: слоеве, метри, Stereo 70 / БГС2005 / UTM</span></button>
         <button id="btnXlsx" type="button"><b>Excel</b><span>Резултати, месеци, загуби, финанси, стрингове</span></button>
         <button id="pFile" type="button"><b>Проект JSON</b><span>Целият проект като файл</span></button>
         <button id="pOpenFile" type="button"><b>Отвори JSON</b><span>Зареди проект от файл</span></button>
@@ -7742,6 +7743,76 @@ $("btnKmz").onclick=function(){
     new Response(new Blob([data]).stream().pipeThrough(new CompressionStream("deflate-raw"))).arrayBuffer().then(function(b){fin(new Uint8Array(b))},function(){fin(null)});
   }else fin(null);
 };
+
+/* ---------- DXF експорт (AutoCAD R12, метри, проекция по избор) ---------- */
+var DXF_LAYERS=[["PV_GRANICI",2],["PV_ZABRANENI_ZONI",1],["PV_PANELI",5],["PV_SKATOVE",2],["PV_PATISHTA",30],["PV_PATISHTA_DOSTAP",40],["PV_TP",6],["PV_PODSTANCIA",1],["PV_VHODOVE",3],["PV_PRISAEDINYAVANE",50],["BESS_BATERII",4],["BESS_PCS",150],["BESS_AUX",3],["BESS_PATISHTA",30],["PV_NADPISI",7]];
+function dxfTxt(s){return String(s).replace(/[\r\n]+/g," ").replace(/[^\x20-\x7e]/g,function(c){return"\\U+"+("000"+c.charCodeAt(0).toString(16).toUpperCase()).slice(-4)})}
+function buildDXF(crs){
+  var d=CRS_DEF[crs],E=[],mnx=1e18,mny=1e18,mxx=-1e18,mxy=-1e18,cnt={};
+  function xy(q){var r=proj4("EPSG:4326",d.p,[q[1],q[0]]);mnx=Math.min(mnx,r[0]);mxx=Math.max(mxx,r[0]);mny=Math.min(mny,r[1]);mxy=Math.max(mxy,r[1]);return r}
+  function f3(v){return(Math.round(v*1000)/1000).toFixed(3)}
+  function pl(layer,ring,closed){
+    if(!ring||ring.length<2)return;cnt[layer]=(cnt[layer]||0)+1;
+    E.push("0","POLYLINE","8",layer,"66","1","70",closed===false?"0":"1");
+    ring.forEach(function(q){var r=xy(q);E.push("0","VERTEX","8",layer,"10",f3(r[0]),"20",f3(r[1]),"30","0.0")});
+    E.push("0","SEQEND","8",layer);
+  }
+  function txt(ll,s,h){var r=xy(ll);cnt.PV_NADPISI=(cnt.PV_NADPISI||0)+1;E.push("0","TEXT","8","PV_NADPISI","10",f3(r[0]),"20",f3(r[1]),"30","0.0","40",String(h||3),"1",dxfTxt(s),"72","1","11",f3(r[0]),"21",f3(r[1]),"31","0.0")}
+  function pt(layer,ll,s){var r=xy(ll);cnt[layer]=(cnt[layer]||0)+1;E.push("0","CIRCLE","8",layer,"10",f3(r[0]),"20",f3(r[1]),"30","0.0","40","2.0");if(s)txt(ll,s,3)}
+  var lst=typeof getLast==="function"?getLast():last;
+  if(lst&&lst.roof){S.facets.forEach(function(f,i){pl("PV_SKATOVE",f.poly);txt(f.poly[0],"Скат "+(i+1),1)})}
+  else{
+    S.plots.forEach(function(p,i){pl("PV_GRANICI",p);var c=[0,0];p.forEach(function(q){c[0]+=q[0]/p.length;c[1]+=q[1]/p.length});txt(c,plotName(i),5)});
+    S.zones.forEach(function(p){if(p.length>=3)pl("PV_ZABRANENI_ZONI",p)});
+  }
+  (S.aroads||[]).forEach(function(r){pl("PV_PATISHTA_DOSTAP",r.pts,false)});
+  if(lst&&!S.noPV){
+    var rings=lst.roof?lst.rings:lst.plan.rings;rings.forEach(function(r){pl("PV_PANELI",r)});
+    var f=!lst.roof&&lst.plan.infra,ctx=lst.ctx;
+    if(f){
+      var ll=function(p){return[ctx.lat0+p.y/ctx.mLat,ctx.lng0+p.x/ctx.mLng]},pc=lst.plan.c,ps=lst.plan.s;
+      var box=function(o,w,l){return[[-w/2,-l/2],[w/2,-l/2],[w/2,l/2],[-w/2,l/2]].map(function(dd){var u=o.u+dd[0],v=o.v+dd[1];return ll({x:u*pc-v*ps,y:u*ps+v*pc})})};
+      f.roads.forEach(function(r){pl("PV_PATISHTA",[ll(r.a),ll(r.b)],false)});
+      f.perims.forEach(function(pm){pl("PV_PATISHTA",pm.map(ll))});
+      f.tps.forEach(function(t){pl("PV_TP",box(t,S.elec.tpW,S.elec.tpL));txt(ll(t),"ТП"+(t.i+1)+" "+nf(t.kva||f.tpK)+" kVA",3)});
+      if(f.ss){pl("PV_PODSTANCIA",box(f.ss,f.ss.w,f.ss.l));txt(ll(f.ss),"ПС "+S.ss.mv+"/"+S.ss.hv+" kV",5)}
+      (f.gates||[]).forEach(function(g){pt("PV_VHODOVE",ll(g),"Вход "+(g.i+1))});
+      if(f.poi)pt("PV_PRISAEDINYAVANE",ll(f.poi),"Точка на присъединяване");
+    }
+  }
+  if(S.noPV){
+    (I3||[]).forEach(function(it){
+      if(it.k==="road")(it.rings||[]).forEach(function(pg){pg.forEach(function(r){pl("BESS_PATISHTA",r)})});
+      else if(it.r)pl(it.k==="p"?"BESS_PCS":it.k==="a"?"BESS_AUX":it.k==="ss"?"PV_PODSTANCIA":"BESS_BATERII",it.r);
+    });
+    if(S.ss.on&&S.ssPos)txt(S.ssPos,"ПС "+S.ss.mv+"/"+S.ss.hv+" kV",5);
+    if(S.bessOn&&S.bGate)pt("PV_VHODOVE",S.bGate,"Вход BESS");
+  }
+  if(!E.length)return null;
+  var H=["0","SECTION","2","HEADER","9","$ACADVER","1","AC1009","9","$DWGCODEPAGE","3","ANSI_1251","9","$INSUNITS","70","6",
+    "9","$EXTMIN","10",f3(mnx),"20",f3(mny),"30","0.0","9","$EXTMAX","10",f3(mxx),"20",f3(mxy),"30","0.0","0","ENDSEC",
+    "0","SECTION","2","TABLES","0","TABLE","2","LTYPE","70","1","0","LTYPE","2","CONTINUOUS","70","0","3","Solid line","72","65","73","0","40","0.0","0","ENDTAB",
+    "0","TABLE","2","LAYER","70",String(DXF_LAYERS.length+1),"0","LAYER","2","0","70","0","62","7","6","CONTINUOUS"];
+  DXF_LAYERS.forEach(function(l){H.push("0","LAYER","2",l[0],"70","0","62",String(l[1]),"6","CONTINUOUS")});
+  H.push("0","ENDTAB","0","ENDSEC","0","SECTION","2","ENTITIES");
+  return{text:H.concat(E,["0","ENDSEC","0","EOF"]).join("\r\n")+"\r\n",cnt:cnt};
+}
+function dxfForm(){
+  if(!S.plots.length&&!(S.facets&&S.facets.length)){alert("Първо начертай площ.");return}
+  var o=$("lossv");o.hidden=false;o.querySelector(".rbar b").textContent="Експорт DXF";
+  var c0=countryOf(map.getCenter().lat,map.getCenter().lng),def=c0==="Румъния"?"st70":(c0==="Полша"?"pl92":(c0==="Унгария"?"eov":"bgs"));
+  $("lossBody").innerHTML='<div class="grid2"><label style="grid-column:1/3">Координатна система<select id="dxfCrs">'+Object.keys(CRS_DEF).filter(function(k){return!CRS_DEF[k].ll}).map(function(k){return'<option value="'+k+'"'+(k===def?" selected":"")+'>'+CRS_DEF[k].n+'</option>'}).join("")+'</select></label></div>'+
+    '<div class="row" style="margin-top:8px"><button type="button" class="primary" id="dxfGo">Изтегли DXF</button><button type="button" id="dxfClose">Затвори</button></div>'+
+    '<p class="note">AutoCAD DXF (R12), в метри. X = изток, Y = север. Всеки елемент е на отделен слой: граници, забранени зони, панели, пътища, ТП, подстанция, входове, BESS, надписи. Само текущият подобект.</p><p class="note" id="dxfMsg"></p>';
+  $("dxfClose").onclick=function(){o.hidden=true};
+  $("dxfGo").onclick=function(){
+    try{var r=buildDXF($("dxfCrs").value);if(!r){$("dxfMsg").textContent="Няма какво да се изнесе.";return}
+      download(new Blob([r.text],{type:"application/dxf"}),safeName()+".dxf");
+      $("dxfMsg").textContent="Готово: "+Object.keys(r.cnt).map(function(k){return k+" "+r.cnt[k]}).join(", ");
+    }catch(e){$("dxfMsg").textContent="Грешка: "+e.message}
+  };
+}
+$("btnDxf").onclick=dxfForm;
 
 /* ---------- PDF отчет (печат) ---------- */
 var lastFinHtml="",lastFin=null,lastTerrHTML="",lastTerrSum="",rptAddr="";

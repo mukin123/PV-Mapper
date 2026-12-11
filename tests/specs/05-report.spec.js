@@ -50,3 +50,35 @@ test('GeoJSON export has the boundary in WGS84', async ({ page }, info) => {
   expect(pt[0]).toBeGreaterThan(24.9); expect(pt[0]).toBeLessThan(25.1); // longitude
   expect(pt[1]).toBeGreaterThan(42.4); expect(pt[1]).toBeLessThan(42.6); // latitude
 });
+
+test('DXF export has CAD layers in metres (BGS2005 and UTM 35N)', async ({ page }, info) => {
+  await page.locator('#btnDxf').click();
+  await expect(page.locator('#dxfCrs')).toHaveValue('bgs'); // Bulgaria -> BGS2005 by default
+  const t = (await download(page, '#dxfGo', info, 'out.dxf')).toString('utf8');
+  expect(t).toContain('AC1009');
+  for (const l of ['PV_GRANICI', 'PV_PANELI', 'PV_NADPISI']) expect(t).toMatch(new RegExp('\\r\\n8\\r\\n' + l + '\\r\\n'));
+  expect(t.trim().endsWith('EOF')).toBe(true);
+  expect(t).not.toMatch(/NaN|undefined|Infinity/);
+  const firstXY = s => { const m = s.match(/VERTEX\r\n8\r\nPV_GRANICI\r\n10\r\n([\d.]+)\r\n20\r\n([\d.]+)/); return [+m[1], +m[2]]; };
+  const [x, y] = firstXY(t); // X = east, Y = north
+  expect(x).toBeGreaterThan(455000); expect(x).toBeLessThan(465000);
+  expect(y).toBeGreaterThan(4700000); expect(y).toBeLessThan(4715000);
+  await expect(page.locator('#dxfMsg')).toContainText('PV_PANELI');
+
+  await page.selectOption('#dxfCrs', 'utm35');
+  const u = (await download(page, '#dxfGo', info, 'utm.dxf')).toString('utf8');
+  const [ux, uy] = firstXY(u);
+  expect(ux).toBeGreaterThan(330000); expect(ux).toBeLessThan(345000); // 25.0E is west of the 27E meridian
+  expect(uy).toBeGreaterThan(4700000); expect(uy).toBeLessThan(4715000);
+});
+
+test('DXF export of a utility plant has roads and transformer stations', async ({ page }, info) => {
+  await goTab(page, 'site');
+  await page.locator('#useSeg [data-use="utility"]').click();
+  await waitForLayout(page);
+  await goTab(page, 'file');
+  await page.locator('#btnDxf').click();
+  const t = (await download(page, '#dxfGo', info, 'util.dxf')).toString('utf8');
+  for (const l of ['PV_PATISHTA', 'PV_TP']) expect(t).toMatch(new RegExp('\\r\\n8\\r\\n' + l + '\\r\\n'));
+  expect(t).not.toMatch(/NaN|undefined|Infinity/);
+});
