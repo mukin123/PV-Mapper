@@ -1543,7 +1543,8 @@ html.sidehid #mapwrap .leaflet-top.leaflet-left{margin-left:0}
       <h2>Батерия (BESS)</h2>
       <div class="grid2" id="fBat"></div>
       <p class="note" data-s="roof ground">Собствено потребление: зарежда от излишъка на PV и разрежда при нужда. Арбитраж: зарежда от мрежата на нощна цена и разрежда през деня, ако дневната цена е достатъчно по-висока. „И двата“ използва излишъка и допълва от мрежата само докъм остатъка.</p>
-      <p class="note" data-s="utility">Арбитраж: приход = цикли × капацитет × (ефективност × цена на разреждане − цена на зареждане). Примерни цени, замени ги.</p>
+      <p class="note" id="batPlaced" hidden></p>
+      <p class="note" data-s="utility" id="batManNote">Арбитраж: приход = цикли × капацитет × (ефективност × цена на разреждане − цена на зареждане). Примерни цени, замени ги.</p>
     </section>
 
     <section class="card" data-tab="fin">
@@ -2761,7 +2762,7 @@ S.invLib=DEF_INV.map(function(x){return Object.assign({},x)});
 S.elec={invId:"s100",ratio:1.2,tpKVA:2500,tpW:3.5,tpL:9,tmin:-15,tcmax:70,ns:0,nsi:0,nInvMan:0,nTPMan:0,blkCols:0,invPos:"center",tpPos2:"center"};
 S.roads={perim:false,width:4,spacing:150,manual:{},gates:0,dir:"edge",ang:0,rot:{},del:{}};
 S.cons={m:[1500,1400,1300,1200,1200,1300,1500,1500,1200,1200,1400,1600],pDay:0.15,pNight:0.09,pExp:0.05,profile:"day",nf:22,nt:6};
-S.bat={on:false,cap:200,pwr:100,eta:90,life:12,cost:300,mode:"both",buy:50,sell:120,cyc:1};
+S.bat={on:false,cap:200,pwr:100,eta:90,life:12,cost:150,mode:"both",buy:50,sell:120,cyc:1};
 S.fin={mode:"wp",eurWp:0.75,tname:"",ssEurMVA:45000,pvEurWp:0.65,adTrk:0.08,adEw:0.03,invEurKW:55,tpEurKVA:45,roadEurM:30,mvEurM:60,otherPct:8,opexKwp:12,landHa:0,batOpexPct:2,deg:0.5,esc:2,infl:2,disc:6,life:25,sellP:70};
 S.terr={show:false,max:15,excl:false,on3d:true,exag:1,yld:true,view:false,cont:true,vslope:true,ci:0};S.ss={on:true,hv:110,mv:20,mva:0,nTr:0,w:60,l:45};S.tpPos=[];S.tpExtra=[];S.gatePos=[];S.poi=null;S.plots=[];S.plotInfo=[];S.zones=[];S.pname="";
 try{
@@ -4400,7 +4401,8 @@ function exportXlsx(){
     ["Монтаж",last.roof?"Покрив":MODE_NAME[S.prm.mode]],["Панел",pn.name],["Брой панели",last.roof?last.total:M.count,"бр."],["Инсталирана мощност DC",round(E.kwp,1),"kWp"],["Инвертор",iv.name],["Брой инвертори",E.nInv,"бр."],["Мощност AC",round(E.acKW,1),"kW"],
     ["Годишен добив",round(E.annual/1000,1),"MWh"],["Специфичен добив",round(E.annual/E.kwp,0),"kWh/kWp"],["Лъчение в равнината (POA)",round(M.poa,0),"kWh/m²"],["Performance ratio",M.poa?round(E.annual/E.kwp/M.poa*100,1):"","%"],["Площ",round(last.ctx.area/10000,3),"ха"]];
   if(r&&r.ok){sum.push(["Панели в стринг",r.n,"бр."],["Стрингове на инвертор (средно)",Math.round(r.avg*100)/100,"бр."],["Voc на стринга при "+S.elec.tmin+" °C",round(r.vocC*r.n,0),"V"])}
-  if(F){sum.push(["CAPEX",round(F.capex,0),"EUR"],["IRR",F.irr==null?"":round(F.irr*100,2),"%"],["NPV",round(F.npv,0),"EUR"],["LCOE",F.lcoe==null?"":round(F.lcoe,1),"EUR/MWh"],["Откупуване",F.pay==null?"":round(F.pay,1),"години"])}
+  if(F){sum.push(["CAPEX",round(F.capex,0),"EUR"],["IRR",F.irr==null?"":round(F.irr*100,2),"%"],["NPV",round(F.npv,0),"EUR"],["LCOE",F.lcoe==null?"":round(F.lcoe,1),"EUR/MWh"],["Откупуване",F.pay==null?"":round(F.pay,1),"години"]);
+    if(F.split){sum.push(["CAPEX PV",round(F.split.pv.capex,0),"EUR"],["IRR PV",F.split.pv.irr==null?"":round(F.split.pv.irr*100,2),"%"],["CAPEX батерия",round(F.split.b.capex,0),"EUR"],["Приход батерия г. 1",round(F.split.b.y1,0),"EUR"],["IRR батерия",F.split.b.irr==null?"":round(F.split.b.irr*100,2),"%"])}}
   var mn=["Януари","Февруари","Март","Април","Май","Юни","Юли","Август","Септември","Октомври","Ноември","Декември"],mons=[["Месец","kWh/kWp","MWh"]],mm=last.roof?null:M.monthly;
   if(mm)mm.forEach(function(v,i){mons.push([mn[i],round(v,1),round(v*E.kwp/1000,1)])});
   var tree=[["Стъпка","Промяна, %"]],t=M.tree||(last.roof&&last.facets[0]&&last.facets[0].tree);
@@ -6460,16 +6462,16 @@ var SPEC_TERR=[{p:"terr.max",l:"Максимален наклон (%)",min:1,ste
 var SPEC_SS=[{p:"ss.on",t:"check",l:"Собствена подстанция СН/ВН",full:true},{p:"ss.hv",when:function(){return S.ss.on},t:"select",num:1,l:"ВН (kV)",o:[[110,"110"],[220,"220"],[400,"400"]]},{p:"ss.mv",t:"select",num:1,l:"СН (kV)",o:[[6,"6"],[10,"10"],[20,"20"],[22,"22"],[33,"33"],[35,"35"]]},{p:"ss.mva",adv:1,when:function(){return S.ss.on},l:"Трансформатор (MVA), 0 = авто",min:0},{p:"ss.nTr",adv:1,when:function(){return S.ss.on},t:"select",num:1,l:"Брой трансформатори",o:[[0,"Авто"],[1,"1"],[2,"2"],[3,"3"],[4,"4"],[5,"5"],[6,"6"]]},{p:"ss.buses",adv:1,when:function(){return S.ss.on},t:"select",num:1,l:"Секции на шината СН",o:[[0,"По една на трансформатор"],[1,"1 обща шина"],[2,"2"],[3,"3"],[4,"4"],[5,"5"],[6,"6"]]},{p:"ss.w",adv:1,when:function(){return S.ss.on},l:"Двор ширина (m)",min:10},{p:"ss.l",adv:1,when:function(){return S.ss.on},l:"Двор дължина (m)",min:10}];
 var SPEC_SELL=[{p:"fin.sellP",l:"Цена на продадената енергия (EUR/MWh)",min:0,full:true}];
 var SPEC_BAT=[
-  {p:"bat.on",t:"check",l:"Добави батерия",full:true},
-  {p:"bat.cap",l:"Капацитет (kWh)",min:0},
-  {p:"bat.pwr",l:"Мощност (kW)",min:0},
-  {p:"bat.eta",adv:1,l:"Ефективност цикъл (%)",min:50},
+  {p:"bat.on",t:"check",l:"Добави батерия",full:true,when:function(){return!bessPlaced()}},
+  {p:"bat.cap",l:"Капацитет (kWh)",min:0,when:function(){return!bessPlaced()}},
+  {p:"bat.pwr",l:"Мощност (kW)",min:0,when:function(){return!bessPlaced()}},
+  {p:"bat.eta",adv:1,l:"Ефективност цикъл (%)",min:50,when:function(){return!bessPlaced()}},
   {p:"bat.life",adv:1,l:"Живот (години)",min:1},
   {p:"bat.cost",l:"Цена (EUR/kWh)",min:0},
   {p:"bat.mode",t:"select",l:"Режим",s:"roof ground",o:[["self","Собствено потребление"],["arb","Арбитраж ден/нощ"],["both","И двата"]]},
-  {p:"bat.buy",l:"Цена при зареждане (EUR/MWh)",min:0,s:"utility"},
-  {p:"bat.sell",l:"Цена при разреждане (EUR/MWh)",min:0,s:"utility"},
-  {p:"bat.cyc",adv:1,l:"Цикъла на ден",min:0,step:0.1,s:"utility"}
+  {p:"bat.buy",l:"Цена при зареждане (EUR/MWh)",min:0,s:"utility",when:function(){return!bessPlaced()}},
+  {p:"bat.sell",l:"Цена при разреждане (EUR/MWh)",min:0,s:"utility",when:function(){return!bessPlaced()}},
+  {p:"bat.cyc",adv:1,l:"Цикъла на ден",min:0,step:0.1,s:"utility",when:function(){return!bessPlaced()}}
 ];
 var SPEC_FIN=[
   {p:"fin.mode",t:"select",l:"Как се смята CAPEX",full:true,o:[["wp","Обща цена EPC в EUR/Wp"],["detail","Подробно по компоненти"]]},
@@ -6615,7 +6617,7 @@ function onPathEvent(e){
   if(path==="prm.bif"){S.prm.prT=S.prm.bif?88:85;buildForm("fSrc",SPEC_SRC);applyVis();save();refreshYield();return}
   if(path==="src"||path.indexOf("prm.pr")===0){refreshYield();return}
   if(path==="ss.on")S.ssMan=true;
-  if(path.indexOf("bOps.")===0){if(path==="bOps.mode")buildForm("fBops",SPEC_BOPS);bOpsRender();return}
+  if(path.indexOf("bOps.")===0){if(path==="bOps.mode")buildForm("fBops",SPEC_BOPS);bOpsRender();try{recalcFin()}catch(_){}return}
   if(path==="prm.dcCap"||path==="prm.dcMode"){schedule(true);return}
   if(path==="roads.dir")S.roads.manual={};
   if(path.indexOf("ss.")===0){if(path==="ss.on")buildForm("fSS",SPEC_SS);schedule(true);return}
@@ -7372,9 +7374,16 @@ function cmpAllRun(){
 }
 var PVPROF=null;
 function bOpsDef(){S.bOps=Object.assign({mode:"shift",lim:0,price:90,spread:60,cyc:1,rte:88,dod:90,avail:97},S.bOps||{});return S.bOps}
-function bOpsCalc(){
+/* BESS за финансите: сбор от всички BESS подобекти (текущият – от разположението му) */
+function bessFinPE(){var P=0,E=0,cur=S.bessOn&&typeof bessRes!=="undefined"&&bessRes;
+  if(S.subs&&S.subs.length)subRows().forEach(function(r){if(r.cur&&cur)return;P+=r.bmw;E+=r.bmwh});
+  if(cur){P+=bessRes.mw||0;E+=bessRes.mwh||0}
+  return{P:P,E:E}}
+function bessPlaced(){if(S.sys!=="utility")return false;var q=bessFinPE();return q.P>0&&q.E>0}
+var BOPS_NM={shift:"PV time shifting",peak:"Peak shaving",arb:"Арбитраж от мрежата"};
+function bOpsCalc(pe){
   var O=bOpsDef(),D=W.data,R0=typeof subRows==="function"&&S.subs&&S.subs.length?subRows():[];
-  var P=0,E=0;if(S.bessOn&&typeof bessRes!=="undefined"&&bessRes){P=bessRes.mw;E=bessRes.mwh}else R0.forEach(function(r){P+=r.bmw;E+=r.bmwh});
+  var P=0,E=0;if(pe){P=pe.P;E=pe.E}else if(S.bessOn&&typeof bessRes!=="undefined"&&bessRes){P=bessRes.mw;E=bessRes.mwh}else R0.forEach(function(r){P+=r.bmw;E+=r.bmwh});
   if(!(P>0&&E>0))return{err:"Няма разположена батерия – подреди контейнерите в този подобект."};
   var kwp=0,ac=0;R0.forEach(function(r){kwp+=r.dc*1000;ac+=r.ac*1000});if(!kwp&&last&&last.plan&&!S.noPV){kwp=last.plan.kwp;ac=last.plan.acKW}
   if(!D)return{err:"Няма метеоданни – отвори веднъж PV подобект, за да се заредят."};
@@ -7507,6 +7516,17 @@ function irr(cf){
   return(lo+hi)/2;
 }
 function eur(v){return nf(v,0)+" €"}
+/* PV и батерия поотделно (PV частта е същата като без батерия) */
+function finSplitHTML(L,cls){var s=L.split;if(!s)return"";
+  function row(n,o){return"<tr><td>"+n+"</td><td>"+eur(o.capex)+"</td><td>"+eur(o.y1)+"</td><td>"+eur(o.npv)+"</td><td>"+(o.irr==null?"—":nf(o.irr*100,1)+" %")+"</td></tr>"}
+  return'<table class="'+cls+' finsplit" style="margin-top:10px"><thead><tr><th></th><th>CAPEX</th><th>'+(L.util?"Приход":"Спестяване")+' г. 1</th><th>NPV</th><th>IRR</th></tr></thead><tbody>'+
+    row("PV",s.pv)+row(L.bess?"BESS":"Батерия",s.b)+'<tr class="cur"><td><b>Общо</b></td><td><b>'+eur(L.capex)+'</b></td><td><b>'+eur(L.y1)+'</b></td><td><b>'+eur(L.npv)+'</b></td><td><b>'+(L.irr==null?"—":nf(L.irr*100,1)+" %")+'</b></td></tr></tbody></table>'}
+/* картата „Батерия“: при разположен BESS ръчните полета се скриват */
+var bFormPlaced=null;
+function bFormSync(BS){var on=!!BS;
+  if(bFormPlaced!==on){bFormPlaced=on;try{buildForm("fBat",SPEC_BAT);applyVis()}catch(_){}}
+  var n=$("batPlaced"),m=$("batManNote");if(m)m.style.display=on?"none":"";
+  if(n){n.hidden=!on;if(on)n.textContent="Батерията е взета от BESS подобектите: "+nf(BS.P,1)+" MW / "+nf(BS.E,0)+" MWh, режим „"+(BOPS_NM[bOpsDef().mode]||"")+"“ (стъпка BESS). Тук задаваш само цената (EUR/kWh, с PCS и монтаж) и живота."}}
 function recalcFin(){
   var out=$("finOut");
   var E=energyFin(),F=S.fin,B=S.bat,sys=S.sys;
@@ -7530,14 +7550,24 @@ function recalcFin(){
   }
   var subPv=0;items.forEach(function(x){subPv+=x[1]});
   var other=wpMode?0:subPv*F.otherPct/100;if(!wpMode)items.push(["Други и непредвидени",other]);
-  var capexPv=subPv+other,batCapex=B.on?B.cap*B.cost:0;
-  if(B.on)items.push(["Батерия",batCapex]);
+  /* BESS от разположението (подобекти BESS) – заменя ръчната батерия при голяма централа */
+  var BS=null;
+  if(util){var pe=bessFinPE();if(pe.P>0&&pe.E>0){var br=bOpsCalc(pe);BS={P:pe.P,E:pe.E,r:br.err?null:br,err:br.err||""}}}
+  var bHas=!!BS||B.on;
+  bFormSync(BS);
+  var capexPv=subPv+other,batCapex=BS?BS.E*1000*B.cost:(B.on?B.cap*B.cost:0);
+  if(BS)items.push(["BESS "+nf(BS.P,1)+" MW / "+nf(BS.E,0)+" MWh ("+nf(B.cost,0)+" EUR/kWh)",batCapex]);
+  else if(B.on)items.push(["Батерия",batCapex]);
   var capex=capexPv+batCapex;
   var pvB1=0,batB1=0,note="",stat=[];
   if(util){
     pvB1=E.annual*F.sellP/1000;
-    if(B.on)batB1=B.cyc*365*B.cap*((B.eta/100)*B.sell-B.buy)/1000;
+    if(BS)batB1=BS.r?BS.r.val:0;
+    else if(B.on)batB1=B.cyc*365*B.cap*((B.eta/100)*B.sell-B.buy)/1000;
     stat.push(["Енергия година 1",nf(E.annual/1000,0)+" MWh"]);
+    if(BS){stat.push(["BESS: режим",BOPS_NM[bOpsDef().mode]||""]);
+      if(BS.r){stat.push(["BESS: отдадено / година",nf(BS.r.cout,0)+" MWh"],["BESS: цикли / година",nf(BS.r.cyc,0)],["BESS: приход г. 1 (опростено)",eur(BS.r.val)])}
+      else stat.push(["BESS: приход","няма – "+BS.err])}
   }else{
     var tot=0;S.cons.m.forEach(function(v){tot+=v});
     if(!(tot>0)){out.innerHTML='<p class="note">Въведи месечната консумация в „Ток и батерия“.</p>';return}
@@ -7555,10 +7585,11 @@ function recalcFin(){
     if(withBat)stat.push(["Сметка с PV и батерия",eur(withBat.bill)]);
   }
   var life=Math.max(1,Math.round(F.life)),cf=[-capex],cum=[-capex],npv=-capex,d=F.disc/100,pay=null,revA=[0],opA=[0];
+  var cfP=[-capexPv],cfB=[-batCapex],npvP=-capexPv,npvB=-batCapex;
   var costsPv=capexPv,eDisc=0,dc=1;
   for(var t=1;t<=life;t++){
     var dg=Math.pow(1-F.deg/100,t-1),es=Math.pow(1+F.esc/100,t-1),inf=Math.pow(1+F.infl/100,t-1);
-    var bOn=B.on&&t<=B.life;
+    var bOn=bHas&&t<=B.life;
     var pvB=pvB1*dg*es,bB=bOn?batB1*Math.pow(0.98,t-1)*es:0;
     var opexPv=(E.kwp*F.opexKwp+0)*inf;
     var land=util?last.ctx.area/10000*F.landHa*inf:0;
@@ -7566,22 +7597,26 @@ function recalcFin(){
     var c=pvB+bB-opexPv-land-opexB;
     cf.push(c);cum.push(cum[t-1]+c);revA.push(pvB+bB);opA.push(opexPv+land+opexB);
     npv+=c/Math.pow(1+d,t);
+    cfP.push(pvB-opexPv-land);cfB.push(bB-opexB);npvP+=(pvB-opexPv-land)/Math.pow(1+d,t);npvB+=(bB-opexB)/Math.pow(1+d,t);
     if(pay==null&&cum[t]>=0)pay=t-1+(-cum[t-1])/(cum[t]-cum[t-1]);
     costsPv+=(opexPv+land)/Math.pow(1+d,t);
     eDisc+=E.annual*dg/Math.pow(1+d,t);
   }
   var r=irr(cf),lcoe=eDisc>0?costsPv/eDisc*1000:null;
   var yr1=cf[1];
-  lastFin={capex:capex,items:items,cf:cf,cum:cum,npv:npv,irr:r,pay:pay,lcoe:lcoe,stat:stat,life:life,y1:pvB1+batB1,rev:revA,op:opA,disc:d,util:util,kwp:E.kwp,annual:E.annual};
+  var split=bHas?{pv:{capex:capexPv,y1:pvB1,npv:npvP,irr:irr(cfP)},b:{capex:batCapex,y1:batB1,npv:npvB,irr:irr(cfB)}}:null;
+  lastFin={capex:capex,capexPv:capexPv,items:items,cf:cf,cum:cum,npv:npv,irr:r,pay:pay,lcoe:lcoe,stat:stat,life:life,y1:pvB1+batB1,rev:revA,op:opA,disc:d,util:util,kwp:E.kwp,annual:E.annual,split:split,
+    bess:BS?{P:BS.P,E:BS.E,mode:bOpsDef().mode,cost:B.cost,life:B.life,opexPct:F.batOpexPct,ok:!!BS.r}:null};
   var h='<div class="tiles">';
   function tile(l,v,s){h+='<div class="tile"><span>'+l+'</span><b>'+v+'</b><small>'+(s||"&nbsp;")+'</small></div>'}
-  tile("CAPEX",eur(capex),nf(capex/(E.kwp*1000),2)+" €/Wp");
-  tile(util?"Приход, г. 1":"Спестяване, г. 1",eur(pvB1+batB1),B.on?("от батерията "+eur(batB1)):"&nbsp;");
+  tile("CAPEX",eur(capex),bHas?"PV "+nf(capexPv/(E.kwp*1000),2)+" €/Wp + батерия":nf(capex/(E.kwp*1000),2)+" €/Wp");
+  tile(util?"Приход, г. 1":"Спестяване, г. 1",eur(pvB1+batB1),bHas?("от батерията "+eur(batB1)):"&nbsp;");
   tile("Откупуване",pay==null?"над "+life+" г.":nf(pay,1)+" г.","прост");
   tile("NPV",eur(npv),"дисконт "+nf(F.disc,1)+" %");
   tile("IRR",r==null?"—":nf(r*100,1)+" %","за "+life+" г.");
   tile("LCOE на PV",lcoe==null?"—":nf(lcoe,0)+" €/MWh","без батерията");
   h+='</div>';
+  if(split)h+=finSplitHTML(lastFin,"cmp");
   h+='<table class="cmp" style="margin-top:10px"><tbody>';
   items.forEach(function(x){h+='<tr><td>'+x[0]+'</td><td>'+eur(x[1])+'</td></tr>'});
   h+='<tr class="cur"><td>Общо</td><td>'+eur(capex)+'</td></tr></tbody></table>';
@@ -7591,7 +7626,7 @@ function recalcFin(){
   var pts=cum.map(function(v,i){return(i/(cum.length-1)*W2).toFixed(1)+","+(H2-(v-mn)/rg*H2).toFixed(1)}).join(" ");
   var zy=(H2-(0-mn)/rg*H2).toFixed(1);
   h+='<svg viewBox="0 0 300 100" style="width:100%;margin-top:10px;overflow:visible" role="img" aria-label="Кумулативен паричен поток"><line x1="0" x2="300" y1="'+zy+'" y2="'+zy+'" stroke="#8095b8" stroke-dasharray="3 3" stroke-width=".7"/><polyline fill="none" stroke="#27e6ff" stroke-width="2" points="'+pts+'"/></svg>';
-  h+='<p class="note">Кумулативен паричен поток за '+life+' години. Приходите растат с ръста на цената и спадат с деградацията. Батерията губи 2% годишно от ползата си.</p>';
+  h+='<p class="note">Кумулативен паричен поток за '+life+' години. Приходите растат с ръста на цената и спадат с деградацията. Батерията губи 2% годишно от ползата си'+(bHas?" и работи "+nf(B.life)+" г. (без подмяна)":"")+'.'+(BS?" BESS приходът е от опростения режим в стъпка BESS (без часови пазарни цени).":"")+'</p>';
   out.innerHTML=h;lastFinHtml=h;
 }
 
@@ -8131,11 +8166,12 @@ function reportHTML(mapOk,RS){
   if(LF){
     if(LF.stat&&LF.stat.length)h+=H3(S.sys==="utility"?"Продажба на енергия":"Консумация и спестяване")+tbl(LF.stat.concat([S.sys==="utility"?["Цена на енергията",nf(F.sellP,0)+" EUR/MWh"]:["Цени ден / нощ / излишък",nf(S.cons.pDay,3)+" / "+nf(S.cons.pNight,3)+" / "+nf(S.cons.pExp,3)+" EUR/kWh"]]),"rsm");
     h+=H3("Инвестиция (CAPEX)")+'<table class="rt rsm">'+LF.items.map(function(x){return"<tr><td>"+esc(x[0])+"</td><td>"+eur(x[1])+"</td><td>"+nf(x[1]/LF.capex*100,1)+" %</td></tr>"}).join("")+'<tr class="cur"><td><b>Общо</b></td><td><b>'+eur(LF.capex)+'</b></td><td>100 %</td></tr></table>';
+    if(LF.split)h+=H3("PV и батерия поотделно")+finSplitHTML(LF,"rt rsm");
     var mn=Math.min.apply(null,LF.cum),mxc=Math.max.apply(null,LF.cum),rg=mxc-mn||1,W2=520,H2=150,pts=LF.cum.map(function(v,i){return(30+i/(LF.cum.length-1)*(W2-40)).toFixed(1)+","+(10+(mxc-v)/rg*(H2-30)).toFixed(1)}).join(" "),zy=(10+mxc/rg*(H2-30)).toFixed(1);
     h+=H3("Кумулативен паричен поток")+'<svg viewBox="0 0 '+W2+' '+H2+'" class="rsvg" style="max-width:560px"><line x1="30" x2="'+(W2-10)+'" y1="'+zy+'" y2="'+zy+'" stroke="#888" stroke-dasharray="3 3"/><polyline fill="none" stroke="#0b5cad" stroke-width="2" points="'+pts+'"/><text x="30" y="'+(H2-4)+'" font-size="9" fill="#555">година 0</text><text x="'+(W2-10)+'" y="'+(H2-4)+'" font-size="9" fill="#555" text-anchor="end">година '+LF.life+'</text></svg>';
     var ks=[0.9,1,1.1],n2=LF.cf.length;function irrK(kc,kp){var c=[-LF.capex*kc];for(var q=1;q<n2;q++)c.push(LF.rev[q]*kp-LF.op[q]);return irr(c)}
     h+=H3("Чувствителност на IRR")+'<table class="rt rsm"><tr><th>CAPEX \\ цена</th>'+ks.map(function(k){return"<th>"+(k<1?"−10 %":k>1?"+10 %":"база")+"</th>"}).join("")+"</tr>"+ks.map(function(kc){return"<tr><td>"+(kc<1?"−10 %":kc>1?"+10 %":"база")+"</td>"+ks.map(function(kp){var r=irrK(kc,kp);return"<td"+(kc===1&&kp===1?' style="font-weight:700"':"")+">"+(r==null?"—":nf(r*100,1)+" %")+"</td>"}).join("")+"</tr>"}).join("")+"</table>";
-    h+=H3("Финансови параметри")+tbl([["Шаблон",F.tname||"собствени"],["CAPEX",F.mode==="detail"?"по компоненти":nf(F.eurWp,3)+" EUR/Wp (EPC)"],["OPEX",nf(F.opexKwp,1)+" EUR/kWp/г"],S.sys==="utility"?["Аренда",nf(F.landHa,0)+" EUR/ха/г"]:null,["Деградация / ръст на цената / инфлация",nf(F.deg,2)+" / "+nf(F.esc,1)+" / "+nf(F.infl,1)+" %"],["Дисконт / срок",nf(F.disc,1)+" % / "+LF.life+" г."]],"rsm");
+    h+=H3("Финансови параметри")+tbl([["Шаблон",F.tname||"собствени"],["CAPEX",F.mode==="detail"?"по компоненти":nf(F.eurWp,3)+" EUR/Wp (EPC)"],["OPEX",nf(F.opexKwp,1)+" EUR/kWp/г"],S.sys==="utility"?["Аренда",nf(F.landHa,0)+" EUR/ха/г"]:null,["Деградация / ръст на цената / инфлация",nf(F.deg,2)+" / "+nf(F.esc,1)+" / "+nf(F.infl,1)+" %"],["Дисконт / срок",nf(F.disc,1)+" % / "+LF.life+" г."],LF.bess?["BESS",nf(LF.bess.P,1)+" MW / "+nf(LF.bess.E,0)+" MWh · "+(BOPS_NM[LF.bess.mode]||"")+" · "+nf(LF.bess.cost,0)+" EUR/kWh · OPEX "+nf(LF.bess.opexPct,1)+" % · живот "+nf(LF.bess.life)+" г."]:null],"rsm");
   }else h+='<p class="rn">Няма изчислен финансов анализ.</p>';
   h+='</section>';
   /* 3D */
@@ -8249,7 +8285,7 @@ function finFullHTML(){
   k("NPV",eur(L.npv),"дисконт "+nf(L.disc*100,1)+" %");
   k("IRR",L.irr==null?"—":nf(L.irr*100,1)+" %","за "+L.life+" г.");
   k("LCOE на PV",L.lcoe==null?"—":nf(L.lcoe,0)+" €/MWh");
-  h+='</div><div class="fgrid">';
+  h+='</div>';if(L.split)h+='<div class="fbox"><h3>PV и батерия поотделно</h3>'+finSplitHTML(L,"fs")+'</div>';h+='<div class="fgrid">';
   // capex bars
   var mx=0;L.items.forEach(function(x){mx=Math.max(mx,x[1])});
   h+='<div class="fbox"><h3>Структура на CAPEX</h3>';
