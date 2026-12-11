@@ -1163,7 +1163,7 @@ html.sidehid #mapwrap .leaflet-top.leaflet-left{margin-left:0}
   #topbar .lbl,#tRight #btnTheme{display:none}
   #tSub{flex:1 1 auto}
   #tRight button{padding:6px 8px;min-height:36px}
-  #side,#side.full{top:auto;left:6px;right:6px}
+  #side,#side.full{top:auto;left:6px;right:6px;width:auto}
   #dock{top:var(--top2);left:6px;right:6px;bottom:auto;width:auto;max-height:44px;overflow:hidden;padding:6px 10px;z-index:1250}
   #dock>*:not(#dockMini){display:none}
   #dockMini{display:block;font:600 13px var(--font);color:var(--good);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;line-height:30px}
@@ -1175,6 +1175,16 @@ html.sidehid #mapwrap .leaflet-top.leaflet-left{margin-left:0}
   .leaflet-top{top:100px}#mapwrap.open .leaflet-top.leaflet-left{margin-left:0}
   .leaflet-bottom.leaflet-right{margin-right:0}
   #hud{left:10px}
+  /* телефон: картата е главна, панелът е плъзгащ се лист (свит / наполовина / цял) */
+  body.sh-peek{--sh:66px}body.sh-half{--sh:46vh}
+  #btnHide{display:none!important}#sidehead>span{display:none}
+  #sidehead{cursor:grab}#grip{height:22px}
+  #sumline{padding:0 2px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #toolbar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;pointer-events:auto;padding-bottom:2px}
+  #toolbar::-webkit-scrollbar{display:none}
+  #toolbar>*{flex:none}
+  #toolbar:has(#searchbox:not(.col)){flex-wrap:wrap;overflow:visible;pointer-events:none}
+  #toolbar:has(#searchbox:not(.col)) #searchbox{flex:1 1 100%;max-width:none}
 }
 </style>
 </head>
@@ -1557,6 +1567,7 @@ html.sidehid #mapwrap .leaflet-top.leaflet-left{margin-left:0}
       <div class="explist">
         <button id="btnPdf" type="button"><b>PDF</b><span>Технически отчет A4</span></button>
         <button id="btnKmz" type="button"><b>KMZ</b><span>Google Earth: граници, панели, пътища, ТП</span></button>
+        <button id="btnDxf" type="button"><b>DXF</b><span>AutoCAD: слоеве, метри, Stereo 70 / БГС2005 / UTM</span></button>
         <button id="btnXlsx" type="button"><b>Excel</b><span>Резултати, месеци, загуби, финанси, стрингове</span></button>
         <button id="pFile" type="button"><b>Проект JSON</b><span>Целият проект като файл</span></button>
         <button id="pOpenFile" type="button"><b>Отвори JSON</b><span>Зареди проект от файл</span></button>
@@ -4488,8 +4499,26 @@ function parseDXF(t,crs,swap){
     else if(cur){if(c==="10")xs=+v;else if(c==="20"&&xs!=null){cur.push([xs,+v]);xs=null}}
   }
   flush();
-  /* DXF: X = изток, Y = север */
-  return out.map(function(p){return p.map(function(q){return CRS_DEF[crs].ll?[q[1],q[0]]:(function(){var d=CRS_DEF[crs],r=proj4(d.p,"EPSG:4326",swap?[q[1],q[0]]:[q[0],q[1]]);return[r[1],r[0]]})()})});
+  /* DXF: X = изток, Y = север. В DXF няма система: ако избраната слага точките извън региона, търсим системата, която ги слага в него */
+  function conv(q,c,sw){if(CRS_DEF[c].ll)return[q[1],q[0]];var r=proj4(CRS_DEF[c].p,"EPSG:4326",sw?[q[1],q[0]]:[q[0],q[1]]);return[r[1],r[0]]}
+  var pick=dxfCrs(out,crs,swap),res;
+  if(!pick)throw new Error("не разпознах координатната система – избери я ръчно");
+  res=out.map(function(p){return p.map(function(q){return conv(q,pick.crs,pick.swap)})});
+  if(pick.crs!==crs||pick.swap!==!!swap)res.auto=CRS_DEF[pick.crs].n+(pick.swap?" (разменени колони)":"");
+  return res;
+}
+/* региона на приложението: България, Румъния, Унгария, Полша (с малко поле около границите) */
+var REGION=[[41,44.5,22,29],[43.4,48.5,20,30],[45.5,48.8,15.9,23.1],[48.8,55,13.9,24.4]];
+function inRegion(ll){return isFinite(ll[0])&&isFinite(ll[1])&&REGION.some(function(b){return ll[0]>b[0]&&ll[0]<b[1]&&ll[1]>b[2]&&ll[1]<b[3]})}
+function dxfCrs(polys,crs,swap){
+  var pts=[];polys.forEach(function(p){p.forEach(function(q){pts.push(q)})});
+  if(!pts.length)return{crs:crs,swap:!!swap};
+  var st=Math.max(1,Math.floor(pts.length/200)),smp=pts.filter(function(_,i){return i%st===0});
+  function test(c,sw){try{var cx=0,cy=0;for(var i=0;i<smp.length;i++){var q=smp[i],ll;if(CRS_DEF[c].ll){if(sw)return null;ll=[q[1],q[0]]}else{var r=proj4(CRS_DEF[c].p,"EPSG:4326",sw?[q[1],q[0]]:[q[0],q[1]]);ll=[r[1],r[0]]}if(!inRegion(ll))return null;cx+=ll[0];cy+=ll[1]}return[cx/smp.length,cy/smp.length]}catch(e){return null}}
+  if(test(crs,!!swap))return{crs:crs,swap:!!swap};
+  var mc=map.getCenter(),best=null;
+  Object.keys(CRS_DEF).forEach(function(c){[false,true].forEach(function(sw){var m=test(c,sw);if(!m)return;var d=Math.pow(m[0]-mc.lat,2)+Math.pow((m[1]-mc.lng)*Math.cos(mc.lat*PI/180),2);if(!best||d<best.d)best={crs:c,swap:sw,d:d}})});
+  return best;
 }
 function impAdd(polys,src){
   if(!polys.length){toast("Не намерих полигони.",4000);return}
@@ -4635,7 +4664,7 @@ function impForm(){
     '<label class="check" style="grid-column:1/3"><input type="checkbox" id="impSwap"> Размени колоните (ако точките излязат на грешно място)</label>'+
     '<label style="grid-column:1/3">Координати – по една точка на ред (номер, X, Y). Празен ред = нов полигон.<textarea id="impTxt" rows="10" style="width:100%;font-family:monospace" placeholder="1  515234.12  612345.67\n2  515300.50  612400.10\n3  515250.00  612480.20"></textarea></label></div>'+
     '<div class="row" style="margin-top:8px"><button type="button" class="primary" id="impGo">Добави от координатите</button><button type="button" id="impFile">Файл KML / KMZ / GeoJSON / DXF</button><button type="button" id="impClose">Затвори</button></div>'+
-    '<input type="file" id="impFileIn" accept=".kml,.kmz,.geojson,.json,.dxf" multiple hidden><p class="note">Stereo 70 и БГС2005: X е на север, Y на изток, както в инвентара на кадастралния план. KML е винаги в WGS84. GeoJSON в градуси се чете като WGS84 автоматично. DXF и GeoJSON в метри използват избраната координатна система.</p><p class="note" id="impMsg"></p>';
+    '<input type="file" id="impFileIn" accept=".kml,.kmz,.geojson,.json,.dxf" multiple hidden><p class="note">Stereo 70 и БГС2005: X е на север, Y на изток, както в инвентара на кадастралния план. KML е винаги в WGS84. GeoJSON в градуси се чете като WGS84 автоматично. DXF и GeoJSON в метри използват избраната координатна система. Ако DXF излезе извън региона с нея, системата се разпознава автоматично.</p><p class="note" id="impMsg"></p>';
   $("lossBody").innerHTML=h;
   $("impClose").onclick=function(){o.hidden=true};
   $("impGo").onclick=function(){try{var p=parseCoords($("impTxt").value,$("impCrs").value,$("impSwap").checked);if(!p.length){$("impMsg").textContent="Няма поне 3 точки.";return}o.hidden=true;impAdd(p,"Координати")}catch(e){$("impMsg").textContent="Грешка: "+e.message}};
@@ -4645,7 +4674,7 @@ function impForm(){
     Promise.all(fs.map(function(f){var ext=f.name.split(".").pop().toLowerCase();
       if(ext==="kmz")return f.arrayBuffer().then(function(b){return unzipFirst(b,/\.kml$/i)}).then(parseKML);
       return f.text().then(function(t){if(ext==="kml")return parseKML(t);if(ext==="dxf")return parseDXF(t,crs,sw);return parseGeoJSON(JSON.parse(t),crs,sw)});
-    })).then(function(rs){rs.forEach(function(r,k){r.forEach(function(p){if(!p.grp&&fs.length>1)p.grp=fs[k].name.replace(/\.[^.]+$/,"")});all=all.concat(r)});var src=fs.length===1?fs[0].name.replace(/\.[^.]+$/,""):"Импорт";if(all.length>1)impAssign(all,src);else{o.hidden=true;impAdd(all,src)}}).catch(function(e){$("impMsg").textContent="Не мога да прочета файла: "+e.message});
+    })).then(function(rs){rs.forEach(function(r,k){r.forEach(function(p){if(!p.grp&&fs.length>1)p.grp=fs[k].name.replace(/\.[^.]+$/,"")});all=all.concat(r)});var src=fs.length===1?fs[0].name.replace(/\.[^.]+$/,""):"Импорт";if(all.length>1)impAssign(all,src);else{o.hidden=true;impAdd(all,src)}var au=rs.map(function(r,k){return r.auto?fs[k].name+": "+r.auto:""}).filter(Boolean);if(au.length)toast("DXF без избраната система – разпознах я автоматично. "+au.join(" · ")+". Ако мястото е грешно, избери системата ръчно.",8000)}).catch(function(e){$("impMsg").textContent="Не мога да прочета файла: "+e.message});
   };
 }
 
@@ -7778,6 +7807,76 @@ $("btnKmz").onclick=function(){
   }else fin(null);
 };
 
+/* ---------- DXF експорт (AutoCAD R12, метри, проекция по избор) ---------- */
+var DXF_LAYERS=[["PV_GRANICI",2],["PV_ZABRANENI_ZONI",1],["PV_PANELI",5],["PV_SKATOVE",2],["PV_PATISHTA",30],["PV_PATISHTA_DOSTAP",40],["PV_TP",6],["PV_PODSTANCIA",1],["PV_VHODOVE",3],["PV_PRISAEDINYAVANE",50],["BESS_BATERII",4],["BESS_PCS",150],["BESS_AUX",3],["BESS_PATISHTA",30],["PV_NADPISI",7]];
+function dxfTxt(s){return String(s).replace(/[\r\n]+/g," ").replace(/[^\x20-\x7e]/g,function(c){return"\\U+"+("000"+c.charCodeAt(0).toString(16).toUpperCase()).slice(-4)})}
+function buildDXF(crs){
+  var d=CRS_DEF[crs],E=[],mnx=1e18,mny=1e18,mxx=-1e18,mxy=-1e18,cnt={};
+  function xy(q){var r=proj4("EPSG:4326",d.p,[q[1],q[0]]);mnx=Math.min(mnx,r[0]);mxx=Math.max(mxx,r[0]);mny=Math.min(mny,r[1]);mxy=Math.max(mxy,r[1]);return r}
+  function f3(v){return(Math.round(v*1000)/1000).toFixed(3)}
+  function pl(layer,ring,closed){
+    if(!ring||ring.length<2)return;cnt[layer]=(cnt[layer]||0)+1;
+    E.push("0","POLYLINE","8",layer,"66","1","70",closed===false?"0":"1");
+    ring.forEach(function(q){var r=xy(q);E.push("0","VERTEX","8",layer,"10",f3(r[0]),"20",f3(r[1]),"30","0.0")});
+    E.push("0","SEQEND","8",layer);
+  }
+  function txt(ll,s,h){var r=xy(ll);cnt.PV_NADPISI=(cnt.PV_NADPISI||0)+1;E.push("0","TEXT","8","PV_NADPISI","10",f3(r[0]),"20",f3(r[1]),"30","0.0","40",String(h||3),"1",dxfTxt(s),"72","1","11",f3(r[0]),"21",f3(r[1]),"31","0.0")}
+  function pt(layer,ll,s){var r=xy(ll);cnt[layer]=(cnt[layer]||0)+1;E.push("0","CIRCLE","8",layer,"10",f3(r[0]),"20",f3(r[1]),"30","0.0","40","2.0");if(s)txt(ll,s,3)}
+  var lst=typeof getLast==="function"?getLast():last;
+  if(lst&&lst.roof){S.facets.forEach(function(f,i){pl("PV_SKATOVE",f.poly);txt(f.poly[0],"Скат "+(i+1),1)})}
+  else{
+    S.plots.forEach(function(p,i){pl("PV_GRANICI",p);var c=[0,0];p.forEach(function(q){c[0]+=q[0]/p.length;c[1]+=q[1]/p.length});txt(c,plotName(i),5)});
+    S.zones.forEach(function(p){if(p.length>=3)pl("PV_ZABRANENI_ZONI",p)});
+  }
+  (S.aroads||[]).forEach(function(r){pl("PV_PATISHTA_DOSTAP",r.pts,false)});
+  if(lst&&!S.noPV){
+    var rings=lst.roof?lst.rings:lst.plan.rings;rings.forEach(function(r){pl("PV_PANELI",r)});
+    var f=!lst.roof&&lst.plan.infra,ctx=lst.ctx;
+    if(f){
+      var ll=function(p){return[ctx.lat0+p.y/ctx.mLat,ctx.lng0+p.x/ctx.mLng]},pc=lst.plan.c,ps=lst.plan.s;
+      var box=function(o,w,l){return[[-w/2,-l/2],[w/2,-l/2],[w/2,l/2],[-w/2,l/2]].map(function(dd){var u=o.u+dd[0],v=o.v+dd[1];return ll({x:u*pc-v*ps,y:u*ps+v*pc})})};
+      f.roads.forEach(function(r){pl("PV_PATISHTA",[ll(r.a),ll(r.b)],false)});
+      f.perims.forEach(function(pm){pl("PV_PATISHTA",pm.map(ll))});
+      f.tps.forEach(function(t){pl("PV_TP",box(t,S.elec.tpW,S.elec.tpL));txt(ll(t),"ТП"+(t.i+1)+" "+nf(t.kva||f.tpK)+" kVA",3)});
+      if(f.ss){pl("PV_PODSTANCIA",box(f.ss,f.ss.w,f.ss.l));txt(ll(f.ss),"ПС "+S.ss.mv+"/"+S.ss.hv+" kV",5)}
+      (f.gates||[]).forEach(function(g){pt("PV_VHODOVE",ll(g),"Вход "+(g.i+1))});
+      if(f.poi)pt("PV_PRISAEDINYAVANE",ll(f.poi),"Точка на присъединяване");
+    }
+  }
+  if(S.noPV){
+    (I3||[]).forEach(function(it){
+      if(it.k==="road")(it.rings||[]).forEach(function(pg){pg.forEach(function(r){pl("BESS_PATISHTA",r)})});
+      else if(it.r)pl(it.k==="p"?"BESS_PCS":it.k==="a"?"BESS_AUX":it.k==="ss"?"PV_PODSTANCIA":"BESS_BATERII",it.r);
+    });
+    if(S.ss.on&&S.ssPos)txt(S.ssPos,"ПС "+S.ss.mv+"/"+S.ss.hv+" kV",5);
+    if(S.bessOn&&S.bGate)pt("PV_VHODOVE",S.bGate,"Вход BESS");
+  }
+  if(!E.length)return null;
+  var H=["0","SECTION","2","HEADER","9","$ACADVER","1","AC1009","9","$DWGCODEPAGE","3","ANSI_1251","9","$INSUNITS","70","6",
+    "9","$EXTMIN","10",f3(mnx),"20",f3(mny),"30","0.0","9","$EXTMAX","10",f3(mxx),"20",f3(mxy),"30","0.0","0","ENDSEC",
+    "0","SECTION","2","TABLES","0","TABLE","2","LTYPE","70","1","0","LTYPE","2","CONTINUOUS","70","0","3","Solid line","72","65","73","0","40","0.0","0","ENDTAB",
+    "0","TABLE","2","LAYER","70",String(DXF_LAYERS.length+1),"0","LAYER","2","0","70","0","62","7","6","CONTINUOUS"];
+  DXF_LAYERS.forEach(function(l){H.push("0","LAYER","2",l[0],"70","0","62",String(l[1]),"6","CONTINUOUS")});
+  H.push("0","ENDTAB","0","ENDSEC","0","SECTION","2","ENTITIES");
+  return{text:H.concat(E,["0","ENDSEC","0","EOF"]).join("\r\n")+"\r\n",cnt:cnt};
+}
+function dxfForm(){
+  if(!S.plots.length&&!(S.facets&&S.facets.length)){alert("Първо начертай площ.");return}
+  var o=$("lossv");o.hidden=false;o.querySelector(".rbar b").textContent="Експорт DXF";
+  var c0=countryOf(map.getCenter().lat,map.getCenter().lng),def=c0==="Румъния"?"st70":(c0==="Полша"?"pl92":(c0==="Унгария"?"eov":"bgs"));
+  $("lossBody").innerHTML='<div class="grid2"><label style="grid-column:1/3">Координатна система<select id="dxfCrs">'+Object.keys(CRS_DEF).filter(function(k){return!CRS_DEF[k].ll}).map(function(k){return'<option value="'+k+'"'+(k===def?" selected":"")+'>'+CRS_DEF[k].n+'</option>'}).join("")+'</select></label></div>'+
+    '<div class="row" style="margin-top:8px"><button type="button" class="primary" id="dxfGo">Изтегли DXF</button><button type="button" id="dxfClose">Затвори</button></div>'+
+    '<p class="note">AutoCAD DXF (R12), в метри. X = изток, Y = север. Всеки елемент е на отделен слой: граници, забранени зони, панели, пътища, ТП, подстанция, входове, BESS, надписи. Само текущият подобект.</p><p class="note" id="dxfMsg"></p>';
+  $("dxfClose").onclick=function(){o.hidden=true};
+  $("dxfGo").onclick=function(){
+    try{var r=buildDXF($("dxfCrs").value);if(!r){$("dxfMsg").textContent="Няма какво да се изнесе.";return}
+      download(new Blob([r.text],{type:"application/dxf"}),safeName()+".dxf");
+      $("dxfMsg").textContent="Готово: "+Object.keys(r.cnt).map(function(k){return k+" "+r.cnt[k]}).join(", ");
+    }catch(e){$("dxfMsg").textContent="Грешка: "+e.message}
+  };
+}
+$("btnDxf").onclick=dxfForm;
+
 /* ---------- PDF отчет (печат) ---------- */
 var lastFinHtml="",lastFin=null,lastTerrHTML="",lastTerrSum="",rptAddr="";
 function rptMap(cb){
@@ -8281,24 +8380,27 @@ function setSheet(s){
   setTimeout(function(){map.invalidateSize()},280);save();
 }
 (function(){
-  var g=$("grip"),y0=null,h0=0,side=$("side");
+  var g=$("sidehead"),y0=null,h0=0,side=$("side"),tgt=null;
   function start(y){y0=y;var m=new DOMMatrix(getComputedStyle(side).transform);h0=side.offsetHeight-m.m42;side.style.transition="none"}
   function move(y){if(y0==null)return;var v=Math.max(60,Math.min(side.offsetHeight,h0+(y0-y)));side.style.transform="translateY("+(side.offsetHeight-v)+"px)"}
   function end(y){
     if(y0==null)return;
     var dy=y0-y,H=window.innerHeight,h=h0+dy;side.style.transition="";side.style.transform="";
-    if(Math.abs(dy)<8){setSheet(S.ui.sheet==="peek"?"half":(S.ui.sheet==="half"?"full":"peek"))}
+    if(Math.abs(dy)<8){
+      if(tgt&&tgt.closest&&tgt.closest("button,select,input,#sumline")){y0=null;return}
+      setSheet(S.ui.sheet==="peek"?"half":(S.ui.sheet==="half"?"full":"peek"))}
     else setSheet(h<H*0.33?"peek":(h<H*0.75?"half":"full"));
     y0=null;
   }
-  g.addEventListener("touchstart",function(e){start(e.touches[0].clientY)},{passive:true});
-  g.addEventListener("touchmove",function(e){e.preventDefault();move(e.touches[0].clientY)},{passive:false});
+  g.addEventListener("touchstart",function(e){if(window.innerWidth>860){y0=null;return}tgt=e.target;start(e.touches[0].clientY)},{passive:true});
+  g.addEventListener("touchmove",function(e){if(y0==null)return;e.preventDefault();move(e.touches[0].clientY)},{passive:false});
   var lastT=0;g.addEventListener("touchend",function(e){lastT=Date.now();end(e.changedTouches[0].clientY)});
-  g.addEventListener("mousedown",function(e){if(Date.now()-lastT<800)return;start(e.clientY);
+  g.addEventListener("mousedown",function(e){if(Date.now()-lastT<800||window.innerWidth>860)return;if(e.target.closest("button,select,input"))return;tgt=e.target;start(e.clientY);
     function mm(ev){move(ev.clientY)}function mu(ev){end(ev.clientY);document.removeEventListener("mousemove",mm);document.removeEventListener("mouseup",mu)}
     document.addEventListener("mousemove",mm);document.addEventListener("mouseup",mu)});
-  $("sumline").onclick=function(){setTab("res")};
-  setSheet(S.ui.sheet||"half");
+  $("sumline").onclick=function(){setTab("res");if(S.ui.sheet==="peek")setSheet("half")};
+  /* при отваряне на телефон с готов терен: картата на цял екран, панелът свит */
+  setSheet(window.innerWidth<=860&&S.plots&&S.plots.length?"peek":(S.ui.sheet||"half"));
 })();
 /* ---------- релеф (DEM: AWS Terrain Tiles / terrarium) ---------- */
 var DEM={key:null,d:null,loading:null,cbs:[]},slopeLayer=null;
