@@ -883,6 +883,7 @@ html.nlb{--nb:64px}
 @media (min-width:861px){html.nlb #side{bottom:calc(10px + var(--nb))}html.nlb .leaflet-bottom.leaflet-right{margin-bottom:var(--nb)}}
 html.nlb #bnav{background:rgba(9,14,27,.97)}
 @media (max-width:860px){html.nlb body::after{content:"";position:fixed;left:0;right:0;bottom:0;height:var(--nb);background:#090e1b;z-index:1250}}
+.bgfz .bgmsg{position:absolute;z-index:2000;left:50%;top:70px;transform:translateX(-50%);background:var(--panel-solid);border:1px solid var(--accent);color:var(--accent);padding:8px 14px;border-radius:10px;font-size:13px;box-shadow:0 4px 16px rgba(0,0,0,.35);white-space:nowrap}.bgfz .bgmsg[hidden]{display:none}
 #toast{position:fixed;z-index:6000;left:50%;top:70px;transform:translateX(-50%);background:var(--panel-solid);border:1px solid var(--accent);color:var(--accent);
   border-radius:10px;padding:9px 14px;font-size:13px;box-shadow:0 0 18px rgba(39,230,255,.35);max-width:90%;text-align:center}
 .cadtiles{filter:invert(1) sepia(1) saturate(6) hue-rotate(5deg) brightness(1.1)}
@@ -2932,7 +2933,7 @@ var CachedTiles=L.TileLayer.extend({
     return img;
   }
 });
-function toast(t,ms){var e=$("toast");e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(function(){e.hidden=true},ms||3500)}
+function toast(t,ms){if(BG&&BG.n>0)return;var e=$("toast");e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(function(){e.hidden=true},ms||3500)}
 window.addEventListener("offline",function(){toast("Няма интернет. Работиш с кешираната карта и метеоданни.",5000)});
 window.addEventListener("online",function(){toast("Интернетът е възстановен.")});
 var map=L.map("map",{preferCanvas:true,maxZoom:22}).setView(S.view?S.view.c:[43.2141,27.9147],S.view?S.view.z:15);
@@ -4660,7 +4661,7 @@ function subUI(){
 }
 function subSwitch(i){
   if(!S.subs||i===S.subIdx||!S.subs[i])return;
-  if(drawing)cancelDraw();
+  if(drawing)cancelDraw();if(BG)BG.last=Date.now();
   S.subs[S.subIdx].state=subSnap();
   S.subIdx=i;subLoad(S.subs[i].state);
   var cf=calcForce;calcForce=true;writePrm();buildForms();renderLib();renderPoly();renderFacetUI();applyModeUI();save();schedule(true);calcForce=cf;calcStale=false;subUI();
@@ -4752,26 +4753,59 @@ function drawOtherSubs(){
   S.subs.forEach(function(sb,i){if(i===S.subIdx||!sb.state)return;(sb.state.plots||[]).forEach(function(p){
     L.polygon(p,{color:"#a78bfa",weight:2,dashArray:"6 5",fillOpacity:0.06,interactive:true}).bindTooltip(sb.name,{sticky:true}).on("click",function(){subSwitch(i)}).addTo(subLayer)})});
 }
+/* ---------- изчисления за целия обект без трепкане ----------
+   Те сменят подобекта, за да го изчислят (същият код, същите резултати). Докато траят, екранът
+   се замразява: отгоре стои статично копие на текущия изглед, а промените отдолу не се виждат. */
+var BG=null;
+function bgBegin(msg){
+  if(BG){BG.n++;BG.last=Date.now();if(msg)bgMsg(msg);return}
+  BG={n:1,last:Date.now(),sc:[]};
+  try{
+    var a=$("app"),r=a.getBoundingClientRect(),c=a.cloneNode(true),A=a.querySelectorAll("*"),B=c.querySelectorAll("*");
+    for(var i=0;i<A.length&&i<B.length;i++){var x=A[i],y=B[i],tg=x.tagName;
+      if(tg==="CANVAS"){try{y.width=x.width;y.height=x.height;y.getContext("2d").drawImage(x,0,0)}catch(_){}}
+      else if(tg==="INPUT"){if(x.type==="radio"||x.type==="checkbox"){y.removeAttribute("name");y.checked=x.checked}else if(x.type!=="file")y.value=x.value}
+      else if(tg==="SELECT"||tg==="TEXTAREA")y.value=x.value;
+      if(x.scrollTop||x.scrollLeft)BG.sc.push([y,x.scrollTop,x.scrollLeft])}
+    if(a.scrollTop||a.scrollLeft)BG.sc.push([c,a.scrollTop,a.scrollLeft]);
+    c.classList.add("bgfz");c.setAttribute("aria-hidden","true");
+    Object.assign(c.style,{position:"fixed",left:r.left+"px",top:r.top+"px",width:r.width+"px",height:r.height+"px",margin:"0",zIndex:"1400",cursor:"progress"});
+    ["click","dblclick","mousedown","mouseup","pointerdown","pointerup","touchstart","touchend","wheel","keydown","contextmenu","focusin"].forEach(function(ev){c.addEventListener(ev,function(e){e.preventDefault();e.stopPropagation()},{capture:true,passive:false})});
+    var m=document.createElement("div");m.className="bgmsg";m.hidden=!msg;m.textContent=msg||"";c.appendChild(m);
+    document.body.appendChild(c);BG.el=c;BG.m=m;
+    BG.sc.forEach(function(q){q[0].scrollTop=q[1];q[0].scrollLeft=q[2]});
+  }catch(e){if(BG.el)BG.el.remove();BG.el=null}
+  /* предпазител: ако нещо прекъсне цикъла, екранът не остава замразен */
+  BG.wd=setInterval(function(){if(BG&&Date.now()-BG.last>120000){BG.n=1;bgEnd(true)}},5000);
+}
+function bgMsg(t){if(!BG)return;BG.last=Date.now();if(BG.m){BG.m.textContent=t||"";BG.m.hidden=!t}}
+function bgEnd(now){
+  if(!BG)return;if(--BG.n>0)return;
+  var b=BG;b.n=0;
+  function off(){if(BG!==b||b.n>0)return;clearInterval(b.wd);if(b.el)b.el.remove();BG=null}
+  /* малко изчакване, за да се дорисува текущият подобект под копието */
+  if(now)off();else setTimeout(off,600);
+}
 /* изчислява само подобектите без нужните данни и се връща на текущия */
 var subFillBusy=false;
 function subFillMissing(need,done,prog){
   if(!S.subs||S.subs.length<2||subFillBusy){if(done&&!subFillBusy)done();return}
   var idx=S.subs.map(function(sb,i){return i}).filter(function(i){return i!==S.subIdx&&need(S.subs[i].res||{})});
   if(!idx.length){if(done)done();return}
-  subFillBusy=true;var k=0,start=S.subIdx;calcForce=true;
+  subFillBusy=true;var k=0,start=S.subIdx;calcForce=true;bgBegin();
   function next(){
-    if(k>=idx.length){subSwitch(start);calcForce=false;subFillBusy=false;setTimeout(function(){if(done)done()},1500);return}
-    var i=idx[k],t0=Date.now();if(prog)prog(k,idx.length,S.subs[i].name);subSwitch(i);
+    if(k>=idx.length){subSwitch(start);calcForce=false;subFillBusy=false;setTimeout(function(){bgEnd();if(done)done()},1500);return}
+    var i=idx[k],t0=Date.now();if(prog)prog(k,idx.length,S.subs[i].name);bgMsg("Изчислявам "+(k+1)+" / "+idx.length+" – "+S.subs[i].name+"…");subSwitch(i);
     (function wait(){var r=S.subs[i]&&S.subs[i].res;if(r&&r.t>t0&&r.annual!=null||Date.now()-t0>60000){k++;setTimeout(next,200)}else setTimeout(wait,400)})();
   }
   next();
 }
 function subRecalcAll(){
   if(!S.subs||S.subs.length<2)return;
-  var i=0,start=S.subIdx,btn=$("subAll");btn.disabled=true;calcForce=true;
+  var i=0,start=S.subIdx,btn=$("subAll");btn.disabled=true;calcForce=true;bgBegin();
   function next(){
-    if(i>=S.subs.length){btn.disabled=false;subSwitch(start);calcForce=false;calcStale=false;calcBar();toast("Всички подобекти са преизчислени.",3000);return}
-    var t0=Date.now();subSwitch(i);if(i===S.subIdx&&S.subs.length&&i===start){schedule(true)}
+    if(i>=S.subs.length){btn.disabled=false;subSwitch(start);calcForce=false;calcStale=false;calcBar();setTimeout(function(){bgEnd();toast("Всички подобекти са преизчислени.",3000)},900);return}
+    var t0=Date.now();bgMsg("Преизчислявам "+(i+1)+" / "+S.subs.length+" – "+S.subs[i].name+"…");subSwitch(i);if(i===S.subIdx&&S.subs.length&&i===start){schedule(true)}
     (function wait(){var r=S.subs[i].res;if(r&&r.t>t0&&r.annual!=null||Date.now()-t0>40000){i++;setTimeout(next,200)}else setTimeout(wait,400)})();
   }
   next();
@@ -5334,7 +5368,8 @@ function collectSubs(done){
   var back=need.length>0&&(need[need.length-1]!==start);
   rptPlan={done:0,total:need.length*rptW.sw+S.subs.length*rptW.img+rptW.fin+(back?rptW.sw:0)};
   rptStep(need.length?"Изчислявам подобектите…":"Данните са готови – правя картите…",0);
-  calcForce=true;var k=0;
+  calcForce=true;var k=0;if(need.length)bgBegin();
+  var done0=done;done=function(o){if(need.length)bgEnd();done0(o)};
   function next(){
     if(k>=need.length){images();return}
     var i=need[k],t0=Date.now();rptStep("Изчислявам „"+S.subs[i].name+"“ ("+(k+1)+" от "+need.length+")",0);subSwitch(i);
@@ -5357,7 +5392,7 @@ function collectSubs(done){
     /* основният отчет се прави от PV подобект */
     pvIdx=-1;out.forEach(function(it,i){if(pvIdx<0&&it&&it.kind!=="bess"&&it.kind!=="empty")pvIdx=i});
     var st0=out[start],tgt=(st0&&(st0.kind==="bess"||st0.kind==="empty"))?pvIdx:start;
-    if(tgt<0){calcForce=false;rptBusy(false);alert("Няма PV подобект за отчета.");return}
+    if(tgt<0){calcForce=false;rptBusy(false);if(need.length)bgEnd(true);alert("Няма PV подобект за отчета.");return}
     if(S.subIdx===tgt&&last&&!S.noPV){calcForce=false;done(out);return}
     var t0=Date.now();rptStep("Връщам основния подобект…",0);subSwitch(tgt);
     (function w(){var r=S.subs[tgt].res;if(r&&r.t>t0||Date.now()-t0>40000){calcForce=false;rptStep(null,rptW.sw);setTimeout(function(){done(out)},300)}else setTimeout(w,300)})();
@@ -5823,7 +5858,8 @@ function ensure3D(cb){
   if(!S.subs||S.subs.length<2){cb();return}
   var need=[];S.subs.forEach(function(sb,i){if(!SUB3[i]&&sb.state&&((sb.state.plots||[]).length||(sb.state.ss&&sb.state.ss.on)))need.push(i)});
   if(!need.length){cb();return}
-  var start=S.subIdx,k=0;rptT0=Date.now();rptPlan={done:0,total:need.length+1};calcForce=true;
+  var start=S.subIdx,k=0;rptT0=Date.now();rptPlan={done:0,total:need.length+1};calcForce=true;bgBegin();
+  var cb0=cb;cb=function(){bgEnd();cb0()};
   function next(){
     if(k>=need.length){if(S.subIdx===start){calcForce=false;rptBusy(false);rptPlan=null;cb();return}
       var t1=Date.now();rptStep("Връщам текущия подобект…",0);subSwitch(start);
@@ -7288,10 +7324,10 @@ function cmpAllRender(){
 }
 function cmpAllRun(){
   if(!S.subs||S.subs.length<2){$("btnFullA")&&$("btnFullA").click();return}
-  var idx=S.subs.map(function(sb,i){return i}).filter(function(i){var st=S.subs[i].state||{};return i===S.subIdx?!S.noPV:!st.noPV}),k=0,start=S.subIdx,btn=$("btnCmpAll");btn.disabled=true;
+  var idx=S.subs.map(function(sb,i){return i}).filter(function(i){var st=S.subs[i].state||{};return i===S.subIdx?!S.noPV:!st.noPV}),k=0,start=S.subIdx,btn=$("btnCmpAll");btn.disabled=true;bgBegin();
   function next(){
-    if(k>=idx.length){btn.disabled=false;btn.textContent="Юг, изток–запад или тракер – за целия обект";subSwitch(start);cmpAllRender();toast("Вариантите за целия обект са изчислени.",3000);return}
-    var i=idx[k],t0=Date.now();btn.textContent="Смятам "+(k+1)+" / "+idx.length+"…";if(i!==S.subIdx)subSwitch(i);
+    if(k>=idx.length){btn.disabled=false;btn.textContent="Юг, изток–запад или тракер – за целия обект";subSwitch(start);cmpAllRender();setTimeout(function(){bgEnd();toast("Вариантите за целия обект са изчислени.",3000)},900);return}
+    var i=idx[k],t0=Date.now();btn.textContent="Смятам "+(k+1)+" / "+idx.length+"…";bgMsg("Варианти: смятам "+(k+1)+" / "+idx.length+" – "+S.subs[i].name+"…");if(i!==S.subIdx)subSwitch(i);
     setTimeout(function(){runFull();(function wait(){var r=S.subs[i]&&S.subs[i].res;if(r&&r.cmp&&r.t>t0||Date.now()-t0>60000){k++;setTimeout(next,200)}else setTimeout(wait,500)})()},300);
   }
   next();
