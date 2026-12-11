@@ -4968,8 +4968,26 @@ function setKind(v){
   if(S.noPV)calcInfra(true);else{infraClear();schedule(true)}
   if(v==="bess")setTab("bess");
 }
+/* собствена ПС по подразбиране само над прага от настройките (MW AC за целия проект), докато потребителят не я зададе ръчно */
+var ssAutoBusy=false;
+function ssAuto(){
+  if(S.ssMan||ssAutoBusy||S.sys!=="utility"||subFillBusy)return;
+  if(+S.ss.nTr||+S.ss.mva||(S.subs||[]).some(function(sb){return sb.ssOnly||sb.state&&sb.state.ss&&(+sb.state.ss.nTr||+sb.state.ss.mva)})){S.ssMan=true;return}
+  var ac=0,multi=S.subs&&S.subs.length>1;
+  if(multi){var R0=subRows();if(R0.some(function(r){return!r.ok&&!(r.bmw>0)}))return;R0.forEach(function(r){ac+=r.ac*1000+r.bmw*1000})}
+  else{var M=last&&!last.roof&&last.plan;if(!M||!M.acKW)return;ac=M.acKW}
+  var want=ac/1000>appSet().ssMin,has=ssSubIdx()>=0;if(want===has)return;
+  ssAutoBusy=true;
+  try{if(!want){if(multi)S.subs.forEach(function(sb,k){if(sb.state&&sb.state.ss&&sb.state.ss.on){sb.state.ss.on=false;if(sb.res)sb.res.t=0}});S.ss.on=false}
+    else{var best=S.subIdx||0;if(multi){var bm=-1;subRows().forEach(function(r){var v=r.ac+r.bmw;if(v>bm){bm=v;best=r.i}})}
+      if(multi)S.subs.forEach(function(sb,k){if(k!==S.subIdx&&sb.state&&sb.state.ss){sb.state.ss.on=k===best;if(sb.res)sb.res.t=0}});S.ss.on=best===(S.subIdx||0)}
+    save();try{buildForms()}catch(_){}try{ssSelUI()}catch(_){}
+    toast(want?"Проектът е над "+appSet().ssMin+" MW – добавена е собствена подстанция СН/ВН (прагът е в ⚙ Настройки).":"Проектът е под "+appSet().ssMin+" MW – без собствена подстанция, присъединяване на СН (прагът е в ⚙ Настройки).",6000);
+    schedule(true)}finally{setTimeout(function(){ssAutoBusy=false},3000)}
+}
 function ssSubIdx(){if(S.ss.on)return S.subIdx||0;var r=-1;(S.subs||[]).forEach(function(sb,i){if(i!==S.subIdx&&sb.state&&sb.state.ss&&sb.state.ss.on)r=i});return r}
 function setSSsub(i){
+  S.ssMan=true;
   if(i===-2){
     /* подстанция на отделно място – собствен подобект без площ */
     if(!S.subs||!S.subs.length){S.subs=[{name:"Подобект 1",state:subSnap()}];S.subIdx=0}
@@ -5574,17 +5592,18 @@ function writePrm(){
   applyModeUI();
 }
 /* настройки по подразбиране (пазят се в този браузър) */
-var SET_DEF={ratio:{fixed:1.35,track:1.25,ew:1.45,roof:1.3}};
-function appSet(){var o={};try{o=JSON.parse(localStorage.getItem("pvplaner.settings")||"{}")||{}}catch(_){}o.ratio=Object.assign({},SET_DEF.ratio,o.ratio||{});return o}
+var SET_DEF={ratio:{fixed:1.35,track:1.25,ew:1.45,roof:1.3},ssMin:50};
+function appSet(){var o={};try{o=JSON.parse(localStorage.getItem("pvplaner.settings")||"{}")||{}}catch(_){}o.ratio=Object.assign({},SET_DEF.ratio,o.ratio||{});if(!(o.ssMin>=0))o.ssMin=SET_DEF.ssMin;return o}
 function ratioDef(m){var r=appSet().ratio[m];return r>0?+r:1.3}
 function applyRatioDef(){S.elec.ratio=ratioDef(S.prm.mode);try{buildForms()}catch(_){}}
 function setPanel2(){var o=$("lossv"),A=appSet(),MN=[["fixed","Фиксирана, юг"],["track","Тракер"],["ew","Изток–запад"],["roof","Покрив"]];o.hidden=false;o.classList.remove("side");o.querySelector(".rbar b").textContent="Настройки по подразбиране";
   $("lossBody").innerHTML='<div class="card"><h2>DC/AC съотношение по тип монтаж</h2><div class="grid2">'+MN.map(function(m){return'<label>'+m[1]+'<input type="number" step="0.01" min="0.8" max="2.5" data-r="'+m[0]+'" value="'+A.ratio[m[0]]+'"></label>'}).join("")+
   '</div><p class="note">Прилага се при смяна на типа монтаж (избор на конструкция) и при нов проект. Ръчно зададеното DC/AC в „4 Ел. част“ остава, докато не смениш монтажа.</p>'+
+  '<h2 style="margin-top:14px">Подстанция</h2><div class="grid2"><label>Собствена подстанция СН/ВН над (MW AC за целия проект)<input type="number" step="1" min="0" id="setSsMin" value="'+A.ssMin+'"></label></div><p class="note">Под прага централата се присъединява на СН без собствена ПС, над него – с ПС. Важи, докато не включиш или изключиш подстанцията на ръка в проекта.</p>'+
   '<div class="row" style="margin-top:8px"><button type="button" class="primary" id="setSave">Запази</button><button type="button" id="setNow">Запази и приложи към текущия подобект</button><button type="button" id="setRst">Върни стандартните</button></div></div>'+
   '<p class="note">Оборудването по подразбиране (панел, конструкция, инвертор, ТП, батерия, PCS) се задава със ☆ в библиотеката.</p>';
-  function read(){var r={};Array.prototype.forEach.call(document.querySelectorAll("#lossBody [data-r]"),function(e){var v=parseFloat(e.value);if(v>0)r[e.dataset.r]=v});var a=appSet();a.ratio=Object.assign(a.ratio,r);localStorage.setItem("pvplaner.settings",JSON.stringify(a))}
-  $("setSave").onclick=function(){read();toast("Настройките са запазени.");o.hidden=true};
+  function read(){var r={};Array.prototype.forEach.call(document.querySelectorAll("#lossBody [data-r]"),function(e){var v=parseFloat(e.value);if(v>0)r[e.dataset.r]=v});var a=appSet();a.ratio=Object.assign(a.ratio,r);var sm=parseFloat($("setSsMin").value);if(sm>=0)a.ssMin=sm;localStorage.setItem("pvplaner.settings",JSON.stringify(a))}
+  $("setSave").onclick=function(){read();toast("Настройките са запазени.");o.hidden=true;try{ssAuto()}catch(_){}};
   $("setNow").onclick=function(){read();applyRatioDef();save();schedule(true);toast("DC/AC "+nf(S.elec.ratio,2)+" е приложено.");o.hidden=true};
   $("setRst").onclick=function(){localStorage.removeItem("pvplaner.settings");setPanel2()};
 }
@@ -6440,7 +6459,7 @@ function kpiUpdate(){
   setTimeout(renderPxx,0);
   if(S.noPV)return;
   var g=function(id){var e=$(id);return e?e.textContent.trim():"—"},pw=g("sPower"),y=g("sYield"),sp=g("sSpec");
-  $("kpiTxt").textContent=pw==="—"?"Начертай терен, за да видиш резултата":pw+" · "+y+" · "+sp;try{dockTotUI()}catch(_){}
+  $("kpiTxt").textContent=pw==="—"?"Начертай терен, за да видиш резултата":pw+" · "+y+" · "+sp;try{dockTotUI()}catch(_){}setTimeout(function(){try{ssAuto()}catch(_){}},800);
   if($("sumline"))$("sumline").textContent=pw==="—"?"Начертай терен ›":pw+" · "+y+" · "+sp+" ›";
 }
 $("kpi").onclick=function(){setTab("res")};
@@ -6490,6 +6509,7 @@ function onPathEvent(e){
   if(path.indexOf("terr.")===0){if(path==="terr.on3d")return;if(path==="terr.yld"){refreshYield();return}if(/^terr\.(view|cont|vslope|ci)$/.test(path)){if(path==="terr.view")buildForm("fTerr",SPEC_TERR);setTerrView();return}renderSlope();if(path!=="terr.show"&&S.terr.excl||path==="terr.excl")schedule(true);return}
   if(path==="prm.bif"){S.prm.prT=S.prm.bif?88:85;buildForm("fSrc",SPEC_SRC);applyVis();save();refreshYield();return}
   if(path==="src"||path.indexOf("prm.pr")===0){refreshYield();return}
+  if(path==="ss.on")S.ssMan=true;
   if(path.indexOf("bOps.")===0){if(path==="bOps.mode")buildForm("fBops",SPEC_BOPS);bOpsRender();return}
   if(path==="prm.dcCap"||path==="prm.dcMode"){schedule(true);return}
   if(path==="roads.dir")S.roads.manual={};
