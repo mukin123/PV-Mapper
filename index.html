@@ -4455,8 +4455,21 @@ function parseKML(t){
   if(!out.length){var re=/<coordinates>([\s\S]*?)<\/coordinates>/g,m;while((m=re.exec(t))){var p=pts(m[1]);if(p&&p.length>=3)out.push(p)}}
   return out;
 }
+/* GeoJSON: системата се взема от файла (crs/EPSG), иначе по стойностите – градуси = WGS84 (стандартът RFC 7946), метри = избраната система */
+var EPSG_CRS={"4326":"wgs","4258":"wgs","3844":"st70","31700":"st70","7801":"bgs","32634":"utm34","32635":"utm35","2180":"pl92","23700":"eov"};
+function geoJSONCrs(j,crs){
+  var nm=j&&j.crs&&j.crs.properties&&String(j.crs.properties.name||"");
+  if(nm){if(/CRS84|CRS:84/i.test(nm))return"wgs";var m=nm.match(/EPSG:{1,2}(\d+)/i);if(m&&EPSG_CRS[m[1]])return EPSG_CRS[m[1]]}
+  var n=0,deg=true;
+  (function walk(c){if(!deg||!Array.isArray(c))return;if(typeof c[0]==="number"){n++;if(Math.abs(c[0])>180||Math.abs(c[1])>90)deg=false;return}c.forEach(walk)})((function col(o,a){if(!o)return a;if(o.type==="FeatureCollection")(o.features||[]).forEach(function(f){col(f,a)});else if(o.type==="Feature")col(o.geometry,a);else if(o.type==="GeometryCollection")(o.geometries||[]).forEach(function(x){col(x,a)});else if(o.coordinates)a.push(o.coordinates);return a})(j,[]));
+  if(n&&deg)return"wgs";
+  if(!deg&&CRS_DEF[crs].ll)return null;
+  return crs;
+}
 function parseGeoJSON(j,crs,swap){
-  var out=[];
+  var out=[],c0=crs;crs=geoJSONCrs(j,crs);
+  if(!crs)throw new Error("координатите са в метри – избери координатната система на файла");
+  if(crs!==c0)swap=false;
   function ring(r){return r.map(function(c){if(CRS_DEF[crs].ll)return[c[1],c[0]];var e=swap?c[1]:c[0],n=swap?c[0]:c[1],q=proj4(CRS_DEF[crs].p,"EPSG:4326",[e,n]);return[q[1],q[0]]})}
   function g(o){if(!o)return;if(o.type==="FeatureCollection")o.features.forEach(function(f){g(f)});else if(o.type==="Feature"){var pr=o.properties||{};g.nm=pr.name||pr.Name||pr.NAME||pr.id||pr.nr||"";g.grp=pr.group||pr.folder||pr.layer||"";g(o.geometry)}
     else if(o.type==="Polygon"){var r=ring(o.coordinates[0]);r.nm=g.nm;r.grp=g.grp;out.push(r)}else if(o.type==="MultiPolygon")o.coordinates.forEach(function(p){var r=ring(p[0]);r.nm=g.nm;r.grp=g.grp;out.push(r)});else if(o.type==="GeometryCollection")o.geometries.forEach(g)}
@@ -4618,7 +4631,7 @@ function impForm(){
     '<label class="check" style="grid-column:1/3"><input type="checkbox" id="impSwap"> Размени колоните (ако точките излязат на грешно място)</label>'+
     '<label style="grid-column:1/3">Координати – по една точка на ред (номер, X, Y). Празен ред = нов полигон.<textarea id="impTxt" rows="10" style="width:100%;font-family:monospace" placeholder="1  515234.12  612345.67\n2  515300.50  612400.10\n3  515250.00  612480.20"></textarea></label></div>'+
     '<div class="row" style="margin-top:8px"><button type="button" class="primary" id="impGo">Добави от координатите</button><button type="button" id="impFile">Файл KML / KMZ / GeoJSON / DXF</button><button type="button" id="impClose">Затвори</button></div>'+
-    '<input type="file" id="impFileIn" accept=".kml,.kmz,.geojson,.json,.dxf" multiple hidden><p class="note">Stereo 70 и БГС2005: X е на север, Y на изток, както в инвентара на кадастралния план. KML е винаги в WGS84. DXF и GeoJSON използват избраната координатна система.</p><p class="note" id="impMsg"></p>';
+    '<input type="file" id="impFileIn" accept=".kml,.kmz,.geojson,.json,.dxf" multiple hidden><p class="note">Stereo 70 и БГС2005: X е на север, Y на изток, както в инвентара на кадастралния план. KML е винаги в WGS84. GeoJSON в градуси се чете като WGS84 автоматично. DXF и GeoJSON в метри използват избраната координатна система.</p><p class="note" id="impMsg"></p>';
   $("lossBody").innerHTML=h;
   $("impClose").onclick=function(){o.hidden=true};
   $("impGo").onclick=function(){try{var p=parseCoords($("impTxt").value,$("impCrs").value,$("impSwap").checked);if(!p.length){$("impMsg").textContent="Няма поне 3 точки.";return}o.hidden=true;impAdd(p,"Координати")}catch(e){$("impMsg").textContent="Грешка: "+e.message}};
