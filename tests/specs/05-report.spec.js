@@ -15,7 +15,8 @@ test.afterEach(async ({ page }) => { expect(page.errors).toEqual([]); });
 
 test('technical report opens with the results', async ({ page }) => {
   await page.locator('#btnPdf').click();
-  await expect(page.locator('#report')).toBeVisible();
+  // The report first recalculates the whole project (~18 s locally, ~28 s on GitHub), so allow more than the default 30 s.
+  await expect(page.locator('#report')).toBeVisible({ timeout: 80_000 });
   await expect(page.locator('#rbody')).toContainText('MWp');
   const txt = await page.locator('#rbody').innerText();
   expect(txt).toMatch(/MWh/);
