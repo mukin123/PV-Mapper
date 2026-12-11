@@ -12,9 +12,9 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>PV Планер</title>
-<script>/* Ключ за запис на сървъра: добавя X-PV-Key към записите и триенията в /api/lib и /api/proj, при 401 пита за ключа и опитва отново */
+<script>/* Ключ за запис на сървъра: добавя X-PV-Key към записите и триенията в /api/lib, /api/proj и /api/prefs, при 401 пита за ключа и опитва отново */
 (function(){var KK="pvplaner.key",F=window.fetch.bind(window);
-  function isW(u,o){var m=((o&&o.method)||"GET").toUpperCase();return m!=="GET"&&m!=="HEAD"&&/pv-planer\.netlify\.app\/api\/(lib|proj)/.test(String(u&&u.url||u))}
+  function isW(u,o){var m=((o&&o.method)||"GET").toUpperCase();return m!=="GET"&&m!=="HEAD"&&/pv-planer\.netlify\.app\/api\/(lib|proj|prefs)/.test(String(u&&u.url||u))}
   function withKey(o,k){var h=new Headers((o&&o.headers)||{});h.set("X-PV-Key",k);return Object.assign({},o,{headers:h})}
   window.fetch=function(u,o){
     if(!isW(u,o))return F(u,o);
@@ -27,6 +27,7 @@
     });
   };
 })();</script>
+<script src="sync.js"></script>
 <script>if(/netlify\.app$/.test(location.hostname))document.documentElement.className+=" nlb";try{var _u=JSON.parse(localStorage.getItem("pvplaner.v2")||"{}").ui;if(_u&&_u.theme==="light")document.documentElement.className+=" light"}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&display=swap">
@@ -7620,6 +7621,7 @@ dockSeg(S.ui.dock||(S.subs&&S.subs.length>1?"tot":"sub"));if(S.ui.dockOff&&inner
 setTimeout(function(){setTab(S.tab||"site");topbarUI()},50);
 if(typeof DEFNEW!=="undefined"&&DEFNEW)setTimeout(function(){applyRatioDef();if(applyDefs(["tbl","pan","ond","tr"]))toast("Заредено е оборудването по подразбиране (★).",3500);save();eqUI()},600);
 renderProjList();loadSrvProjects();
+window.addEventListener("pvprefs",function(){toast("Настройките са обновени от сървъра (от друго устройство).",3500)});
 
 /* ---------- KMZ ---------- */
 var CRCT=null;
