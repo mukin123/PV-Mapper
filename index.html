@@ -5500,7 +5500,7 @@ function refreshYield(){
     var pnB=curPanel();
     p.tree={ghi:y.ghi,poa:p.poa,sh:p.btLoss||0,iam:ir.gS>0?1-ir.gI/ir.gS:0,temp:ir.gI>0?1-ir.eT/ir.gI:0,bif:pnB.bif>0&&S.sys!=="roof"?(+S.loss.bifg||0)/100:0,terr:p.terrEff,clip:y.clipLoss||0,steps:lc.steps,spec:p.spec,pr:p.poa>0?p.spec/p.poa:0};
   });
-  var cur=plans[prm.mode];
+  var cur=plans[prm.mode];if(!cur)return;/* типът монтаж е сменен, а разполагането още не е преизчислено */
   renderTree(cur);setTimeout(renderPlots,0);setTimeout(subStore,0);
   setYieldTiles(cur.kwp,ov>0?ov:cur.spec,ov>0);
   setRad(W.data?cur.ghi:null,W.data?cur.poa:null,ov>0?ov:cur.spec);

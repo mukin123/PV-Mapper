@@ -1,0 +1,11 @@
+{
+  "name": "pv-planer-tests",
+  "private": true,
+  "description": "Automatic browser tests for PV Planer (index.html)",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0"
+  }
+}
