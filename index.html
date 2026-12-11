@@ -4486,8 +4486,26 @@ function parseDXF(t,crs,swap){
     else if(cur){if(c==="10")xs=+v;else if(c==="20"&&xs!=null){cur.push([xs,+v]);xs=null}}
   }
   flush();
-  /* DXF: X = изток, Y = север */
-  return out.map(function(p){return p.map(function(q){return CRS_DEF[crs].ll?[q[1],q[0]]:(function(){var d=CRS_DEF[crs],r=proj4(d.p,"EPSG:4326",swap?[q[1],q[0]]:[q[0],q[1]]);return[r[1],r[0]]})()})});
+  /* DXF: X = изток, Y = север. В DXF няма система: ако избраната слага точките извън региона, търсим системата, която ги слага в него */
+  function conv(q,c,sw){if(CRS_DEF[c].ll)return[q[1],q[0]];var r=proj4(CRS_DEF[c].p,"EPSG:4326",sw?[q[1],q[0]]:[q[0],q[1]]);return[r[1],r[0]]}
+  var pick=dxfCrs(out,crs,swap),res;
+  if(!pick)throw new Error("не разпознах координатната система – избери я ръчно");
+  res=out.map(function(p){return p.map(function(q){return conv(q,pick.crs,pick.swap)})});
+  if(pick.crs!==crs||pick.swap!==!!swap)res.auto=CRS_DEF[pick.crs].n+(pick.swap?" (разменени колони)":"");
+  return res;
+}
+/* региона на приложението: България, Румъния, Унгария, Полша (с малко поле около границите) */
+var REGION=[[41,44.5,22,29],[43.4,48.5,20,30],[45.5,48.8,15.9,23.1],[48.8,55,13.9,24.4]];
+function inRegion(ll){return isFinite(ll[0])&&isFinite(ll[1])&&REGION.some(function(b){return ll[0]>b[0]&&ll[0]<b[1]&&ll[1]>b[2]&&ll[1]<b[3]})}
+function dxfCrs(polys,crs,swap){
+  var pts=[];polys.forEach(function(p){p.forEach(function(q){pts.push(q)})});
+  if(!pts.length)return{crs:crs,swap:!!swap};
+  var st=Math.max(1,Math.floor(pts.length/200)),smp=pts.filter(function(_,i){return i%st===0});
+  function test(c,sw){try{var cx=0,cy=0;for(var i=0;i<smp.length;i++){var q=smp[i],ll;if(CRS_DEF[c].ll){if(sw)return null;ll=[q[1],q[0]]}else{var r=proj4(CRS_DEF[c].p,"EPSG:4326",sw?[q[1],q[0]]:[q[0],q[1]]);ll=[r[1],r[0]]}if(!inRegion(ll))return null;cx+=ll[0];cy+=ll[1]}return[cx/smp.length,cy/smp.length]}catch(e){return null}}
+  if(test(crs,!!swap))return{crs:crs,swap:!!swap};
+  var mc=map.getCenter(),best=null;
+  Object.keys(CRS_DEF).forEach(function(c){[false,true].forEach(function(sw){var m=test(c,sw);if(!m)return;var d=Math.pow(m[0]-mc.lat,2)+Math.pow((m[1]-mc.lng)*Math.cos(mc.lat*PI/180),2);if(!best||d<best.d)best={crs:c,swap:sw,d:d}})});
+  return best;
 }
 function impAdd(polys,src){
   if(!polys.length){toast("Не намерих полигони.",4000);return}
@@ -4633,7 +4651,7 @@ function impForm(){
     '<label class="check" style="grid-column:1/3"><input type="checkbox" id="impSwap"> Размени колоните (ако точките излязат на грешно място)</label>'+
     '<label style="grid-column:1/3">Координати – по една точка на ред (номер, X, Y). Празен ред = нов полигон.<textarea id="impTxt" rows="10" style="width:100%;font-family:monospace" placeholder="1  515234.12  612345.67\n2  515300.50  612400.10\n3  515250.00  612480.20"></textarea></label></div>'+
     '<div class="row" style="margin-top:8px"><button type="button" class="primary" id="impGo">Добави от координатите</button><button type="button" id="impFile">Файл KML / KMZ / GeoJSON / DXF</button><button type="button" id="impClose">Затвори</button></div>'+
-    '<input type="file" id="impFileIn" accept=".kml,.kmz,.geojson,.json,.dxf" multiple hidden><p class="note">Stereo 70 и БГС2005: X е на север, Y на изток, както в инвентара на кадастралния план. KML е винаги в WGS84. GeoJSON в градуси се чете като WGS84 автоматично. DXF и GeoJSON в метри използват избраната координатна система.</p><p class="note" id="impMsg"></p>';
+    '<input type="file" id="impFileIn" accept=".kml,.kmz,.geojson,.json,.dxf" multiple hidden><p class="note">Stereo 70 и БГС2005: X е на север, Y на изток, както в инвентара на кадастралния план. KML е винаги в WGS84. GeoJSON в градуси се чете като WGS84 автоматично. DXF и GeoJSON в метри използват избраната координатна система. Ако DXF излезе извън региона с нея, системата се разпознава автоматично.</p><p class="note" id="impMsg"></p>';
   $("lossBody").innerHTML=h;
   $("impClose").onclick=function(){o.hidden=true};
   $("impGo").onclick=function(){try{var p=parseCoords($("impTxt").value,$("impCrs").value,$("impSwap").checked);if(!p.length){$("impMsg").textContent="Няма поне 3 точки.";return}o.hidden=true;impAdd(p,"Координати")}catch(e){$("impMsg").textContent="Грешка: "+e.message}};
@@ -4643,7 +4661,7 @@ function impForm(){
     Promise.all(fs.map(function(f){var ext=f.name.split(".").pop().toLowerCase();
       if(ext==="kmz")return f.arrayBuffer().then(function(b){return unzipFirst(b,/\.kml$/i)}).then(parseKML);
       return f.text().then(function(t){if(ext==="kml")return parseKML(t);if(ext==="dxf")return parseDXF(t,crs,sw);return parseGeoJSON(JSON.parse(t),crs,sw)});
-    })).then(function(rs){rs.forEach(function(r,k){r.forEach(function(p){if(!p.grp&&fs.length>1)p.grp=fs[k].name.replace(/\.[^.]+$/,"")});all=all.concat(r)});var src=fs.length===1?fs[0].name.replace(/\.[^.]+$/,""):"Импорт";if(all.length>1)impAssign(all,src);else{o.hidden=true;impAdd(all,src)}}).catch(function(e){$("impMsg").textContent="Не мога да прочета файла: "+e.message});
+    })).then(function(rs){rs.forEach(function(r,k){r.forEach(function(p){if(!p.grp&&fs.length>1)p.grp=fs[k].name.replace(/\.[^.]+$/,"")});all=all.concat(r)});var src=fs.length===1?fs[0].name.replace(/\.[^.]+$/,""):"Импорт";if(all.length>1)impAssign(all,src);else{o.hidden=true;impAdd(all,src)}var au=rs.map(function(r,k){return r.auto?fs[k].name+": "+r.auto:""}).filter(Boolean);if(au.length)toast("DXF без избраната система – разпознах я автоматично. "+au.join(" · ")+". Ако мястото е грешно, избери системата ръчно.",8000)}).catch(function(e){$("impMsg").textContent="Не мога да прочета файла: "+e.message});
   };
 }
 
