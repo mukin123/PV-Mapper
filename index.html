@@ -1186,6 +1186,24 @@ html.sidehid #mapwrap .leaflet-top.leaflet-left{margin-left:0}
   #toolbar:has(#searchbox:not(.col)){flex-wrap:wrap;overflow:visible;pointer-events:none}
   #toolbar:has(#searchbox:not(.col)) #searchbox{flex:1 1 100%;max-width:none}
 }
+@media (max-width:860px){
+  /* телефон: резултатът само в долния панел; горната лента с резултата е скрита */
+  html:not(.dockopen) #dock{display:none}
+  #toolbar,#mapwrap.open #toolbar{top:var(--top2)}.leaflet-top{top:50px}
+  /* долна лента: ‹ | текуща стъпка ▾ | › | 3D */
+  #bnav{overflow:visible}
+  #bnav>button[data-go]{display:none}
+  #bnav #bnPrev,#bnav #bnNext{flex:0 0 52px;padding:0;font-size:22px}
+  #bnav #bnCur{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-color:var(--accent2);color:var(--accent2)}
+  #bnav #bn3d{flex:0 0 auto}
+  #bnav button:disabled{opacity:.35}
+  #bnMenu{position:absolute;left:6px;right:6px;bottom:calc(100% + 6px);display:flex;flex-direction:column;gap:6px;padding:8px;background:var(--panel-solid);border:1px solid var(--line);border-radius:14px;box-shadow:0 -8px 30px rgba(0,0,0,.5)}
+  #bnMenu[hidden]{display:none}
+  #bnMenu button{text-align:left;min-height:46px;font-size:15px;padding:8px 14px}
+  #bnMenu button[hidden]{display:none}
+  #bnMenu button.on{border-color:var(--accent2);color:var(--accent2)}
+}
+@media (min-width:861px){#bnPrev,#bnCur,#bnNext,#bnMenu{display:none}}
 @media (max-width:600px){
   /* телефон: полетата една под друга, за да не се режат етикети и падащи менюта */
   #side .grid2{grid-template-columns:1fr;gap:8px}#side .grid2>*{grid-column:auto!important}
@@ -6567,7 +6585,7 @@ function kpiUpdate(){
   if(S.noPV)return;
   var g=function(id){var e=$(id);return e?e.textContent.trim():"—"},pw=g("sPower"),y=g("sYield"),sp=g("sSpec");
   $("kpiTxt").textContent=pw==="—"?"Начертай терен, за да видиш резултата":pw+" · "+y+" · "+sp;try{dockTotUI()}catch(_){}setTimeout(function(){try{ssAuto()}catch(_){}},800);
-  if($("sumline"))$("sumline").textContent=pw==="—"?"Начертай терен ›":pw+" · "+y+" · "+sp+" ›";
+  if($("sumline"))$("sumline").textContent=pw==="—"?"Начертай терен ›":(S.subs&&S.subs.length>1&&$("dockMini").textContent?$("dockMini").textContent.replace(/\s*▾$/,""):pw+" · "+y+" · "+sp)+" ›";
 }
 $("kpi").onclick=function(){setTab("res")};
 ["sPower","sYield","sSpec"].forEach(function(id){var e=$(id);if(e)new MutationObserver(kpiUpdate).observe(e,{childList:true,characterData:true,subtree:true})});
@@ -9083,6 +9101,26 @@ function fixInputs(){
 new MutationObserver(function(){fixInputs()}).observe($("side"),{childList:true,subtree:true});
 fixInputs();
 $("bn3d").onclick=function(){if(!$("btn3d").disabled)open3D();else toast("Първо начертай площ.")};
+/* телефон: компактна долна лента – ‹ стъпка ▾ › и меню с всички стъпки */
+(function(){
+  var nv=$("bnav");if(!nv)return;
+  var mk=function(id,txt,lbl){var b=document.createElement("button");b.type="button";b.id=id;b.innerHTML=txt;if(lbl)b.setAttribute("aria-label",lbl);return b};
+  var prev=mk("bnPrev","‹","Предишна стъпка"),cur=mk("bnCur",""),next=mk("bnNext","›","Следваща стъпка"),menu=document.createElement("div");
+  menu.id="bnMenu";menu.hidden=true;menu.setAttribute("role","menu");
+  Array.prototype.forEach.call(nv.querySelectorAll("button[data-go]"),function(b){var c=b.cloneNode(true);c.onclick=function(){menu.hidden=true;b.click()};menu.appendChild(c)});
+  nv.insertBefore(menu,nv.firstChild);nv.insertBefore(prev,$("bn3d"));nv.insertBefore(cur,$("bn3d"));nv.insertBefore(next,$("bn3d"));
+  function vis(){return STEPS.filter(function(k){var b=nv.querySelector('button[data-go="'+k+'"]');return b&&!b.hidden})}
+  function go(k){var b=nv.querySelector(':scope>button[data-go="'+k+'"]');if(b)b.click()}
+  function upd(){var v=vis(),i=v.indexOf(S.tab),b=nv.querySelector(':scope>button[data-go="'+S.tab+'"]');
+    cur.textContent=(b?b.textContent:"Стъпки")+" ▾";prev.disabled=i<=0;next.disabled=i<0||i>=v.length-1;
+    Array.prototype.forEach.call(menu.children,function(c){var o=nv.querySelector(':scope>button[data-go="'+c.dataset.go+'"]');c.hidden=!!(o&&o.hidden);c.classList.toggle("on",c.dataset.go===S.tab)})}
+  prev.onclick=function(){var v=vis(),i=v.indexOf(S.tab);if(i>0)go(v[i-1])};
+  next.onclick=function(){var v=vis(),i=v.indexOf(S.tab);if(i<0)go(v[0]);else if(i<v.length-1)go(v[i+1])};
+  cur.onclick=function(e){e.stopPropagation();upd();menu.hidden=!menu.hidden};
+  document.addEventListener("click",function(e){if(!menu.hidden&&!menu.contains(e.target)&&e.target!==cur)menu.hidden=true});
+  var mo=new MutationObserver(upd);Array.prototype.forEach.call(nv.querySelectorAll(":scope>button[data-go]"),function(b){mo.observe(b,{attributes:true,attributeFilter:["class","hidden"]})});
+  upd();
+})();
 
 /* ---------- офлайн район ---------- */
 function offInfo(){idbCount("tiles").then(function(n){$("offInfo").textContent="В кеша: "+nf(n)+" плочки карта."})}
