@@ -1163,7 +1163,7 @@ html.sidehid #mapwrap .leaflet-top.leaflet-left{margin-left:0}
   #topbar .lbl,#tRight #btnTheme{display:none}
   #tSub{flex:1 1 auto}
   #tRight button{padding:6px 8px;min-height:36px}
-  #side,#side.full{top:auto;left:6px;right:6px}
+  #side,#side.full{top:auto;left:6px;right:6px;width:auto}
   #dock{top:var(--top2);left:6px;right:6px;bottom:auto;width:auto;max-height:44px;overflow:hidden;padding:6px 10px;z-index:1250}
   #dock>*:not(#dockMini){display:none}
   #dockMini{display:block;font:600 13px var(--font);color:var(--good);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;line-height:30px}
@@ -1175,6 +1175,16 @@ html.sidehid #mapwrap .leaflet-top.leaflet-left{margin-left:0}
   .leaflet-top{top:100px}#mapwrap.open .leaflet-top.leaflet-left{margin-left:0}
   .leaflet-bottom.leaflet-right{margin-right:0}
   #hud{left:10px}
+  /* телефон: картата е главна, панелът е плъзгащ се лист (свит / наполовина / цял) */
+  body.sh-peek{--sh:66px}body.sh-half{--sh:46vh}
+  #btnHide{display:none!important}#sidehead>span{display:none}
+  #sidehead{cursor:grab}#grip{height:22px}
+  #sumline{padding:0 2px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #toolbar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;pointer-events:auto;padding-bottom:2px}
+  #toolbar::-webkit-scrollbar{display:none}
+  #toolbar>*{flex:none}
+  #toolbar:has(#searchbox:not(.col)){flex-wrap:wrap;overflow:visible;pointer-events:none}
+  #toolbar:has(#searchbox:not(.col)) #searchbox{flex:1 1 100%;max-width:none}
 }
 </style>
 </head>
@@ -8334,24 +8344,27 @@ function setSheet(s){
   setTimeout(function(){map.invalidateSize()},280);save();
 }
 (function(){
-  var g=$("grip"),y0=null,h0=0,side=$("side");
+  var g=$("sidehead"),y0=null,h0=0,side=$("side"),tgt=null;
   function start(y){y0=y;var m=new DOMMatrix(getComputedStyle(side).transform);h0=side.offsetHeight-m.m42;side.style.transition="none"}
   function move(y){if(y0==null)return;var v=Math.max(60,Math.min(side.offsetHeight,h0+(y0-y)));side.style.transform="translateY("+(side.offsetHeight-v)+"px)"}
   function end(y){
     if(y0==null)return;
     var dy=y0-y,H=window.innerHeight,h=h0+dy;side.style.transition="";side.style.transform="";
-    if(Math.abs(dy)<8){setSheet(S.ui.sheet==="peek"?"half":(S.ui.sheet==="half"?"full":"peek"))}
+    if(Math.abs(dy)<8){
+      if(tgt&&tgt.closest&&tgt.closest("button,select,input,#sumline")){y0=null;return}
+      setSheet(S.ui.sheet==="peek"?"half":(S.ui.sheet==="half"?"full":"peek"))}
     else setSheet(h<H*0.33?"peek":(h<H*0.75?"half":"full"));
     y0=null;
   }
-  g.addEventListener("touchstart",function(e){start(e.touches[0].clientY)},{passive:true});
-  g.addEventListener("touchmove",function(e){e.preventDefault();move(e.touches[0].clientY)},{passive:false});
+  g.addEventListener("touchstart",function(e){if(window.innerWidth>860){y0=null;return}tgt=e.target;start(e.touches[0].clientY)},{passive:true});
+  g.addEventListener("touchmove",function(e){if(y0==null)return;e.preventDefault();move(e.touches[0].clientY)},{passive:false});
   var lastT=0;g.addEventListener("touchend",function(e){lastT=Date.now();end(e.changedTouches[0].clientY)});
-  g.addEventListener("mousedown",function(e){if(Date.now()-lastT<800)return;start(e.clientY);
+  g.addEventListener("mousedown",function(e){if(Date.now()-lastT<800||window.innerWidth>860)return;if(e.target.closest("button,select,input"))return;tgt=e.target;start(e.clientY);
     function mm(ev){move(ev.clientY)}function mu(ev){end(ev.clientY);document.removeEventListener("mousemove",mm);document.removeEventListener("mouseup",mu)}
     document.addEventListener("mousemove",mm);document.addEventListener("mouseup",mu)});
-  $("sumline").onclick=function(){setTab("res")};
-  setSheet(S.ui.sheet||"half");
+  $("sumline").onclick=function(){setTab("res");if(S.ui.sheet==="peek")setSheet("half")};
+  /* при отваряне на телефон с готов терен: картата на цял екран, панелът свит */
+  setSheet(window.innerWidth<=860&&S.plots&&S.plots.length?"peek":(S.ui.sheet||"half"));
 })();
 /* ---------- релеф (DEM: AWS Terrain Tiles / terrarium) ---------- */
 var DEM={key:null,d:null,loading:null,cbs:[]},slopeLayer=null;
