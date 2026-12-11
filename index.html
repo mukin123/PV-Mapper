@@ -4473,7 +4473,7 @@ function infOrig(inf,i){return inf&&inf.merged&&inf.merged.length>1?"Сляти 
 function subReassign(nofit){
   if(!S.subs||!S.subs.length){S.subs=[{name:"Подобект 1",state:subSnap()}];S.subIdx=0}
   S.subs[S.subIdx].state=subSnap();
-  var all=[];S.subs.forEach(function(sb,k){(sb.state.plots||[]).forEach(function(p,i){var q=p.map(function(z){return[z[0],z[1]]}),inf=(sb.state.plotInfo||[])[i];q.orig=inf?infOrig(inf,i):"Площ "+(i+1);q.nm=inf&&inf.name||q.orig;q.pidx=i;q.grp=sb.name;q.from=k;q.info=inf;all.push(q)})});
+  var all=[];S.subs.forEach(function(sb,k){(sb.state.plots||[]).forEach(function(p,i){var q=p.map(function(z){return[z[0],z[1]]}),inf=(sb.state.plotInfo||[])[i];q.orig=inf?infOrig(inf,i):"Площ "+(i+1);if(inf&&inf.parts)q.parts=inf.parts;q.nm=inf&&inf.name||q.orig;q.pidx=i;q.grp=sb.name;q.from=k;q.info=inf;all.push(q)})});
   impAssign(all,"Площ",true,nofit);
 }
 function impAssign(polys,src,reas,nofit){
@@ -4511,12 +4511,14 @@ function impAssign(polys,src,reas,nofit){
       '<div class="row" style="flex-wrap:wrap;gap:6px;margin-bottom:8px"><button type="button" id="iaCur">Всички в текущия</button><button type="button" id="iaEach">Всяка в нов</button>'+(grps.length>1&&!reas?'<button type="button" id="iaGrp">По папки ('+grps.length+')</button>':'')+
       '<button type="button" id="iaDelC" title="Отметнатите площи ще бъдат изтрити">'+(reas?"Изтрий отметнатите":"Пропусни отметнатите")+'</button><button type="button" id="iaZonC" title="Отметнатите площи стават забранени зони">Отметнатите → забранени зони</button>'+
       '<button type="button" id="iaMerge"'+(nc<2?" disabled":"")+' title="Обедини отметнатите площи в една">Слей отметнатите'+(nc?" ("+nc+")":"")+'</button></div>'+
-      '<div id="iaTblW"><table class="tbl" id="iaTbl" style="width:100%"><tr><th></th><th>#</th><th>Име</th><th>ха</th><th>Подобект</th></tr>'+
-      polys.map(function(p,i){return'<tr data-i="'+i+'"><td><input type="checkbox" class="iaChk" data-i="'+i+'"'+(chk[i]?" checked":"")+'></td><td><span class="iaNum" style="background:'+col(V[i])+'">'+(i+1)+'</span></td><td>'+(reas?'<input class="iaRen" data-i="'+i+'" value="'+esc(p.ren!=null?p.ren:p.nm)+'" title="Преименувай. Оригинал: '+esc(p.orig||p.nm)+'" style="width:100%;min-height:0;padding:3px 6px;font-size:13px">'+'<span class="note">'+esc(p.grp||"")+(p.orig&&(p.ren!=null?p.ren:p.nm)!==p.orig?' · оригинал: '+esc(p.orig):'')+'</span>':'<span class="iaNm" title="'+esc(p.nm)+'">'+esc(p.nm)+'</span>'+(p.grp?'<span class="note">'+esc(p.grp)+'</span>':''))+'</td><td>'+nf(areaLL(p)/1e4,2)+'</td><td><select data-i="'+i+'" class="iaSel">'+opts()+'</select></td></tr>'}).join("")+'</table></div>'+
+      '<div id="iaTblW"><table class="tbl" id="iaTbl" style="width:100%"><tr><th><input type="checkbox" id="iaAll" title="Избери всички"'+(nc&&nc===polys.length?" checked":"")+'></th><th>#</th><th>Име</th><th>ха</th><th>Подобект</th></tr>'+
+      polys.map(function(p,i){return'<tr data-i="'+i+'"><td><input type="checkbox" class="iaChk" data-i="'+i+'"'+(chk[i]?" checked":"")+'></td><td><span class="iaNum" style="background:'+col(V[i])+'">'+(i+1)+'</span></td><td>'+(reas?'<input class="iaRen" data-i="'+i+'" value="'+esc(p.ren!=null?p.ren:p.nm)+'" title="Преименувай. Оригинал: '+esc(p.orig||p.nm)+'" style="width:100%;min-height:0;padding:3px 6px;font-size:13px">'+'<span class="note">'+esc(p.grp||"")+(p.orig&&(p.ren!=null?p.ren:p.nm)!==p.orig?' · оригинал: '+esc(p.orig):'')+'</span>'+(p.parts&&p.parts.length>1?'<span class="note" style="display:block">Слят от '+p.parts.length+' имота: '+esc(p.parts.map(function(x){return x.nm}).join(", "))+' <button type="button" class="iaSplit" data-i="'+i+'" style="padding:2px 8px;font-size:11px;min-height:0">↶ Раздели</button></span>':''):'<span class="iaNm" title="'+esc(p.nm)+'">'+esc(p.nm)+'</span>'+(p.grp?'<span class="note">'+esc(p.grp)+'</span>':''))+'</td><td>'+nf(areaLL(p)/1e4,2)+'</td><td><select data-i="'+i+'" class="iaSel">'+opts()+'</select></td></tr>'}).join("")+'</table></div>'+
       '<label style="display:block;margin-top:8px">Имена на новите подобекти<select id="iaNm"><option value="g">'+(reas?"по име на площта":"по папка / име на площта")+'</option><option value="n">Подобект 2, 3, …</option></select></label>'+
-      '<div class="row" style="margin-top:8px"><button type="button" class="primary" id="iaGo">'+(reas?"Приложи":"Добави")+'</button><button type="button" id="iaX">Отказ</button></div>';
+      '<div class="row iaFoot" style="margin-top:8px;position:sticky;bottom:0;z-index:3;background:var(--panel-solid);padding:8px 0;border-top:1px solid var(--line)"><button type="button" class="primary" id="iaGo">'+(reas?"Приложи":"Добави")+'</button><button type="button" id="iaX">Отказ</button></div>';
     var nm=$("iaNm")?$("iaNm").value:"g";
     BODY.innerHTML=h;$("iaNm").value=nm;
+    if($("iaAll"))$("iaAll").onchange=function(){var on=this.checked;chk=polys.map(function(){return on});render()};
+    Array.prototype.forEach.call(document.querySelectorAll(".iaSplit"),function(b){b.onclick=function(e){e.stopPropagation();split(+b.dataset.i)}});
     Array.prototype.forEach.call(document.querySelectorAll(".iaSel"),function(x){var i=+x.dataset.i;x.value=V[i];x.onchange=function(){V[i]=x.value;act=i;restyle();this.parentNode.parentNode.querySelector(".iaNum").style.background=col(V[i])};x.onfocus=function(){pick(i,true)}});
     Array.prototype.forEach.call(document.querySelectorAll(".iaChk"),function(x){x.onchange=function(){chk[+x.dataset.i]=x.checked;var n=chk.filter(Boolean).length,mb=$("iaMerge");mb.disabled=n<2;mb.textContent="Слей отметнатите"+(n?" ("+n+")":"");restyle()}});
     Array.prototype.forEach.call(document.querySelectorAll("#iaTbl tr[data-i]"),function(tr){tr.onclick=function(e){if(e.target.tagName!=="SELECT"&&e.target.tagName!=="INPUT")pick(+tr.dataset.i,true)};tr.onmouseenter=function(){if(act!==+tr.dataset.i){act=+tr.dataset.i;restyle()}}});
@@ -4531,19 +4533,29 @@ function impAssign(polys,src,reas,nofit){
     Array.prototype.forEach.call(document.querySelectorAll(".iaRen"),function(e){e.onclick=function(ev){ev.stopPropagation()};e.oninput=function(){polys[+e.dataset.i].ren=e.value}});
     restyle();
   }
+  function split(i){var p=polys[i];if(!p||!p.parts)return;var np=[],nv=[],nc=[];
+    polys.forEach(function(x,k){if(k===i){p.parts.forEach(function(pt){var r=pt.pts.map(function(c){return[c[0],c[1]]});r.nm=pt.nm;r.orig=pt.nm;r.info=pt.info||{id:pt.nm,imp:true};r.grp=p.grp;r.from=p.from;r.dirty=true;r.holes=[];np.push(r);nv.push(V[k]);nc.push(false)})}else{np.push(x);nv.push(V[k]);nc.push(chk[k])}});
+    if(p.from!=null)touched[p.from]=1;polys=np;V=nv;chk=nc;act=i;drawMap(false);render();toast("Разделено на "+p.parts.length+" имота. Натисни „Приложи“.",3500)}
   function merge(){
     var idx=[];chk.forEach(function(c,i){if(c)idx.push(i)});if(idx.length<2||typeof polygonClipping==="undefined")return;
     function q(v){return Math.round(v*1e7)/1e7}
     var res;try{res=polygonClipping.union.apply(null,idx.map(function(i){var r=polys[i].map(function(c){return[q(c[1]),q(c[0])]});r.push(r[0]);return[r]}))}catch(e){toast("Сливането не успя.");return}
+    if(res.length>1){/* съседни имоти с микро-процепи: разширяваме с 0,6 m, обединяваме и свиваме обратно */
+      try{var la0=polys[idx[0]][0][0],lo0=polys[idx[0]][0][1],mLa=111320,mLo=111320*Math.cos(la0*PI/180),D=0.6;
+        var ex=idx.map(function(i){var xy=polys[i].map(function(c){return{x:(c[1]-lo0)*mLo,y:(c[0]-la0)*mLa}}),o2=offsetAny(xy,-D)||xy;var r=o2.map(function(p){return[p.x,p.y]});r.push(r[0]);return[r]});
+        var u=polygonClipping.union.apply(null,ex);
+        if(u.length<res.length){res=u.map(function(pg){return pg.map(function(ring){var xy=ring.slice(0,-1).map(function(c){return{x:c[0],y:c[1]}}),sh=offsetAny(xy,D)||xy;
+          var rr=sh.map(function(p){return[lo0+p.x/mLo,la0+p.y/mLa]});rr.push(rr[0]);return rr})})}}catch(e2){}}
     var first=polys[idx[0]],out=[];
     idx.forEach(function(i){if(polys[i].from!=null)touched[polys[i].from]=1});
     res.forEach(function(pg){var holes=[],outer=null;pg.forEach(function(ring,k){var r=ring.slice(0,-1).map(function(c){return[c[1],c[0]]});if(r.length<3)return;if(k===0)outer=r;else if(areaLL(r)>=5)holes.push(r)});
-      if(outer){outer.nm=idx.map(function(i){return polys[i].nm}).join(" + ").slice(0,80);outer.grp=first.grp;outer.from=first.from;outer.holes=[].concat.apply(holes,idx.map(function(i){return polys[i].holes||[]}));outer.dirty=true;out.push(outer)}});
+      if(outer){var parts=[];idx.forEach(function(i){var pp=polys[i];if(pp.parts)parts=parts.concat(pp.parts);else parts.push({pts:pp.map(function(c){return[c[0],c[1]]}),nm:pp.nm,info:pp.info||null})});
+        outer.nm=parts.length+" имота: "+parts.map(function(x){return x.nm}).join(", ").slice(0,120);outer.parts=parts;outer.grp=first.grp;outer.from=first.from;outer.holes=[].concat.apply(holes,idx.map(function(i){return polys[i].holes||[]}));outer.dirty=true;out.push(outer)}});
     var v0=V[idx[0]],np=[],nv=[],nc=[];
     polys.forEach(function(p,i){if(i===idx[0]){out.forEach(function(r){np.push(r);nv.push(v0);nc.push(false)})}else if(idx.indexOf(i)<0){np.push(p);nv.push(V[i]);nc.push(false)}});
     polys=np;V=nv;chk=nc;act=idx[0];
     drawMap(false);render();
-    toast(idx.length+" площи → "+out.length+(out.length>1?" (не се допират)":""),3500);
+    toast(out.length>1?idx.length+" площи → "+out.length+" (не се допират)":"Слети в 1 площ. Натисни „Приложи“, за да се запази.",4000);
   }
   function close(){if(impPrev){map.removeLayer(impPrev);impPrev=null}window.impReas=false;
     if(reas){BODY.innerHTML="";window.reasClose=null;if(S.tab==="site")setTimeout(function(){if(S.tab==="site"&&!window.impReas)subReassign(true)},30);return}
@@ -4570,7 +4582,7 @@ function impAssign(polys,src,reas,nofit){
       else{if(!byNew[v]){var t=JSON.parse(JSON.stringify(S.subs[cur].state));t.plots=[];t.plotInfo=[];t.zones=[];t.facets=[];t.tpPos=[];t.tpExtra=[];t.gatePos=[];t.poi=null;t.roads=Object.assign({},t.roads,{manual:{},rot:{},del:{}});
         var nm=nmMode==="g"?(reas?p.nm:(p.grp||p.nm)):"Подобект "+(S.subs.length+1);
         S.subs.push({name:String(nm).slice(0,60),state:t});byNew[v]=t;nNew++}st=byNew[v]}
-      var q=p.map(function(z){return[z[0],z[1]]});st.plots=st.plots||[];st.plotInfo=st.plotInfo||[];st.plots.push(q);st.plotInfo.push(p.dirty?{id:p.nm,a:areaLL(q),imp:true}:(p.info||{id:p.nm,a:areaLL(q),imp:true}));tot++;
+      var q=p.map(function(z){return[z[0],z[1]]});st.plots=st.plots||[];st.plotInfo=st.plotInfo||[];st.plots.push(q);st.plotInfo.push(p.dirty&&p.info&&!p.parts?p.info:p.dirty?(p.parts?{id:p.parts.length+" имота",a:areaLL(q),imp:true,merged:p.parts.map(function(x){return x.nm}),parts:p.parts}:{id:p.nm,a:areaLL(q),imp:true}):(p.info||{id:p.nm,a:areaLL(q),imp:true}));tot++;
       if(p.holes&&p.holes.length){st.zones=st.zones||[];p.holes.forEach(function(h){st.zones.push(h.map(function(z){return[z[0],z[1]]}))})}
       if(v[0]==="s"&&+v.slice(1)!==cur)delete S.subs[+v.slice(1)].res;
     });
@@ -6609,6 +6621,12 @@ $("btnTpAdd").onclick=function(){
 };
 
 /* ---------- пътища и трафопостове ---------- */
+/* отместване навътре (d>0) или навън (d<0), без проверка за размер */
+function offsetAny(pts,d){var n=pts.length,A=0,i,L2=[],out=[];for(i=0;i<n;i++){var p=pts[i],q=pts[(i+1)%n];A+=p.x*q.y-q.x*p.y}if(!A)return null;var sg=A>0?1:-1;
+  for(i=0;i<n;i++){var p1=pts[i],q1=pts[(i+1)%n],dx=q1.x-p1.x,dy=q1.y-p1.y,l=Math.hypot(dx,dy);if(!l)continue;L2.push({x:p1.x-dy/l*sg*d,y:p1.y+dx/l*sg*d,dx:dx/l,dy:dy/l})}
+  var m=L2.length;for(i=0;i<m;i++){var a=L2[(i-1+m)%m],b=L2[i],cr=a.dx*b.dy-a.dy*b.dx;if(Math.abs(cr)<1e-6){out.push({x:b.x,y:b.y});continue}var t=((b.x-a.x)*b.dy-(b.y-a.y)*b.dx)/cr;
+    if(Math.abs(t)>50*Math.abs(d)+1e3){out.push({x:b.x,y:b.y});continue}out.push({x:a.x+a.dx*t,y:a.y+a.dy*t})}return out.length>=3?out:null}
+function polyArea(pts){var A=0;for(var i=0;i<pts.length;i++){var p=pts[i],q=pts[(i+1)%pts.length];A+=p.x*q.y-q.x*p.y}return A/2}
 function offsetPoly(pts,d){
   var n=pts.length,A=0,i;
   for(i=0;i<n;i++){var p=pts[i],q=pts[(i+1)%n];A+=p.x*q.y-q.x*p.y}
