@@ -40,9 +40,9 @@ tr:hover td{background:rgba(39,230,255,.06)}
 [hidden]{display:none!important}
 .sug{font-style:italic;color:#7c8aa0!important}
 </style>
-<script>/* Ключ за запис на сървъра: добавя X-PV-Key към записите и триенията в /api/lib и /api/proj, при 401 пита за ключа и опитва отново */
+<script>/* Ключ за запис на сървъра: добавя X-PV-Key към записите и триенията в /api/lib, /api/proj и /api/prefs, при 401 пита за ключа и опитва отново */
 (function(){var KK="pvplaner.key",F=window.fetch.bind(window);
-  function isW(u,o){var m=((o&&o.method)||"GET").toUpperCase();return m!=="GET"&&m!=="HEAD"&&/pv-planer\.netlify\.app\/api\/(lib|proj)/.test(String(u&&u.url||u))}
+  function isW(u,o){var m=((o&&o.method)||"GET").toUpperCase();return m!=="GET"&&m!=="HEAD"&&/pv-planer\.netlify\.app\/api\/(lib|proj|prefs)/.test(String(u&&u.url||u))}
   function withKey(o,k){var h=new Headers((o&&o.headers)||{});h.set("X-PV-Key",k);return Object.assign({},o,{headers:h})}
   window.fetch=function(u,o){
     if(!isW(u,o))return F(u,o);
@@ -55,6 +55,7 @@ tr:hover td{background:rgba(39,230,255,.06)}
     });
   };
 })();</script>
+<script src="sync.js"></script>
 <script>try{var _u=JSON.parse(localStorage.getItem("pvplaner.v2")||"{}").ui;if(_u&&_u.theme==="light")document.documentElement.className="light"}catch(e){}</script>
 </head>
 <body>
@@ -152,6 +153,7 @@ var FC=[["man","Производител","t"],["model","Модел","t"],["kw",
 var FO=[["man","Производител","t"],["model","Модел","t"],["kw","Мощност AC (kW)"],["pmax","Макс. AC (kW)"],["pdc","Номинална DC (kW)"],["vmin","MPPT мин. (V)"],["vmax","MPPT макс. (V)"],["vdcmax","Макс. DC напрежение (V)"],["imppt","Макс. ток на MPPT (A)"],["nmppt","Брой MPPT"],["imax","Макс. DC ток общо (A)"],["eff","Макс. КПД (%)"],["vac","AC напрежение (V)"]];
 FORMS={pan:FP,ond:FO,tbl:FT,tr:FR,bat:FB,pcs:FC};
 var TB={pan:"tPan",ond:"tOnd",tbl:"tTbl",tr:"tTr",bat:"tBat",pcs:"tPcs"};
+window.addEventListener("pvprefs",function(e){if(e.detail.indexOf("pvplaner.defaults")>=0)render()});
 function setType(t){TYPE=t;if(WZ&&WZ.indexOf(t)>=0){WI=WZ.indexOf(t);wizUI()}Object.keys(TB).forEach(function(k){$(TB[k]).classList.toggle("on",k===t)});history.replaceState(null,"","#"+t);$("pvsCard").hidden=t!=="pan"&&t!=="ond";$("manual").hidden=true;$("man").value="";render()}
 Object.keys(TB).forEach(function(k){$(TB[k]).onclick=function(){setType(k)}});
 $("man").onchange=render;
@@ -194,7 +196,7 @@ function render(){
     L.forEach(function(x,i){h+="<tr>"+b1(i)+"<td>"+esc(x.man)+"</td><td>"+esc(x.model)+"</td><td>"+nf(x.kva)+"</td><td>"+nf(x.hv,1)+"/"+nf(x.lv,2)+"</td><td>"+nf(x.p0,2)+"</td><td>"+nf(x.pk,1)+"</td><td>"+nf(x.uk,1)+" %</td><td>"+nf(x.w,1)+" × "+nf(x.l,1)+"</td><td class=src>"+esc(x.src)+"</td>"+btn(i)+"</tr>"});
   }
   $("tbl").innerHTML=h;
-  $("tnote").textContent=L.length?"„Избери“ слага записа в отворения проект. ★ – по подразбиране при нов проект (пази се в този браузър).":"Няма записи"+(q||mf?" по това търсене":"")+".";
+  $("tnote").textContent=L.length?"„Избери“ слага записа в отворения проект. ★ – по подразбиране при нов проект (важи на всички устройства).":"Няма записи"+(q||mf?" по това търсене":"")+".";
   Array.prototype.forEach.call($("tbl").querySelectorAll("button[data-s]"),function(b){b.onclick=function(){var x=VIEW[+b.getAttribute("data-s")],D={};try{D=JSON.parse(localStorage.getItem("pvplaner.defaults")||"{}")||{}}catch(_){}
     if(D[TYPE]&&mkey(D[TYPE])===mkey(x)){delete D[TYPE];toast("Махнато е по подразбиране")}else{var o=Object.assign({},x);if(TYPE==="tr")trFix(o);D[TYPE]=o;toast("★ По подразбиране за нов проект")}
     try{localStorage.setItem("pvplaner.defaults",JSON.stringify(D))}catch(_){}render()}});
