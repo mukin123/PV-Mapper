@@ -1186,6 +1186,11 @@ html.sidehid #mapwrap .leaflet-top.leaflet-left{margin-left:0}
   #toolbar:has(#searchbox:not(.col)){flex-wrap:wrap;overflow:visible;pointer-events:none}
   #toolbar:has(#searchbox:not(.col)) #searchbox{flex:1 1 100%;max-width:none}
 }
+@media (max-width:600px){
+  /* телефон: полетата една под друга, за да не се режат етикети и падащи менюта */
+  #side .grid2{grid-template-columns:1fr;gap:8px}#side .grid2>*{grid-column:auto!important}
+  #side input[type=checkbox],#side input[type=radio]{width:22px;height:22px;min-height:0;flex:none}
+}
 </style>
 </head>
 <body>
