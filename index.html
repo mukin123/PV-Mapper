@@ -4540,6 +4540,8 @@ function impAssign(polys,src,reas,nofit){
     var idx=[];chk.forEach(function(c,i){if(c)idx.push(i)});if(idx.length<2||typeof polygonClipping==="undefined")return;
     function q(v){return Math.round(v*1e7)/1e7}
     var res;try{res=polygonClipping.union.apply(null,idx.map(function(i){var r=polys[i].map(function(c){return[q(c[1]),q(c[0])]});r.push(r[0]);return[r]}))}catch(e){toast("Сливането не успя.");return}
+    try{var allP=[];idx.forEach(function(i){var pp=polys[i];if(pp.parts)allP=allP.concat(pp.parts.map(function(x){return x.pts}));else allP.push(pp.map(function(c){return[c[0],c[1]]}))});
+      var mm=mergeRingsLL(allP);if(mm&&mm.length<=res.length)res=mm.map(function(r){var rr=r.map(function(c){return[c[1],c[0]]});rr.push(rr[0]);return[rr]})}catch(_){}
     if(res.length>1){/* съседни имоти с микро-процепи: разширяваме с 0,6 m, обединяваме и свиваме обратно */
       try{var la0=polys[idx[0]][0][0],lo0=polys[idx[0]][0][1],mLa=111320,mLo=111320*Math.cos(la0*PI/180),D=0.6;
         var ex=idx.map(function(i){var xy=polys[i].map(function(c){return{x:(c[1]-lo0)*mLo,y:(c[0]-la0)*mLa}}),o2=offsetAny(xy,-D)||xy;var r=o2.map(function(p){return[p.x,p.y]});r.push(r[0]);return[r]});
@@ -5601,11 +5603,11 @@ function setPanel2(){var o=$("lossv"),A=appSet(),MN=[["fixed","Фиксиран�
   '</div><p class="note">Прилага се при смяна на типа монтаж (избор на конструкция) и при нов проект. Ръчно зададеното DC/AC в „4 Ел. част“ остава, докато не смениш монтажа.</p>'+
   '<h2 style="margin-top:14px">Подстанция</h2><div class="grid2"><label>Собствена подстанция СН/ВН над (MW AC за целия проект)<input type="number" step="1" min="0" id="setSsMin" value="'+A.ssMin+'"></label></div><p class="note">Под прага централата се присъединява на СН без собствена ПС, над него – с ПС. Важи, докато не включиш или изключиш подстанцията на ръка в проекта.</p>'+
   '<h2 style="margin-top:14px">Имоти</h2><label class="chk"><input type="checkbox" id="setAutoM"'+(A.autoMerge?" checked":"")+'> Сливай автоматично съседните имоти при добавяне от кадастъра</label><p class="note">Слетите имоти се виждат като една площ с описание от кои имоти е съставена и могат да се разделят обратно от „Площи и зони“.</p>'+
-  '<div class="row" style="margin-top:8px"><button type="button" class="primary" id="setSave">Запази</button><button type="button" id="setNow">Запази и приложи към текущия подобект</button><button type="button" id="setRst">Върни стандартните</button></div></div>'+
+  '<div class="row" style="margin-top:8px"><button type="button" class="primary" id="setSave">Запази</button><button type="button" id="setNow">Запази и приложи към текущия подобект (DC/AC, сливане на имоти)</button><button type="button" id="setRst">Върни стандартните</button></div></div>'+
   '<p class="note">Оборудването по подразбиране (панел, конструкция, инвертор, ТП, батерия, PCS) се задава със ☆ в библиотеката.</p>';
   function read(){var r={};Array.prototype.forEach.call(document.querySelectorAll("#lossBody [data-r]"),function(e){var v=parseFloat(e.value);if(v>0)r[e.dataset.r]=v});var a=appSet();a.ratio=Object.assign(a.ratio,r);var sm=parseFloat($("setSsMin").value);if(sm>=0)a.ssMin=sm;a.autoMerge=!!$("setAutoM").checked;localStorage.setItem("pvplaner.settings",JSON.stringify(a))}
   $("setSave").onclick=function(){read();toast("Настройките са запазени.");o.hidden=true;try{ssAuto()}catch(_){}};
-  $("setNow").onclick=function(){read();applyRatioDef();save();schedule(true);toast("DC/AC "+nf(S.elec.ratio,2)+" е приложено.");o.hidden=true};
+  $("setNow").onclick=function(){read();if(appSet().autoMerge&&S.plots.length>1){if(autoMergeNew(0)){angCache={};renderPoly();renderShapeList()}}applyRatioDef();save();schedule(true);toast("DC/AC "+nf(S.elec.ratio,2)+" е приложено.");o.hidden=true};
   $("setRst").onclick=function(){localStorage.removeItem("pvplaner.settings");setPanel2()};
 }
 function onMode(){
@@ -8663,25 +8665,45 @@ $("btnParcelId").onclick=function(){
     $("parcelId").value="";
   }).catch(function(){toast("Кадастърът не отговаря. Провери интернета и опитай пак.",5000)});
 };
+/* сливане на съседни имоти: първо „залепяме“ върховете към границите на съседите (до 1 m), после точно обединение;
+   ако пак останат отделни – затваряне с ±0,6 m. Връща масив от външни контури [[lat,lng],…]. */
+function mergeRingsLL(rings,tol){
+  tol=tol||1.0;if(!rings.length)return[];
+  var la0=rings[0][0][0],lo0=rings[0][0][1],mLa=111320,mLo=111320*Math.cos(la0*PI/180);
+  var X=rings.map(function(r){return r.map(function(c){return{x:(c[1]-lo0)*mLo,y:(c[0]-la0)*mLa}})});
+  function near(p,a,b){var dx=b.x-a.x,dy=b.y-a.y,l2=dx*dx+dy*dy,t=l2?((p.x-a.x)*dx+(p.y-a.y)*dy)/l2:0;t=Math.max(0,Math.min(1,t));return{x:a.x+t*dx,y:a.y+t*dy}}
+  for(var pass=0;pass<2;pass++)X.forEach(function(A,ia){A.forEach(function(p,k){var best=null,bd=tol;
+    X.forEach(function(B,ib){if(ib===ia)return;for(var m=0;m<B.length;m++){var v=B[m];var d0=Math.hypot(v.x-p.x,v.y-p.y);if(d0<bd){bd=d0;best={x:v.x,y:v.y}}}});
+    if(!best)X.forEach(function(B,ib){if(ib===ia)return;for(var m=0;m<B.length;m++){var q=near(p,B[m],B[(m+1)%B.length]),d=Math.hypot(q.x-p.x,q.y-p.y);if(d<bd){bd=d;best=q}}});
+    if(best)A[k]={x:best.x,y:best.y}})});
+  function toPC(A){var r=A.map(function(q){return[Math.round(q.x*1000)/1000,Math.round(q.y*1000)/1000]});r.push(r[0]);return[[r]]}
+  var u=null;try{u=polygonClipping.union.apply(null,X.map(toPC))}catch(_){u=null}
+  if(!u||u.length>1){try{var D=0.6,G=X.map(function(A){var o=offsetAny(A,-D)||A;return toPC(o)}),u2=polygonClipping.union.apply(null,G);
+      if(!u||u2.length<u.length)u=u2.map(function(pg){var xy=pg[0].slice(0,-1).map(function(c){return{x:c[0],y:c[1]}}),sh=offsetAny(xy,D)||xy,r=sh.map(function(q){return[q.x,q.y]});r.push(r[0]);return[r]})}catch(_){}}
+  if(!u)return null;
+  return u.map(function(pg){return pg[0].slice(0,-1).map(function(c){return[la0+c[1]/mLa,lo0+c[0]/mLo]})});
+}
 /* автоматично сливане на току-що добавените имоти със съседните им (настройка в ⚙) */
 function autoMergeNew(start){
-  if(typeof polygonClipping==="undefined"||S.plots.length<2)return;
-  var la0=S.plots[0][0][0],lo0=S.plots[0][0][1],mLa=111320,mLo=111320*Math.cos(la0*PI/180),D=0.6,n=S.plots.length;
+  if(typeof polygonClipping==="undefined"||S.plots.length<2)return 0;
+  var n=S.plots.length;
+  function partsOf(i){var inf=S.plotInfo[i];if(inf&&inf.parts&&inf.parts.length)return inf.parts;return[{pts:S.plots[i].map(function(c){return[c[0],c[1]]}),nm:inf&&inf.id?(inf.imp?inf.id:"Имот "+inf.id):"Площ "+(i+1),info:inf||null}]}
   var ok=S.plots.map(function(_,i){var inf=S.plotInfo[i];return!!(inf&&(inf.id||inf.parts))});
-  var G=S.plots.map(function(p,i){if(!ok[i])return null;var xy=p.map(function(c){return{x:(c[1]-lo0)*mLo,y:(c[0]-la0)*mLa}}),o=offsetAny(xy,-D)||xy,r=o.map(function(q){return[q.x,q.y]});r.push(r[0]);return[[r]]});
+  var bb=S.plots.map(function(p){var b={a:1e9,b:-1e9,c:1e9,d:-1e9};p.forEach(function(c){b.a=Math.min(b.a,c[0]);b.b=Math.max(b.b,c[0]);b.c=Math.min(b.c,c[1]);b.d=Math.max(b.d,c[1])});return b});
+  var e=0.00003;function bbx(i,j){return!(bb[i].b+e<bb[j].a||bb[j].b+e<bb[i].a||bb[i].d+e<bb[j].c||bb[j].d+e<bb[i].c)}
   var par=S.plots.map(function(_,i){return i});function f(i){while(par[i]!==i)i=par[i]=par[par[i]];return i}
-  for(var i=start;i<n;i++){if(!G[i])continue;for(var j=0;j<n;j++){if(j===i||!G[j]||f(i)===f(j))continue;try{if(polygonClipping.intersection(G[i],G[j]).length)par[f(i)]=f(j)}catch(_){}}}
+  for(var i=Math.max(0,start);i<n;i++){if(!ok[i])continue;for(var j=0;j<n;j++){if(j===i||!ok[j]||f(i)===f(j)||!bbx(i,j))continue;
+    var m=mergeRingsLL([S.plots[i],S.plots[j]]);if(m&&m.length===1)par[f(i)]=f(j)}}
   var cl={};for(i=0;i<n;i++){var r0=f(i);(cl[r0]=cl[r0]||[]).push(i)}
   var drop={},addP=[],addI=[],nm=0;
   Object.keys(cl).forEach(function(k){var L2=cl[k];if(L2.length<2||!L2.some(function(x){return x>=start}))return;
-    var u;try{u=polygonClipping.union.apply(null,L2.map(function(x){return G[x]}))}catch(_){return}
-    var best=null;u.forEach(function(pg){var xy=pg[0].slice(0,-1).map(function(c){return{x:c[0],y:c[1]}}),sh=offsetAny(xy,D)||xy,a=Math.abs(polyArea(sh));if(!best||a>best.a)best={a:a,r:sh.map(function(q){return[la0+q.y/mLa,lo0+q.x/mLo]})}});
-    if(!best||u.length>1)return;
-    var parts=[];L2.forEach(function(x){var inf=S.plotInfo[x];if(inf&&inf.parts)parts=parts.concat(inf.parts);else parts.push({pts:S.plots[x].map(function(c){return[c[0],c[1]]}),nm:inf&&inf.id?(inf.imp?inf.id:"Имот "+inf.id):"Площ",info:inf})});
-    L2.forEach(function(x){drop[x]=1});addP.push(best.r);addI.push({id:parts.length+" имота",a:areaLL(best.r),merged:parts.map(function(x){return x.nm}),parts:parts});nm++});
-  if(!nm)return;
+    var parts=[];L2.forEach(function(x){parts=parts.concat(partsOf(x))});
+    var m=mergeRingsLL(parts.map(function(pt){return pt.pts}));if(!m||m.length!==1)return;
+    L2.forEach(function(x){drop[x]=1});addP.push(m[0]);addI.push({id:parts.length+" имота",a:areaLL(m[0]),merged:parts.map(function(x){return x.nm}),parts:parts});nm++});
+  if(!nm)return 0;
   var P=[],I=[];S.plots.forEach(function(p,i){if(!drop[i]){P.push(p);I.push(S.plotInfo[i])}});S.plots=P.concat(addP);S.plotInfo=I.concat(addI);
-  toast("Съседните имоти са слети автоматично ("+nm+" площ"+(nm>1?"и":"")+"). Можеш да ги разделиш от „Площи и зони“.",4500);
+  toast("Съседните имоти са слети ("+nm+" площ"+(nm>1?"и":"")+"). Можеш да ги разделиш от „Площи и зони“.",4500);
+  return nm;
 }
 function mergePlots(){
   if(typeof polygonClipping==="undefined"||S.plots.length<2)return;
