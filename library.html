@@ -40,6 +40,21 @@ tr:hover td{background:rgba(39,230,255,.06)}
 [hidden]{display:none!important}
 .sug{font-style:italic;color:#7c8aa0!important}
 </style>
+<script>/* Ключ за запис на сървъра: добавя X-PV-Key към записите и триенията в /api/lib и /api/proj, при 401 пита за ключа и опитва отново */
+(function(){var KK="pvplaner.key",F=window.fetch.bind(window);
+  function isW(u,o){var m=((o&&o.method)||"GET").toUpperCase();return m!=="GET"&&m!=="HEAD"&&/pv-planer\.netlify\.app\/api\/(lib|proj)/.test(String(u&&u.url||u))}
+  function withKey(o,k){var h=new Headers((o&&o.headers)||{});h.set("X-PV-Key",k);return Object.assign({},o,{headers:h})}
+  window.fetch=function(u,o){
+    if(!isW(u,o))return F(u,o);
+    var k="";try{k=localStorage.getItem(KK)||""}catch(e){}
+    return F(u,withKey(o,k)).then(function(r){
+      if(r.status!==401)return r;
+      var n=prompt(k?"Ключът за запис не е верен. Въведи ключа:":"Записът на сървъра изисква ключ. Въведи ключа:");
+      if(!n)return r;n=n.trim();try{localStorage.setItem(KK,n)}catch(e){}
+      return F(u,withKey(o,n));
+    });
+  };
+})();</script>
 <script>try{var _u=JSON.parse(localStorage.getItem("pvplaner.v2")||"{}").ui;if(_u&&_u.theme==="light")document.documentElement.className="light"}catch(e){}</script>
 </head>
 <body>

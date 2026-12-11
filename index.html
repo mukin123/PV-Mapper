@@ -12,6 +12,21 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>PV Планер</title>
+<script>/* Ключ за запис на сървъра: добавя X-PV-Key към записите и триенията в /api/lib и /api/proj, при 401 пита за ключа и опитва отново */
+(function(){var KK="pvplaner.key",F=window.fetch.bind(window);
+  function isW(u,o){var m=((o&&o.method)||"GET").toUpperCase();return m!=="GET"&&m!=="HEAD"&&/pv-planer\.netlify\.app\/api\/(lib|proj)/.test(String(u&&u.url||u))}
+  function withKey(o,k){var h=new Headers((o&&o.headers)||{});h.set("X-PV-Key",k);return Object.assign({},o,{headers:h})}
+  window.fetch=function(u,o){
+    if(!isW(u,o))return F(u,o);
+    var k="";try{k=localStorage.getItem(KK)||""}catch(e){}
+    return F(u,withKey(o,k)).then(function(r){
+      if(r.status!==401)return r;
+      var n=prompt(k?"Ключът за запис не е верен. Въведи ключа:":"Записът на сървъра изисква ключ. Въведи ключа:");
+      if(!n)return r;n=n.trim();try{localStorage.setItem(KK,n)}catch(e){}
+      return F(u,withKey(o,n));
+    });
+  };
+})();</script>
 <script>if(/netlify\.app$/.test(location.hostname))document.documentElement.className+=" nlb";try{var _u=JSON.parse(localStorage.getItem("pvplaner.v2")||"{}").ui;if(_u&&_u.theme==="light")document.documentElement.className+=" light"}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&display=swap">
@@ -7544,7 +7559,7 @@ $("pDel").onclick=function(){
   if(v.slice(0,2)==="l:"){var P=loadProjects(),n=v.slice(2);if(!P[n]||!confirm("Да изтрия ли „"+n+"“ от браузъра?"))return;delete P[n];localStorage.setItem(PKEY,JSON.stringify(P));renderProjList();return}
   var m=SRVP.filter(function(x){return x.id===v.slice(2)})[0];
   if(!m||!confirm("Да изтрия ли „"+m.name+"“ от сървъра? Проектите там са общи и ще изчезне за всички."))return;
-  fetch(API_P+"?id="+encodeURIComponent(m.id),{method:"DELETE"}).then(function(){toast("Изтрит.");loadSrvProjects()}).catch(function(){toast("Сървърът не отговаря.")});
+  fetch(API_P+"?id="+encodeURIComponent(m.id),{method:"DELETE"}).then(function(r){if(!r.ok)return r.json().catch(function(){return{}}).then(function(j){toast("Не е изтрит: "+(j.error||r.status),5000)});toast("Изтрит.");loadSrvProjects()}).catch(function(){toast("Сървърът не отговаря.")});
 };
 function download(blob,name){
   var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;
