@@ -1111,7 +1111,8 @@ table.rt td:first-child{width:38%;color:#445}
 #side.full{left:10px;right:calc(var(--dw) + 20px);width:auto}
 html.dockoff #side.full{right:10px}
 #side.hide{transform:translateX(calc(-100% - 24px))}
-#btnShow{top:var(--top2)!important;left:10px;right:auto!important}
+@media (min-width:861px){#btnShow{top:var(--top2)!important;left:10px;right:auto!important}}
+@media (max-width:860px){#btnShow{top:auto!important;left:auto!important;right:10px!important;height:auto!important;width:auto!important}}
 #dock{position:absolute;z-index:1200;top:var(--top2);right:10px;bottom:10px;width:var(--dw);overflow:auto;display:flex;flex-direction:column;gap:10px;padding:10px;
   background:var(--panel);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:16px;box-shadow:0 10px 40px rgba(0,0,0,.6);scrollbar-width:thin}
 #dock .card{padding:10px}#dock .tiles{grid-template-columns:1fr 1fr}
