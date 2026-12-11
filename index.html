@@ -5600,9 +5600,10 @@ function setPanel2(){var o=$("lossv"),A=appSet(),MN=[["fixed","Фиксиран�
   $("lossBody").innerHTML='<div class="card"><h2>DC/AC съотношение по тип монтаж</h2><div class="grid2">'+MN.map(function(m){return'<label>'+m[1]+'<input type="number" step="0.01" min="0.8" max="2.5" data-r="'+m[0]+'" value="'+A.ratio[m[0]]+'"></label>'}).join("")+
   '</div><p class="note">Прилага се при смяна на типа монтаж (избор на конструкция) и при нов проект. Ръчно зададеното DC/AC в „4 Ел. част“ остава, докато не смениш монтажа.</p>'+
   '<h2 style="margin-top:14px">Подстанция</h2><div class="grid2"><label>Собствена подстанция СН/ВН над (MW AC за целия проект)<input type="number" step="1" min="0" id="setSsMin" value="'+A.ssMin+'"></label></div><p class="note">Под прага централата се присъединява на СН без собствена ПС, над него – с ПС. Важи, докато не включиш или изключиш подстанцията на ръка в проекта.</p>'+
+  '<h2 style="margin-top:14px">Имоти</h2><label class="chk"><input type="checkbox" id="setAutoM"'+(A.autoMerge?" checked":"")+'> Сливай автоматично съседните имоти при добавяне от кадастъра</label><p class="note">Слетите имоти се виждат като една площ с описание от кои имоти е съставена и могат да се разделят обратно от „Площи и зони“.</p>'+
   '<div class="row" style="margin-top:8px"><button type="button" class="primary" id="setSave">Запази</button><button type="button" id="setNow">Запази и приложи към текущия подобект</button><button type="button" id="setRst">Върни стандартните</button></div></div>'+
   '<p class="note">Оборудването по подразбиране (панел, конструкция, инвертор, ТП, батерия, PCS) се задава със ☆ в библиотеката.</p>';
-  function read(){var r={};Array.prototype.forEach.call(document.querySelectorAll("#lossBody [data-r]"),function(e){var v=parseFloat(e.value);if(v>0)r[e.dataset.r]=v});var a=appSet();a.ratio=Object.assign(a.ratio,r);var sm=parseFloat($("setSsMin").value);if(sm>=0)a.ssMin=sm;localStorage.setItem("pvplaner.settings",JSON.stringify(a))}
+  function read(){var r={};Array.prototype.forEach.call(document.querySelectorAll("#lossBody [data-r]"),function(e){var v=parseFloat(e.value);if(v>0)r[e.dataset.r]=v});var a=appSet();a.ratio=Object.assign(a.ratio,r);var sm=parseFloat($("setSsMin").value);if(sm>=0)a.ssMin=sm;a.autoMerge=!!$("setAutoM").checked;localStorage.setItem("pvplaner.settings",JSON.stringify(a))}
   $("setSave").onclick=function(){read();toast("Настройките са запазени.");o.hidden=true;try{ssAuto()}catch(_){}};
   $("setNow").onclick=function(){read();applyRatioDef();save();schedule(true);toast("DC/AC "+nf(S.elec.ratio,2)+" е приложено.");o.hidden=true};
   $("setRst").onclick=function(){localStorage.removeItem("pvplaner.settings");setPanel2()};
@@ -8597,6 +8598,7 @@ function addFeatures(fs){
     featRings(f).forEach(function(r){S.plots.push(r);S.plotInfo.push({id:id,a:f.properties.areavalue})});
     added++;
   });
+  if(added&&appSet().autoMerge)try{autoMergeNew(S.plots.length-added)}catch(e){}
   if(added||removed){angCache={};renderPoly();renderShapeList();save();calc(true)}
   return{added:added,removed:removed};
 }
@@ -8661,6 +8663,26 @@ $("btnParcelId").onclick=function(){
     $("parcelId").value="";
   }).catch(function(){toast("Кадастърът не отговаря. Провери интернета и опитай пак.",5000)});
 };
+/* автоматично сливане на току-що добавените имоти със съседните им (настройка в ⚙) */
+function autoMergeNew(start){
+  if(typeof polygonClipping==="undefined"||S.plots.length<2)return;
+  var la0=S.plots[0][0][0],lo0=S.plots[0][0][1],mLa=111320,mLo=111320*Math.cos(la0*PI/180),D=0.6,n=S.plots.length;
+  var ok=S.plots.map(function(_,i){var inf=S.plotInfo[i];return!!(inf&&(inf.id||inf.parts))});
+  var G=S.plots.map(function(p,i){if(!ok[i])return null;var xy=p.map(function(c){return{x:(c[1]-lo0)*mLo,y:(c[0]-la0)*mLa}}),o=offsetAny(xy,-D)||xy,r=o.map(function(q){return[q.x,q.y]});r.push(r[0]);return[[r]]});
+  var par=S.plots.map(function(_,i){return i});function f(i){while(par[i]!==i)i=par[i]=par[par[i]];return i}
+  for(var i=start;i<n;i++){if(!G[i])continue;for(var j=0;j<n;j++){if(j===i||!G[j]||f(i)===f(j))continue;try{if(polygonClipping.intersection(G[i],G[j]).length)par[f(i)]=f(j)}catch(_){}}}
+  var cl={};for(i=0;i<n;i++){var r0=f(i);(cl[r0]=cl[r0]||[]).push(i)}
+  var drop={},addP=[],addI=[],nm=0;
+  Object.keys(cl).forEach(function(k){var L2=cl[k];if(L2.length<2||!L2.some(function(x){return x>=start}))return;
+    var u;try{u=polygonClipping.union.apply(null,L2.map(function(x){return G[x]}))}catch(_){return}
+    var best=null;u.forEach(function(pg){var xy=pg[0].slice(0,-1).map(function(c){return{x:c[0],y:c[1]}}),sh=offsetAny(xy,D)||xy,a=Math.abs(polyArea(sh));if(!best||a>best.a)best={a:a,r:sh.map(function(q){return[la0+q.y/mLa,lo0+q.x/mLo]})}});
+    if(!best||u.length>1)return;
+    var parts=[];L2.forEach(function(x){var inf=S.plotInfo[x];if(inf&&inf.parts)parts=parts.concat(inf.parts);else parts.push({pts:S.plots[x].map(function(c){return[c[0],c[1]]}),nm:inf&&inf.id?(inf.imp?inf.id:"Имот "+inf.id):"Площ",info:inf})});
+    L2.forEach(function(x){drop[x]=1});addP.push(best.r);addI.push({id:parts.length+" имота",a:areaLL(best.r),merged:parts.map(function(x){return x.nm}),parts:parts});nm++});
+  if(!nm)return;
+  var P=[],I=[];S.plots.forEach(function(p,i){if(!drop[i]){P.push(p);I.push(S.plotInfo[i])}});S.plots=P.concat(addP);S.plotInfo=I.concat(addI);
+  toast("Съседните имоти са слети автоматично ("+nm+" площ"+(nm>1?"и":"")+"). Можеш да ги разделиш от „Площи и зони“.",4500);
+}
 function mergePlots(){
   if(typeof polygonClipping==="undefined"||S.plots.length<2)return;
   function q(v){return Math.round(v*1e7)/1e7}
