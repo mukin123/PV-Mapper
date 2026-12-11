@@ -66,9 +66,9 @@ for (const mode of ['shift', 'arb']) {
     const out = await page.locator('#finOut').innerText();
     expect(out).not.toMatch(/NaN|undefined|Infinity/);
 
-    // CAPEX grows by 40 MWh x 300 EUR/kWh (default battery price) = 12 000 000 EUR
+    // CAPEX grows by 40 MWh x 150 EUR/kWh (default battery price) = 6 000 000 EUR
     expect(out).toMatch(/BESS 10 MW \/ 40 MWh/);
-    expect(Math.abs(bgNum(t['CAPEX']) - capex0 - 12e6)).toBeLessThan(capex0 * 0.03 + 1000);
+    expect(Math.abs(bgNum(t['CAPEX']) - capex0 - 6e6)).toBeLessThan(capex0 * 0.03 + 1000);
     // revenue = PV part + battery part; the PV part is the same as without the battery (per MWh of yield,
     // because the yield itself can still be refined by PVGIS between the two reads)
     const yld = await tileNum(page, 'sYield');
