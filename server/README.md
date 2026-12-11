@@ -19,8 +19,9 @@ Without that variable, all writes are refused. The app asks for the key the firs
 
 1. In Netlify, set `PV_WRITE_KEY` (Site configuration > Environment variables).
 2. From this folder: `npm install`, then `netlify deploy --prod` (site `pv-planer`).
-3. Data is stored in Netlify Blobs (`pvplaner-lib`, `pvplaner-proj`), so the old data must be loaded once:
-   `PV_WRITE_KEY=... node scripts/restore.mjs <backup-folder>`
+3. Data is stored in Netlify Blobs (`pvplaner-lib`, `pvplaner-proj`). To load the old data, put the backup as
+   `netlify/seed/seed.json` (`{"lib":{...},"proj":[...]}`, git-ignored) before deploying: an empty store fills itself
+   from it once. Or later: `PV_WRITE_KEY=... node scripts/restore.mjs <backup-folder>`
 
 ## Local test
 

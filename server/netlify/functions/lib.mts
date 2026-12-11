@@ -2,7 +2,7 @@
 // (same manufacturer + model), POST {type,del:true,item:{man,model}} deletes it.
 import { getStore } from "@netlify/blobs";
 import type { Config } from "@netlify/functions";
-import { checkKey, json, preflight } from "../shared/common.mts";
+import { checkKey, json, preflight, readSeed } from "../shared/common.mts";
 
 const TYPES = ["pan", "ond", "tr", "tbl", "loss", "fin", "bat", "pcs"];
 const KEY = "library";
@@ -13,7 +13,12 @@ const norm = (v: unknown) => String(v ?? "").trim().toLowerCase();
 const same = (a: Item, b: Item) => norm(a.man) === norm(b.man) && norm(a.model) === norm(b.model);
 
 async function load(store: ReturnType<typeof getStore>): Promise<Lib> {
-  const d = ((await store.get(KEY, { type: "json" })) as Lib | null) || {};
+  let d = (await store.get(KEY, { type: "json" })) as Lib | null;
+  if (d === null) {
+    // Empty store: fill it once from the backup seed, if the deploy has one.
+    d = (readSeed()?.lib as Lib) || {};
+    if (Object.keys(d).length) await store.setJSON(KEY, d);
+  }
   for (const t of TYPES) if (!Array.isArray(d[t])) d[t] = [];
   return d;
 }

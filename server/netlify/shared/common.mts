@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 // Shared helpers for the PV Planer server functions.
 export const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -31,5 +34,15 @@ export function checkKey(req: Request): Response | null {
   if (!want) return json({ error: "Записът на сървъра е изключен (няма зададен ключ)." }, 503);
   const got = req.headers.get("x-pv-key") || "";
   if (!safeEqual(got, want)) return json({ error: "Грешен или липсващ ключ за запис." }, 401);
+  return null;
+}
+
+/** One-time seed: netlify/seed/seed.json is added to the deploy only (never to git).
+ *  It holds {lib:{...}, proj:[{id,name,...,state}]} from the backup. */
+export function readSeed(): any | null {
+  const tries = [join(process.cwd(), "netlify/seed/seed.json"), "/var/task/netlify/seed/seed.json"];
+  for (const p of tries) {
+    try { return JSON.parse(readFileSync(p, "utf8")); } catch {}
+  }
   return null;
 }

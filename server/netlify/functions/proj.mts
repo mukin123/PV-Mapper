@@ -2,7 +2,7 @@
 // saves (same name = overwrite, keeps the id), DELETE ?id= removes one.
 import { getStore } from "@netlify/blobs";
 import type { Config } from "@netlify/functions";
-import { checkKey, json, preflight } from "../shared/common.mts";
+import { checkKey, json, preflight, readSeed } from "../shared/common.mts";
 
 type Meta = { id: string; name: string; t: number; sys: string; kwp: number | null; lat: number | null; lng: number | null };
 const INDEX = "index";
@@ -14,7 +14,20 @@ export default async (req: Request) => {
   if (req.method === "OPTIONS") return preflight();
   const store = getStore({ name: "pvplaner-proj", consistency: "strong" });
   const id = new URL(req.url).searchParams.get("id") || "";
-  const index = ((await store.get(INDEX, { type: "json" })) as Meta[] | null) || [];
+  let index = (await store.get(INDEX, { type: "json" })) as Meta[] | null;
+  if (index === null) {
+    // Empty store: fill it once from the backup seed, if the deploy has one.
+    index = [];
+    const seed = readSeed()?.proj;
+    if (Array.isArray(seed) && seed.length) {
+      for (const { state, ...meta } of seed) {
+        if (!validId(meta.id) || !state) continue;
+        await store.setJSON("p/" + meta.id, state);
+        index.push(meta as Meta);
+      }
+      await store.setJSON(INDEX, index);
+    }
+  }
 
   if (req.method === "GET") {
     if (!id) return json(index);

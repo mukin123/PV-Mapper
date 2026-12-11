@@ -3,6 +3,7 @@
   command = ""
 [functions]
   directory = "netlify/functions"
+  included_files = ["netlify/seed/*.json"]
 [[headers]]
   for = "/sw.js"
   [headers.values]
