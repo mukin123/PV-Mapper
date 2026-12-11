@@ -19,13 +19,11 @@ test('save to server, start a new project, open the saved one again', async ({ p
   await page.locator('#pwSave').click();
   await expect(page.locator('#toast')).toContainText('записан на сървъра');
 
-  await page.locator('#pwNew').click(); // the projects window is still open
-  await page.waitForLoadState('load');
+  await Promise.all([page.waitForEvent('load'), page.locator('#pwNew').click()]); // the projects window is still open
   await expect(page.locator('#sCount')).toHaveText('—');
 
   await page.locator('#tProj').click();
-  await page.locator('.pwrow[data-v^="s:"]', { hasText: 'Тест проект' }).click(); // the server copy
-  await page.waitForLoadState('load');
+  await Promise.all([page.waitForEvent('load'), page.locator('.pwrow[data-v^="s:"]', { hasText: 'Тест проект' }).click()]); // the server copy
   await waitForLayout(page);
   expect(await tileNum(page, 'sCount')).toBe(count);
   await expect(page.locator('#tProjName')).toHaveText('Тест проект');
@@ -45,8 +43,7 @@ test('save as JSON file and open it again', async ({ page }, info) => {
   await page.reload();
   await expect(page.locator('#sCount')).toHaveText('—');
 
-  await page.setInputFiles('#pFileIn', file);
-  await page.waitForLoadState('load');
+  await Promise.all([page.waitForEvent('load'), page.setInputFiles('#pFileIn', file)]);
   await waitForLayout(page);
   expect(await tileNum(page, 'sCount')).toBe(count);
 });
