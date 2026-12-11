@@ -5467,12 +5467,14 @@ function tpUnits(acKW){
 function tpTr(kva){var t=(S.elec.trMix||[]).filter(function(x){return+x.kva===+kva})[0]||(S.elec.tr&&+S.elec.tr.kva===+kva?S.elec.tr:null),d=trDefault(kva);return{kva:kva,p0:t&&+t.p0>0?+t.p0:d.p0,pk:t&&+t.pk>0?+t.pk:d.pk,model:t?t.model:"примерни стойности"}}
 function tpMixTxt(f){if(!f)return"";var u=f.tpUnits||[];if(!u.length)return nf(f.nTP)+" × "+nf(f.tpK)+" kVA";var c={};u.forEach(function(k){c[k]=(c[k]||0)+1});
   return Object.keys(c).sort(function(a,b){return b-a}).map(function(k){return nf(c[k])+" × "+nf(+k)+" kVA"}).join(" + ")}
+/* таван на AC спрямо DC за клипинга: при ръчен брой инвертори – реалното AC/DC, иначе целевото DC/AC */
+function clipFor(kwp){var n=Math.round(+S.elec.nInvMan),iv=curInv();if(n>0&&kwp>0&&iv&&iv.kw>0)return Math.min(2,n*iv.kw/kwp);return 1/Math.max(0.5,S.elec.ratio)}
 function refreshYield(){
   setTimeout(renderHorizon,0);setModel();
   var prm=S.prm,loss=dcLossParam(),corr=1+prm.corr/100,ov=parseFloat(prm.yover),clip=1/Math.max(0.5,S.elec.ratio);lossInfo();
   if(prm.mode==="roof"){
     if(!last||!last.roof)return;
-    var R=last,mon=[0,0,0,0,0,0,0,0,0,0,0,0],E=0;
+    var R=last,mon=[0,0,0,0,0,0,0,0,0,0,0,0],E=0;clip=clipFor(R.kwp);
     R.facets.forEach(function(p){
       if(!W.data){p.spec=null;p.monthly=null;return}
       var key=[W.key,"roof",p.az,p.tilt,loss,clip].join("|"),y=yMemo[key];
@@ -5499,6 +5501,7 @@ function refreshYield(){
   MODES.forEach(function(m){
     var p=plans[m];if(!p)return;
     if(!W.data){p.spec=null;p.monthly=null;return}
+    var clip=clipFor(p.kwp);
     var key=[W.key,m,p.angle.toFixed(2),p.tiltDeg,loss,clip].join("|");
     var y=yMemo[key];
     if(!y){y=yieldSpec(W.data,surfacesFor(p),loss,0.2,clip);yMemo[key]=y}
@@ -5536,7 +5539,7 @@ function refreshYield(){
     var pnB=curPanel();
     p.tree={ghi:y.ghi,poa:p.poa,sh:p.btLoss||0,iam:ir.gS>0?1-ir.gI/ir.gS:0,temp:ir.gI>0?1-ir.eT/ir.gI:0,bif:pnB.bif>0&&S.sys!=="roof"?(+S.loss.bifg||0)/100:0,terr:p.terrEff,clip:y.clipLoss||0,steps:lc.steps,spec:p.spec,pr:p.poa>0?p.spec/p.poa:0};
   });
-  var cur=plans[prm.mode];
+  var cur=plans[prm.mode];if(!cur)return;/* типът монтаж е сменен, а разполагането още не е преизчислено */
   renderTree(cur);setTimeout(renderPlots,0);setTimeout(subStore,0);
   setYieldTiles(cur.kwp,ov>0?ov:cur.spec,ov>0);
   setRad(W.data?cur.ghi:null,W.data?cur.poa:null,ov>0?ov:cur.spec);
@@ -7655,7 +7658,7 @@ delete S.newProj;
 if(S.tab==="site"&&S.prm.mode!=="roof")setTimeout(function(){if(S.tab==="site")subReassign()},900);
 dockSeg(S.ui.dock||(S.subs&&S.subs.length>1?"tot":"sub"));if(S.ui.dockOff&&innerWidth>860)document.documentElement.classList.add("dockoff");
 setTimeout(function(){setTab(S.tab||"site");topbarUI()},50);
-if(typeof DEFNEW!=="undefined"&&DEFNEW)setTimeout(function(){applyRatioDef();if(applyDefs(["tbl","pan","ond","tr"]))toast("Заредено е оборудването по подразбиране (★).",3500);save();eqUI()},600);
+if(typeof DEFNEW!=="undefined"&&DEFNEW)setTimeout(function(){applyRatioDef();if(S.plots&&S.plots.length)schedule(true);if(applyDefs(["tbl","pan","ond","tr"]))toast("Заредено е оборудването по подразбиране (★).",3500);save();eqUI()},600);
 renderProjList();loadSrvProjects();
 window.addEventListener("pvprefs",function(){toast("Настройките са обновени от сървъра (от друго устройство).",3500)});
 
