@@ -67,6 +67,52 @@ test('electrical part: inverters and strings', async ({ page }) => {
   expect(voc).toBeLessThanOrEqual(vmax); // string voltage must stay under the inverter limit
 });
 
+// The yield is refined in steps (weather, then PVGIS); wait until it stops changing.
+async function stableYield(page) {
+  let prev = NaN;
+  await expect.poll(async () => {
+    const v = await tileNum(page, 'sYield');
+    const same = v === prev;
+    prev = v;
+    return same;
+  }, { intervals: [1500] }).toBe(true);
+  return prev;
+}
+
+// Inverter count in "Ел. част" must match the count in the "Стрингове" card.
+async function invCounts(page) {
+  await goTab(page, 'elec');
+  const elec = await page.locator('#elecOut').innerText();
+  const str = (await page.locator('#strOut').innerText()).replace(/\s+/g, ' ');
+  const nElec = bgNum(elec.match(/(\d[\d\s\u00a0]*)\s*бр/)[1]);
+  const m = str.match(/(\d+) инв\. × \d+(?: \+ (\d+) × \d+)?/);
+  const nStr = m ? +m[1] + (+m[2] || 0) : bgNum(str.match(/СТРИНГОВЕ НА ИНВЕРТОР[^\d]*\d+/i) ? NaN : NaN);
+  return { nElec, nStr, elec };
+}
+
+test('inverter count is the same in the electrical and the strings cards', async ({ page }) => {
+  const a = await invCounts(page);
+  expect(a.nStr).toBe(a.nElec);
+  const ratio = page.locator('#fInv input').nth(0); // DC/AC target
+  await ratio.fill('1.2');
+  await ratio.dispatchEvent('change');
+  await expect.poll(async () => (await invCounts(page)).nElec).not.toBe(a.nElec);
+  const b = await invCounts(page);
+  expect(b.nStr).toBe(b.nElec);
+});
+
+test('fewer inverters set by hand give clipping and less yield', async ({ page }) => {
+  const before = await stableYield(page);
+  await goTab(page, 'elec');
+  const n = page.locator('#fInv input').nth(1); // number of inverters (0 = auto)
+  await n.fill('70');
+  await n.dispatchEvent('change');
+  await expect(page.locator('#elecOut')).toContainText('70 бр');
+  await expect.poll(() => tileNum(page, 'sYield')).toBeLessThan(before * 0.98); // DC/AC 1,7 must clip
+  const clip = bgNum((await page.locator('#elecOut').innerText()).match(/КЛИПИНГ\s*([\d,]+)/i)[1]);
+  expect(clip).toBeGreaterThan(1);
+});
+
 test('finances show CAPEX, NPV and IRR', async ({ page }) => {
   await goTab(page, 'fin');
   const fin = await page.locator('#finOut').innerText();
