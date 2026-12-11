@@ -883,7 +883,7 @@ html.nlb #bnav{background:rgba(9,14,27,.97)}
 .me{width:16px;height:16px;border-radius:50%;background:#2f8bff;border:3px solid #fff;box-shadow:0 0 12px #2f8bff}
 @media (max-width:860px){
   :root{--sh:52vh;--nav:62px}
-  body.sh-peek{--sh:132px}body.sh-half{--sh:52vh}body.sh-full{--sh:calc(100vh - 20px - var(--nav) - var(--nb));--sh:calc(100dvh - 20px - var(--nav) - var(--nb))}
+  body.sh-peek{--sh:132px}body.sh-half{--sh:52vh}body.sh-full{--sh:calc(100vh - 112px - var(--nav) - var(--nb));--sh:calc(100dvh - 112px - var(--nav) - var(--nb))}
   #bnav{display:flex;overflow-x:auto;scrollbar-width:none;gap:6px;background:var(--panel-solid)!important;position:fixed;z-index:1300;left:0;right:0;bottom:var(--nb);height:var(--nav);
     padding:6px 6px calc(6px + env(safe-area-inset-bottom));background:rgba(9,14,27,.97);border-top:1px solid var(--line)}
   #bnav button{font-size:13px;min-height:44px;padding:4px 12px;flex:none}
@@ -891,7 +891,7 @@ html.nlb #bnav{background:rgba(9,14,27,.97)}
   #tabs{display:none!important}
   #tabbar{position:static!important;padding:0 0 4px!important;margin:0!important;background:none!important;border:0!important;box-shadow:none!important}#tabbar #kpi{display:none}
   input,select{min-height:44px}
-  #side{top:auto;left:6px;right:6px;bottom:calc(var(--nav) + 4px + var(--nb));width:auto;max-width:none;height:calc(100vh - 20px - var(--nav) - var(--nb));height:calc(100dvh - 20px - var(--nav) - var(--nb));padding-bottom:calc(100dvh - 20px - var(--nav) - var(--nb) - var(--sh) + 24px);transform:translateY(calc(100% - var(--sh)));transition:transform .28s ease,opacity .28s ease;padding-top:0}
+  #side{top:auto;left:6px;right:6px;bottom:calc(var(--nav) + 4px + var(--nb));width:auto;max-width:none;height:calc(100vh - 112px - var(--nav) - var(--nb));height:calc(100dvh - 112px - var(--nav) - var(--nb));padding-bottom:calc(100dvh - 112px - var(--nav) - var(--nb) - var(--sh) + 24px);transform:translateY(calc(100% - var(--sh)));transition:transform .28s ease,opacity .28s ease;padding-top:0}
   #side.full{left:6px;columns:auto;display:flex}
   #btnFull2{display:none}
   #side.hide{transform:translateY(calc(100% + 24px))}
