@@ -6,7 +6,16 @@
 (function(){
   var KEY="pvplaner.settings";
   function cur(){try{return(JSON.parse(localStorage.getItem(KEY)||"{}")||{}).lang==="en"?"en":"bg"}catch(e){return"bg"}}
-  var lang=cur(),on=false,D={"% · DC кабел":"% · DC cable",
+  var lang=cur(),on=false,D={"бр. ТП":"No. of TS",
+"изв.":"feeders",
+"стр./инв.":"str./inv.",
+"стринга ·":"strings ·",
+"стринга":"strings",
+"Ток СН, A":"MV current, A",
+"MVA на извод)":"MVA per feeder)",
+"Данни по изводи СН (":"MV feeder data (",
+"kV, до ≈":"kV, up to ≈",
+"% · DC кабел":"% · DC cable",
 "% · живот":"% · lifetime",
 "% · над":"% · over",
 "% · неналичност":"% · unavailability",
