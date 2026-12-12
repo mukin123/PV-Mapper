@@ -1521,6 +1521,11 @@ html.ui2 #mapwrap:not(:has(#map.drawing)) #btnDraw{display:none!important}
       <div class="tiles" id="radOut" style="margin-top:10px"></div>
       <div class="bars" id="bars" aria-label="Добив по месеци"></div>
     </section>
+    <section class="card" data-tab="yield" data-s="ground utility" id="bifCard">
+      <h2>Терен под масите и двулицеви панели</h2>
+      <div class="grid2" id="fBif"></div>
+      <p class="note" id="bifNote"></p>
+    </section>
     <section class="card" data-tab="yield" id="pxCard" style="display:none">
       <h2>Вероятност на добива – P50 / P75 / P90</h2>
       <div id="pxOut"></div>
@@ -2838,7 +2843,7 @@ var DEF_LIB=[
   {id:"p610",name:"N-type 610 Wp",wp:610,l:2382,w:1134,voc:55.3,isc:14.03,vmp:46.0,imp:13.27,muVoc:-0.25,muPmp:-0.30,bif:0.8},
   {id:"p710",name:"Голям формат 710 Wp",wp:710,l:2384,w:1303,voc:48.4,isc:18.6,vmp:40.5,imp:17.53,muVoc:-0.25,muPmp:-0.30,bif:0.8}
 ];
-var DEF_PRM={dcCap:0,dcMode:"spread",tk:0,tgap:0.5,tbl:"",shMode:"time",shT:"12",mode:"fixed",tiltF:30,tiltE:10,orient:"portrait",n:1,gu:20,gv:20,margin:1,pitch:"",angle:0,auto:true,gcr:0.35,ewgap:0.4,rmargin:0.4,eave:3,loss:14,corr:0,yover:""};
+var DEF_PRM={dcCap:0,dcMode:"spread",tk:0,tgap:0.5,tbl:"",shMode:"time",shT:"12",mode:"fixed",tiltF:30,tiltE:10,orient:"portrait",n:1,gu:20,gv:20,margin:1,pitch:"",angle:0,auto:true,gcr:0.35,ewgap:0.4,rmargin:0.4,eave:3,loss:14,corr:0,yover:"",alb:0.2,hgt:0,bifM:"model"};
 var S={lib:DEF_LIB.map(function(x){return Object.assign({},x)}),sel:"p580",poly:[],facets:[],prm:Object.assign({},DEF_PRM),view:null,ui:{panel:true}};
 var DEF_INV=[
   {id:"s10",name:"Примерен стринг 10 kW (покрив)",kw:10,kind:"string",vmin:140,vmax:980,vdcmax:1100,imppt:16,nmppt:2},
@@ -2960,6 +2965,8 @@ function surfSeries(W,surf,loss,alb,clip){
   /* засенчване между редовете (безкрайни редове, 2D): sh={r:стъпка/ширина на масата, k:наклон на терена към лицето, fx,fy:лице, b:наклон} */
   var sh=surf.sh,shr=0,shk=0,shf0=0,shf1=0,shsb=0,shcb=1;if(sh){shr=sh.r;shk=sh.k||0;shf0=sh.fx;shf1=sh.fy;shsb=Math.sin(sh.b);shcb=Math.cos(sh.b)}
   var nfix=surf.n;
+  /* двулицеви: bf={phi:бифациалност, gcr, L:ширина на масата, h:височина на долния ръб/оста} – 2D изглед към земята между редовете */
+  var bf=surf.bf,bR=0,bwU=0,bS=0.5;if(bf){bwU=1/(1+2*bf.h/Math.max(0.5,bf.L));bS=1-0.5*bf.gcr}
   var gcr=0,n0x=0,n0y=0,n0z=1,tc0=1,ct=0;
   if(surf.type==="track"){px=-Math.sin(surf.theta);py=Math.cos(surf.theta);mx=surf.max;gcr=surf.gcr||0;
     /* наклонена ос: d=(-py,px) по оста, at = наклон на оста, ct = страничен наклон на терена (pvlib) */
@@ -2982,22 +2989,29 @@ function surfSeries(W,surf,loss,alb,clip){
       circ=W.dhi[i]*W.ai[i]*ca/Math.max(sz,0.087);circ0=circ;
       if(sh){var sf0=sx*shf0+sy*shf1;if(sf0>0){var hy=Math.sqrt(sz*sz+sf0*sf0),sa1=sz/hy,ca1=sf0/hy,fs=1-shr*(sa1-shk*ca1)/(sa1*shcb+ca1*shsb);if(fs>0){if(fs>1)fs=1;fsh=fs;beam*=1-fs;circ*=1-fs}}}
     }
-    var dfa=W.dhi[i]*(1-W.ai[i])*(1+c)/2+W.ghi[i]*alb*(1-c)/2,poa=beam+circ+dfa;
+    var dfa=W.dhi[i]*(1-W.ai[i])*(1+c)/2+W.ghi[i]*alb*(1-c)/2,poa=beam+circ+dfa,rear=0;
+    if(bf){
+      /* сянка на масата върху земята, в равнината напречно на редовете */
+      var hh=Math.hypot(nx,ny),sfr=hh>1e-6?(sx*nx+sy*ny)/hh:0,sbt=Math.sqrt(Math.max(0,1-c*c));
+      var lit=1-Math.min(1,bf.gcr*Math.abs(c+sbt*sfr/sz)),gA=W.dni[i]*sz*lit+W.dhi[i]*bS,gU2=W.dhi[i]*bS*0.5;
+      rear=alb*((1-bwU)*gA+bwU*gU2)*(1+c)/2+W.dhi[i]*(1-c)/2*bS+(ca<0?W.dni[i]*(-ca)*lit:0);
+      rear*=bf.phi*0.9;
+    }
     var pU=b0r+circ0+dfa;gU+=pU;mu[W.mon[i]]+=pU;gS+=b0r*(1-fsh)+circ+dfa;
-    if(poa<=0)continue;
-    ps+=poa-beam+b0r;gI+=poa;
+    if(poa+rear<=0)continue;
+    ps+=poa-beam+b0r;gI+=poa;bR+=rear;
     var tc=W.tmp[i]+poa*kT,tf=1+gam*(tc-25);eT+=poa*tf;
-    var p=poa/1000*tf*(1-loss);
+    var p=(poa+rear)/1000*tf*(1-loss);
     if(p>0){raw+=p;rm[W.mon[i]]+=p;if(clip>0&&p>clip)p=clip;out[i]=p;cl+=p}
   }
-  return{s:out,raw:raw,clip:cl,poa:ps,rm:rm,gU:gU,gS:gS,gI:gI,eT:eT,mu:mu};
+  return{s:out,raw:raw,clip:cl,poa:ps,rm:rm,gU:gU,gS:gS,gI:gI,eT:eT,mu:mu,bR:bR};
 }
 function yieldSpec(W,surfs,loss,alb,clip){
-  var N=W.n,ser=new Float32Array(N),raw=0,cl=0,poa=0,k=surfs.length,i,mr=[0,0,0,0,0,0,0,0,0,0,0,0],gU=0,gS=0,gI=0,eT=0,mu=[0,0,0,0,0,0,0,0,0,0,0,0];
+  var N=W.n,ser=new Float32Array(N),raw=0,cl=0,poa=0,bR=0,k=surfs.length,i,mr=[0,0,0,0,0,0,0,0,0,0,0,0],gU=0,gS=0,gI=0,eT=0,mu=[0,0,0,0,0,0,0,0,0,0,0,0];
   surfs.forEach(function(sf){
     var r=surfSeries(W,sf,loss,alb,clip);
     for(i=0;i<N;i++)ser[i]+=r.s[i]/k;
-    raw+=r.raw/k;cl+=r.clip/k;poa+=r.poa/k;gU+=r.gU/k;gS+=r.gS/k;gI+=r.gI/k;eT+=r.eT/k;
+    raw+=r.raw/k;cl+=r.clip/k;poa+=r.poa/k;gU+=r.gU/k;gS+=r.gS/k;gI+=r.gI/k;eT+=r.eT/k;bR+=r.bR/k;
     for(var q2=0;q2<12;q2++){mr[q2]+=r.rm[q2]/k/W.years;mu[q2]+=r.mu[q2]/k/1000/W.years}
   });
   var mon=new Float64Array(12);
@@ -3007,7 +3021,7 @@ function yieldSpec(W,surfs,loss,alb,clip){
   if(W.ghiY==null){var g=0;for(i=0;i<N;i++)g+=W.ghi[i];W.ghiY=g/1000/W.years}
   var Y=1000*W.years;
   return{spec:sum,monthly:out,monthlyRaw:mr,series:ser,clipLoss:raw>0?1-cl/raw:0,poa:poa/1000/W.years,ghi:W.ghiY,
-    irr:{gU:gU/Y,gS:gS/Y,gI:gI/Y,eT:eT/Y,mu:mu}};
+    irr:{gU:gU/Y,gS:gS/Y,gI:gI/Y,eT:eT/Y,mu:mu,bR:bR/Y}};
 }
 
 
@@ -4046,12 +4060,24 @@ function surfVar(p,bn){
 }
 function trackGCR(p){return p.Ltab>0&&p.pitch>0?Math.min(0.95,p.Ltab/p.pitch):S.prm.gcr}
 function surfacesFor(p){
-  var th=p.angle*PI/180;
-  if(p.mode==="track")return[{type:"track",theta:th,max:60*PI/180}];
-  var f=[Math.sin(th),-Math.cos(th)];
-  if(p.mode==="fixed")return[{type:"fixed",f:f,tilt:p.beta}];
-  return[{type:"fixed",f:f,tilt:p.beta},{type:"fixed",f:[-f[0],-f[1]],tilt:p.beta}];
+  var th=p.angle*PI/180,bf=bifFor(p),r;
+  if(p.mode==="track")r=[{type:"track",theta:th,max:60*PI/180}];
+  else{var f=[Math.sin(th),-Math.cos(th)];
+    if(p.mode==="fixed")r=[{type:"fixed",f:f,tilt:p.beta}];
+    else r=[{type:"fixed",f:f,tilt:p.beta},{type:"fixed",f:[-f[0],-f[1]],tilt:p.beta}]}
+  if(bf)r.forEach(function(x){x.bf=bf});
+  return r;
 }
+/* албедо на терена и модел на двулицевите */
+function albedo(){var a=+S.prm.alb;return a>0&&a<1?a:0.2}
+function bifOn(){var pn=curPanel();return pn&&pn.bif>0&&S.sys!=="roof"&&S.prm.mode!=="roof"}
+function bifFor(p){
+  if(!bifOn()||S.prm.bifM==="flat"||!p||!(p.Ltab>0))return null;
+  var gcr=p.mode==="track"?trackGCR(p):(p.pitch>0?Math.min(0.95,(p.mode==="ew"?2*p.half:p.Ltab*Math.cos(p.beta))/p.pitch):0.4);
+  var h=+S.prm.hgt>0?+S.prm.hgt:(p.mode==="track"?1.5:1);
+  return{phi:Math.min(1,curPanel().bif>1?curPanel().bif/100:curPanel().bif),gcr:gcr,L:p.mode==="ew"?p.Ltab:p.Ltab,h:h};
+}
+function bifSig(p){var b=bifFor(p);return b?[b.phi,b.gcr.toFixed(3),b.h,albedo()].join(","):"a"+albedo()}
 function setRad(ghi,poa,spec){
   var box=$("radOut");if(!box)return;
   /* без Open-Meteo (лимит/грешка) GHI се взима направо от PVGIS (хоризонтална равнина) */
@@ -4322,7 +4348,7 @@ function lossChain(p,ser){
   return{f:f,steps:steps,e:e,ex:ex};
 }
 function dcLossParam(){
-  var L=S.loss,pn=curPanel(),bif=pn.bif>0&&S.sys!=="roof"?(+L.bifg||0)/100:0;
+  var L=S.loss,pn=curPanel(),bif=bifOn()&&S.prm.bifM==="flat"?(+L.bifg||0)/100:0;
   var f=(1-L.soil/100)*(1-(L.lowirr||0)/100)*(1-L.lid/100)*(1-L.qual/100)*(1-L.mism/100)*(1+bif);
   return 1-f;
 }
@@ -5704,22 +5730,22 @@ function refreshYield(){
     var p=plans[m];if(!p)return;
     if(!W.data){p.spec=null;p.monthly=null;return}
     var clip=clipFor(p.kwp);
-    var key=[W.key,m,p.angle.toFixed(2),p.tiltDeg,loss,clip].join("|");
+    var key=[W.key,m,p.angle.toFixed(2),p.tiltDeg,loss,clip,bifSig(p)].join("|");
     var y=yMemo[key];
-    if(!y){y=yieldSpec(W.data,surfacesFor(p),loss,0.2,clip);yMemo[key]=y}
+    if(!y){y=yieldSpec(W.data,surfacesFor(p),loss,albedo(),clip);yMemo[key]=y}
     y=srcY(y,surfacesFor(p),loss);
     p.btLoss=null;
     p.terrEff=null;
     (function(){
       var sig=p.mode==="track"?"bt"+trackGCR(p).toFixed(3):"sh"+(p.Ltab>0&&p.pitch>0?p.pitch/p.Ltab:0).toFixed(3),kb=key+"|"+sig,yb=yMemo[kb];
-      if(!yb){yb=yieldSpec(W.data,surfVar(p,null),loss,0.2,clip);yMemo[kb]=yb}
+      if(!yb){yb=yieldSpec(W.data,surfVar(p,null),loss,albedo(),clip);yMemo[kb]=yb}
       var y0=yMemo[key],fm=[],N=y.series.length,s2=new Float32Array(N),mo=W.data.mon,sp=0,yt=null;
       if(S.terr.yld!==false&&last&&last.ctx){
         if(demReady(last.ctx)){
           var tbn=trackBins(p,last.ctx),kt=kb+"|t"+tbn.sig;yt=yMemo[kt];
           if(!yt&&tbn.bins.length){
             var mt=[0,0,0,0,0,0,0,0,0,0,0,0],pt=0,wt=0;
-            tbn.bins.forEach(function(bn){var yy=yieldSpec(W.data,surfVar(p,bn),loss,0.2,clip);
+            tbn.bins.forEach(function(bn){var yy=yieldSpec(W.data,surfVar(p,bn),loss,albedo(),clip);
               for(var q3=0;q3<12;q3++)mt[q3]+=yy.monthly[q3]*bn.w;pt+=yy.poa*bn.w;wt+=bn.w});
             yt={monthly:mt.map(function(v){return v/wt}),poa:pt/wt};yMemo[kt]=yt;
           }
@@ -5739,7 +5765,7 @@ function refreshYield(){
     p.lc=lc;
     p.spec=y.spec*lc.f*corr;p.monthly=y.monthly.map(function(v){return v*lc.f*corr});p.series=s3;p.clipLoss=y.clipLoss;p.poa=(ir.gU||y.poa)*(y00.poa>0?y.poa/y00.poa:1);p.ghi=y.ghi;
     var pnB=curPanel();
-    p.tree={ghi:y.ghi,poa:p.poa,sh:p.btLoss||0,iam:ir.gS>0?1-ir.gI/ir.gS:0,temp:ir.gI>0?1-ir.eT/ir.gI:0,bif:pnB.bif>0&&S.sys!=="roof"?(+S.loss.bifg||0)/100:0,terr:p.terrEff,clip:y.clipLoss||0,steps:lc.steps,spec:p.spec,pr:p.poa>0?p.spec/p.poa:0};
+    p.tree={ghi:y.ghi,poa:p.poa,sh:p.btLoss||0,iam:ir.gS>0?1-ir.gI/ir.gS:0,temp:ir.gI>0?1-ir.eT/ir.gI:0,bif:!bifOn()?0:(S.prm.bifM==="flat"?(+S.loss.bifg||0)/100:(ir.gI>0&&ir.bR?ir.bR/ir.gI:0)),terr:p.terrEff,clip:y.clipLoss||0,steps:lc.steps,spec:p.spec,pr:p.poa>0?p.spec/p.poa:0};
   });
   var cur=plans[prm.mode];if(!cur)return;/* типът монтаж е сменен, а разполагането още не е преизчислено */
   renderTree(cur);setTimeout(renderPlots,0);setTimeout(subStore,0);
@@ -6713,6 +6739,15 @@ var SPEC_TERR=[{p:"terr.max",l:"Максимален наклон (%)",min:1,ste
   {p:"terr.vslope",adv:1,t:"check",l:"„Само терен“: цветове по наклон",full:true},{p:"terr.cont",adv:1,t:"check",l:"„Само терен“: хоризонтали",full:true},
   {p:"terr.on3d",adv:1,t:"check",l:"Релеф в 3D",full:true},{p:"terr.exag",adv:1,t:"select",num:1,l:"Преувеличение в 3D",full:true,o:[[1,"1× (реален)"],[1.5,"1,5×"],[2,"2×"],[2.5,"2,5×"],[3,"3×"]]}];
 var SPEC_SS=[{p:"ss.on",t:"check",l:"Собствена подстанция СН/ВН",full:true},{p:"ss.hv",when:function(){return S.ss.on},t:"select",num:1,l:"ВН (kV)",o:[[110,"110"],[220,"220"],[400,"400"]]},{p:"ss.mv",t:"select",num:1,l:"СН (kV)",o:[[6,"6"],[10,"10"],[20,"20"],[22,"22"],[33,"33"],[35,"35"]]},{p:"ss.mva",adv:1,when:function(){return S.ss.on},l:"Трансформатор (MVA), 0 = авто",min:0},{p:"ss.nTr",adv:1,when:function(){return S.ss.on},t:"select",num:1,l:"Брой трансформатори",o:[[0,"Авто"],[1,"1"],[2,"2"],[3,"3"],[4,"4"],[5,"5"],[6,"6"]]},{p:"ss.buses",adv:1,when:function(){return S.ss.on},t:"select",num:1,l:"Секции на шината СН",o:[[0,"По една на трансформатор"],[1,"1 обща шина"],[2,"2"],[3,"3"],[4,"4"],[5,"5"],[6,"6"]]},{p:"ss.w",adv:1,when:function(){return S.ss.on},l:"Двор ширина (m)",min:10},{p:"ss.l",adv:1,when:function(){return S.ss.on},l:"Двор дължина (m)",min:10}];
+var SPEC_BIF=[
+  {p:"prm.alb",t:"select",num:1,l:"Албедо на терена",full:true,o:[[0.12,"0,12 – тъмна или влажна почва"],[0.17,"0,17 – обработваема земя"],[0.2,"0,20 – зелена трева (стандарт)"],[0.25,"0,25 – суха трева"],[0.3,"0,30 – светъл пясък или чакъл"],[0.45,"0,45 – бял чакъл"],[0.6,"0,60 – бяла мембрана"]]},
+  {p:"prm.bifM",t:"select",l:"Двулицеви: как се смята задната страна",full:true,o:[["model","Модел: албедо, височина и стъпка (почасово)"],["flat","Фиксиран процент от шаблона за загуби"]],when:function(){return bifOn()}},
+  {p:"prm.hgt",l:"Височина на долния ръб / оста на тракера (m), 0 = авто",min:0,step:0.1,full:true,when:function(){return bifOn()&&S.prm.bifM!=="flat"}}
+];
+function bifNote(){var e=$("bifNote");if(!e)return;var pn=curPanel();
+  e.textContent=!bifOn()?"Панелът не е двулицев – албедото влияе само на отразеното към лицевата страна.":
+    S.prm.bifM==="flat"?"Задната страна е фиксиран процент ("+nf(+S.loss.bifg||0,1)+" %) от шаблона за загуби.":
+    "Бифациалност "+nf(pn.bif>1?pn.bif:pn.bif*100,0)+" %. Задната страна вижда земята между редовете: по-високо албедо, по-висока маса и по-рядка стъпка дават повече. Включени са 10 % загуби (сянка от конструкцията и несъответствие отзад). Печалбата е в дървото на загубите."}
 var SPEC_SELL=[{p:"fin.sellP",l:"Цена на продадената енергия (EUR/MWh)",min:0,full:true}];
 var SPEC_BAT=[
   {p:"bat.on",t:"check",l:"Добави батерия",full:true,when:function(){return!bessPlaced()}},
@@ -6790,7 +6825,7 @@ function buildMonths(){
   });
 }
 function buildForms(){
-  tpOpts();buildForm("fCap",SPEC_CAP);buildForm("fSrc",SPEC_SRC);buildForm("fSS",SPEC_SS);buildForm("fTerr",SPEC_TERR);buildForm("fInv",SPEC_INV);buildForm("fStr",SPEC_STR);buildForm("fRoad",SPEC_ROAD);buildForm("fTp",SPEC_TP);buildForm("fCons",SPEC_CONS);buildForm("fSell",SPEC_SELL);
+  tpOpts();buildForm("fCap",SPEC_CAP);buildForm("fSrc",SPEC_SRC);buildForm("fBif",SPEC_BIF);bifNote();buildForm("fSS",SPEC_SS);buildForm("fTerr",SPEC_TERR);buildForm("fInv",SPEC_INV);buildForm("fStr",SPEC_STR);buildForm("fRoad",SPEC_ROAD);buildForm("fTp",SPEC_TP);buildForm("fCons",SPEC_CONS);buildForm("fSell",SPEC_SELL);
   buildForm("fBat",SPEC_BAT);buildForm("fFin",SPEC_FIN);buildMonths();renderInvInfo();applyVis();
 }
 setTimeout(function(){if(S.terr.view)setTerrView()},800);
@@ -6870,6 +6905,7 @@ function onPathEvent(e){
   if(path.indexOf("terr.")===0){if(path==="terr.on3d")return;if(path==="terr.yld"){refreshYield();return}if(/^terr\.(view|cont|vslope|ci)$/.test(path)){if(path==="terr.view")buildForm("fTerr",SPEC_TERR);setTerrView();return}renderSlope();if(path!=="terr.show"&&S.terr.excl||path==="terr.excl")schedule(true);return}
   if(path==="prm.bif"){S.prm.prT=S.prm.bif?88:85;buildForm("fSrc",SPEC_SRC);applyVis();save();refreshYield();return}
   if(path==="src"||path.indexOf("prm.pr")===0){refreshYield();return}
+  if(path==="prm.alb"||path==="prm.hgt"||path==="prm.bifM"){if(path==="prm.bifM")buildForm("fBif",SPEC_BIF);bifNote();refreshYield();return}
   if(path==="ss.on")S.ssMan=true;
   if(path.indexOf("bOps.")===0){if(path==="bOps.mode")buildForm("fBops",SPEC_BOPS);bOpsRender();try{recalcFin()}catch(_){}return}
   if(path==="prm.dcCap"||path==="prm.dcMode"){schedule(true);return}
