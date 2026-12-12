@@ -1265,6 +1265,16 @@ html.ui2 .basectl.open .bctog{background:var(--accent);color:var(--accent-ink);b
 html.ui2 #side,html.ui2 #dock{scrollbar-color:var(--line) transparent}
 html.ui2 #grip::before{background:var(--muted);box-shadow:none}
 html.ui2 .ui2hide{display:none!important}
+/* нов изглед: инструментите на картата са в две менюта „+ Добави ▾“ и „✎ ▾“; оригиналните бутони се виждат само докато са активни */
+.ui2dd{display:none;position:relative}html.ui2 .ui2dd{display:block}
+html.ui2 #mapwrap:has(#map.drawing) .ui2dd{display:none}
+html.ui2 #btnZone,html.ui2 #btnARoad,html.ui2 #btnTpMap,html.ui2 #btnGateMap,html.ui2 #btnClear,html.ui2 #btnRedo{display:none!important}
+html.ui2 #btnParcel:not(.primary),html.ui2 #btnEdit:not([aria-pressed="true"]){display:none!important}
+html.ui2 #mapwrap:not(:has(#map.drawing)) #btnDraw{display:none!important}
+.ui2dd .ddp{position:absolute;top:calc(100% + 6px);left:0;z-index:1500;min-width:210px;display:flex;flex-direction:column;padding:6px;background:var(--panel-solid);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.35)}
+.ui2dd .ddp[hidden]{display:none}
+.ui2dd .ddp button{border:0;background:transparent;text-align:left;padding:10px 12px;min-height:42px;border-radius:8px;white-space:nowrap}
+.ui2dd .ddp button:hover{background:var(--line)}
 </style>
 </head>
 <body>
@@ -6498,6 +6508,19 @@ function stepUI(){try{stepLabels()}catch(_){}var STEPS=stepsNow(),t=S.tab,a=$("a
   $("stPrev").hidden=i===0;$("stPrev").textContent="‹ "+(i>0?lb(STEPS[i-1]):"");$("stNext").hidden=i===STEPS.length-1;$("stNext").textContent=(i<STEPS.length-1?lb(STEPS[i+1]):"")+" ›"}
 $("stPrev").onclick=function(){var STEPS=stepsNow(),i=STEPS.indexOf(S.tab);if(i>0)setTab(STEPS[i-1])};$("stNext").onclick=function(){var STEPS=stepsNow(),i=STEPS.indexOf(S.tab);if(i<STEPS.length-1)setTab(STEPS[i+1])};
 $("btnTpMap").onclick=function(){$("btnTpAdd").click()};$("btnGateMap").onclick=function(){$("btnGateAdd").click()};
+/* нов изглед: менюта „+ Добави ▾“ и „✎ ▾“ над бутоните на картата (бутоните остават, менюто ги натиска) */
+(function(){var tb=$("toolbar"),ref=$("btnUndo");if(!tb||!ref)return;var all=[];
+  function dd(id,label,cls,aria,items){var w=document.createElement("div");w.className="ui2dd";w.id=id;
+    var b=document.createElement("button");b.type="button";b.className="tb"+(cls?" "+cls:"");b.textContent=label;b.setAttribute("aria-haspopup","menu");b.setAttribute("aria-expanded","false");if(aria)b.setAttribute("aria-label",aria);
+    var p=document.createElement("div");p.className="ddp";p.hidden=true;p.setAttribute("role","menu");w.appendChild(b);w.appendChild(p);
+    function fill(){p.innerHTML="";items.forEach(function(it){var o=$(it[0]);if(!o||o.hidden)return;var c=document.createElement("button");c.type="button";c.setAttribute("role","menuitem");c.textContent=it[1];c.disabled=o.disabled;
+      c.onclick=function(){close();o.click()};p.appendChild(c)})}
+    function close(){p.hidden=true;b.setAttribute("aria-expanded","false")}
+    b.onclick=function(e){e.stopPropagation();var op=p.hidden;all.forEach(function(f){f()});if(op){fill();p.hidden=false;b.setAttribute("aria-expanded","true")}};
+    all.push(close);tb.insertBefore(w,ref);return w}
+  dd("ddAdd","+ Добави ▾","primary",null,[["btnDraw","Масив"],["btnParcel","Имот от кадастъра"],["btnZone","Забранена зона"],["btnARoad","Път за достъп"],["btnTpMap","ТП"],["btnGateMap","Вход"]]);
+  dd("ddEdit","✎ ▾","","Редакция",[["btnEdit","✎ Точки"],["btnClear","Изтрий всичко"],["btnRedo","↷ Повтори"]]);
+  document.addEventListener("click",function(){all.forEach(function(f){f()})})})();
 
 /* ===== v2: подреждане на интерфейса ===== */
 var FULLT={mount:1,elec:1,yield:1,fin:1,energy:1,file:1};

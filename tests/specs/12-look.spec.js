@@ -22,3 +22,19 @@ test('switches between the new and the classic look', async ({ page }) => {
   expect(await isNew()).toBe(true);
   expect(errors).toEqual([]);
 });
+
+test('new look: 4 steps and the map tools are in two menus', async ({ page }) => {
+  const errors = await openApp(page);
+  await expect(page.locator('#tabs button:visible')).toHaveCount(4);
+  await expect(page.locator('#btnZone')).toBeHidden();
+  await page.locator('#ddAdd > button').click();
+  await expect(page.locator('#ddAdd .ddp button')).toContainText(['Масив', 'Имот от кадастъра', 'Забранена зона', 'Път за достъп']);
+  await page.locator('#ddAdd .ddp button', { hasText: 'Забранена зона' }).click();
+  await expect(page.locator('#map')).toHaveClass(/drawing/);
+  await expect(page.locator('#btnDraw')).toHaveText('Отказ');
+  await page.locator('#btnDraw').click();
+  await expect(page.locator('#map')).not.toHaveClass(/drawing/);
+  await page.locator('#ddEdit > button').click();
+  await expect(page.locator('#ddEdit .ddp button').first()).toContainText('Точки');
+  expect(errors).toEqual([]);
+});
