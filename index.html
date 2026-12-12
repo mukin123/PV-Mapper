@@ -3951,10 +3951,13 @@ function surfacesFor(p){
 }
 function setRad(ghi,poa,spec){
   var box=$("radOut");if(!box)return;
-  if(ghi==null||poa==null){box.innerHTML="";return}
+  /* без Open-Meteo (лимит/грешка) GHI се взима направо от PVGIS (хоризонтална равнина) */
+  if(ghi==null&&W.state==="err"&&S.src==="pvgis"&&last&&last.ctx){var g0=pgGet(pgBase(0.14)+"&angle=0&aspect=0");if(g0)ghi=g0.Hy}
+  if(ghi==null){box.innerHTML="";return}
+  if(poa==null)spec=null;
   var pr=spec!=null&&poa>0?spec/poa*100:null;
   box.innerHTML='<div class="tile"><span>Радиация GHI</span><b>'+nf(ghi,0)+'</b><small>kWh/m² на година</small></div>'+
-    '<div class="tile"><span>В равнината (POA)</span><b>'+nf(poa,0)+'</b><small>kWh/m² на година</small></div>'+
+    '<div class="tile"><span>В равнината (POA)</span><b>'+(poa==null?"—":nf(poa,0))+'</b><small>kWh/m² на година</small></div>'+
     '<div class="tile"><span>Performance ratio</span><b>'+(pr==null?"—":nf(pr,1)+" %")+'</b><small>добив / POA</small></div>';
 }
 function setYieldTiles(kwp,spec,isOv){
