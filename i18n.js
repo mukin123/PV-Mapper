@@ -8,6 +8,8 @@
   function cur(){try{return(JSON.parse(localStorage.getItem(KEY)||"{}")||{}).lang==="en"?"en":"bg"}catch(e){return"bg"}}
   var lang=cur(),on=false,D={"Макс. мощност към мрежата за целия проект (MW AC, 0 = без ограничение)":"Max. grid export power for the whole project (MW AC, 0 = no limit)",
 "(целия проект)":"(whole project)",
+"Стъпка на редовете по наклона (фиксиран монтаж, авто стъпка)":"Row pitch follows the slope (fixed mount, auto pitch)",
+" · по наклона":" · by slope",
 "ч/г над тавана. Към мрежата:":"h/yr above the limit. To the grid:",
 "MWh/г (−":"MWh/yr (−",
 "Натисни „Преизчисли всички подобекти“":"Press “Recalculate all sub-sites”",
