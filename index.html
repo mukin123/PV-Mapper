@@ -2788,7 +2788,7 @@ var DEF_INV=[
 ];
 S.sys="ground";S.tab="site";S.src="pvgis";
 S.invLib=DEF_INV.map(function(x){return Object.assign({},x)});
-S.elec={invId:"s100",ratio:1.2,tpKVA:2500,tpW:3.5,tpL:9,tmin:-15,tcmax:70,ns:0,nsi:0,nInvMan:0,nTPMan:0,blkCols:0,invPos:"center",tpPos2:"center"};
+S.elec={invId:"s100",ratio:1.2,tpKVA:2500,tpW:3.5,tpL:9,tmin:-15,tcmax:70,ns:0,nsi:0,nInvMan:0,nTPMan:0,blkCols:0,invPos:"center",tpPos2:"center"};S.gridLim=0;
 S.roads={perim:false,width:4,spacing:150,manual:{},gates:0,dir:"edge",ang:0,rot:{},del:{}};
 S.cons={m:[1500,1400,1300,1200,1200,1300,1500,1500,1200,1200,1400,1600],pDay:0.15,pNight:0.09,pExp:0.05,profile:"day",nf:22,nt:6};
 S.bat={on:false,cap:200,pwr:100,eta:90,life:12,cost:150,mode:"both",buy:50,sell:120,cyc:1};
@@ -2823,6 +2823,7 @@ try{
     if(Array.isArray(raw.zones))S.zones=raw.zones;
     if(Array.isArray(raw.plotInfo))S.plotInfo=raw.plotInfo;
     if(typeof raw.pname==="string")S.pname=raw.pname;
+    if(+raw.gridLim>0)S.gridLim=+raw.gridLim;if(raw.gridRes&&raw.gridRes.sig)S.gridRes=raw.gridRes;
     if(Array.isArray(raw.facets)){S.facets=raw.facets;S.facets.forEach(function(f){if(f.auto===undefined)f.auto=false})}
     if(raw.prm){S.prm=Object.assign({},DEF_PRM,raw.prm);if(!raw.prm.shMode)S.prm.shMode=raw.prm.pitch?"pitch":(raw.prm.shAng?"angle":"time")}
     if(raw.view)S.view=raw.view;
@@ -4220,7 +4221,12 @@ function lossChain(p,ser){
   add("avail","Неналичност",L.avail/100);
   add("aux","Собствени нужди",L.aux/100);
   var f=1;steps.forEach(function(s){f*=1-s.v});
-  return{f:f,steps:steps,e:e};
+  /* ограничение към мрежата (export limit): почасово отрязва мощността над тавана в точката на присъединяване */
+  var lim=pvSubN()<=1?(+S.gridLim||0)*1000:0,ex=null;
+  if(lim>0&&E>0){var cut=0,pk=0,hrs=0;for(var i5=0;i5<N;i5++){var pw=ser[i5]*kwp*f;if(pw>pk)pk=pw;if(pw>lim){cut+=pw-lim;hrs++}}
+    var Eg=E*f;ex={lim:lim,cut:cut/yrs,rel:Eg>0?cut/yrs/Eg:0,hrs:hrs/yrs,peak:pk};
+    if(ex.rel>0){add("exp","Ограничение към мрежата ("+nf(lim/1000,2)+" MW)",ex.rel);f*=1-steps[steps.length-1].v}}
+  return{f:f,steps:steps,e:e,ex:ex};
 }
 function dcLossParam(){
   var L=S.loss,pn=curPanel(),bif=pn.bif>0&&S.sys!=="roof"?(+L.bifg||0)/100:0;
@@ -4757,6 +4763,7 @@ function subStore(){
   /* резултатът на текущия подобект, за обобщението */
   if(!S.subs||!S.subs.length||!last)return;
   var E=energyInfoCur(),M=last.roof?last:last.plan;if(!E)return;
+  if(E.pv&&E.annual!=null)SUBPV[S.subIdx]={key:W.key,annual:E.annual,pv:E.pv};else delete SUBPV[S.subIdx];
   S.subs[S.subIdx].res={t:Date.now(),kwp:E.kwp,annual:E.annual,spec:E.spec,acKW:E.acKW,nInv:E.nInv,count:last.roof?last.total:M.count,area:last.roof?last.roofA:last.ctx.area,
     mode:last.roof?"Покрив":MODE_NAME[S.prm.mode],panel:curPanel().name,inv:curInv().name,poa:M.poa||null,pr:M.poa&&E.spec?E.spec/M.poa:null,
     nTP:M.infra?M.infra.nTP:0,tpK:M.infra?M.infra.tpK:0,ssMVA:M.infra&&M.infra.ss?M.infra.ss.nTr*M.infra.ss.mva:0,
@@ -4770,18 +4777,37 @@ function subStore(){
   try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
   subUI();
 }
+/* ограничение към мрежата за целия проект: почасов сбор на всички PV подобекти (серии в паметта) */
+var SUBPV={};
+function pvSubN(){if(!S.subs||!S.subs.length)return 1;var n=0;S.subs.forEach(function(sb){if(!(sb.res&&sb.res.infra)&&!(sb.state&&sb.state.noPV))n++});return n}
+function gridSig(){return(+S.gridLim||0)+"|"+(S.subs||[]).map(function(sb){var r=sb.res;return r&&!r.infra?Math.round(r.kwp||0)+":"+Math.round(r.annual||0):"-"}).join(",")}
+function gridProj(){
+  var lim=(+S.gridLim||0)*1000;if(!(lim>0)||pvSubN()<=1)return null;
+  var sig=gridSig();if(S.gridRes&&S.gridRes.sig===sig)return S.gridRes;
+  var arr=[],miss=false,N=0,yrs=W.data?W.data.years:1;
+  S.subs.forEach(function(sb,i){var r=sb.res;if(!r||r.infra||(sb.state&&sb.state.noPV))return;var c=SUBPV[i];
+    if(!c||c.key!==W.key||Math.round(c.annual)!==Math.round(r.annual||0)){miss=true;return}if(N&&c.pv.length!==N){miss=true;return}N=c.pv.length;arr.push(c.pv)});
+  if(miss||!arr.length)return{miss:true,lim:lim};
+  var cut=0,hrs=0,tot=0,pk=0;
+  for(var i=0;i<N;i++){var v=0;for(var j=0;j<arr.length;j++)v+=arr[j][i];tot+=v;if(v>pk)pk=v;if(v>lim){cut+=v-lim;hrs++}}
+  S.gridRes={sig:sig,lim:lim,rel:tot>0?cut/tot:0,cut:cut/yrs,hrs:hrs/yrs,peak:pk};
+  return S.gridRes;
+}
 function subTotals(){
   var t={kwp:0,annual:0,acKW:0,nInv:0,count:0,area:0,nTP:0,ok:true};
   t.bessMW=0;t.bessMWh=0;t.ssMVA=0;
   (S.subs||[]).forEach(function(sb){var r=sb.res;if(!r||r.annual==null){t.ok=false;return}if(r.infra){t.bessMW+=r.bessMW||0;t.bessMWh+=r.bessMWh||0;t.ssMVA+=r.ssMVA||0;t.area+=r.area||0;return}t.kwp+=r.kwp;t.annual+=r.annual;t.acKW+=r.acKW;t.nInv+=r.nInv;t.count+=r.count;t.area+=r.area;t.nTP+=r.nTP||0});
+  if(t.ok&&pvSubN()>1&&+S.gridLim>0){var gx=gridProj();if(gx&&!gx.miss&&gx.rel>0){t.exLoss=t.annual*gx.rel;t.annual-=t.exLoss;t.ex=gx}else if(gx&&gx.miss)t.exMiss=true}
   t.spec=t.kwp>0?t.annual/t.kwp:null;return t;
 }
 function subTableHTML(light){
   if(!S.subs||S.subs.length<2)return"";
   var t=subTotals(),h='<table class="'+(light?"rt rsm":"cmp")+'"><thead><tr><th>Подобект</th><th>Монтаж</th><th>MWp</th><th>MWh/г</th><th>kWh/kWp</th></tr></thead><tbody>';
   S.subs.forEach(function(sb,i){var r=sb.res||{};h+='<tr'+(i===S.subIdx&&!light?' class="cur"':'')+'><td>'+esc(sb.name)+'</td><td>'+esc(r.infra?[r.ssMVA?"ПС "+nf(r.ssMVA)+" MVA":"",r.bessMW?"BESS "+nf(r.bessMW)+" MW / "+nf(r.bessMWh,0)+" MWh":""].filter(Boolean).join(" · ")||"без панели":(r.mode||"—"))+'</td><td>'+(r.kwp?nf(r.kwp/1000,3):"—")+'</td><td>'+(r.annual!=null&&!r.infra?nf(r.annual/1000,0):"—")+'</td><td>'+(r.spec?nf(r.spec,0):"—")+'</td></tr>'});
+  if(t.ex)h+='<tr><td>Ограничение към мрежата '+nf(t.ex.lim/1000,2)+' MW</td><td></td><td></td><td>−'+nf(t.exLoss/1000,0)+'</td><td>−'+nf(t.ex.rel*100,2)+' %</td></tr>';
   h+='<tr class="cur"><td><b>Общо</b></td><td></td><td><b>'+nf(t.kwp/1000,3)+'</b></td><td><b>'+nf(t.annual/1000,0)+'</b></td><td><b>'+(t.spec?nf(t.spec,0):"—")+'</b></td></tr></tbody></table>';
-  if(!t.ok)h+='<p class="note">Някои подобекти още нямат резултат – отвори ги или натисни „Преизчисли всички“.</p>';
+  if(t.exMiss)h+='<p class="note">Ограничението към мрежата ('+nf(+S.gridLim,2)+' MW) се смята, след като всички подобекти са изчислени в тази сесия – натисни „Преизчисли всички подобекти“.</p>';
+  if(!t.ok)h+='<p class="note">Някои подобекти още нямат резултат – отвори ги или натисни „Преизчисли всички подобекти“.</p>';
   return h;
 }
 /* таблица по подобекти: площ, технология, DC/AC, ТП, панели, инвертори, стрингове, BESS */
@@ -4803,7 +4829,10 @@ function subDetailHTML(full){
   var grp={},ord=[];R0.forEach(function(r){if(!grp[r.tech]){grp[r.tech]=[];ord.push(r.tech)}grp[r.tech].push(r)});
   if(ord.length>1)ord.forEach(function(k){var t=sum(grp[k],"Общо "+k+" ("+grp[k].length+")");h+='<tr class="sub">'+cols.map(function(c){return c[0]==="name"?'<td style="text-align:right">'+esc(t.name)+'</td>':c[0]==="tech"||c[0]==="pan"?"<td></td>":cell(t,c)}).join("")+"</tr>"});
   var T=sum(R0,"Общо проект");h+='<tr class="tot">'+cols.map(function(c){return c[0]==="name"?'<td style="text-align:right"><b>Общо проект</b></td>':c[0]==="tech"||c[0]==="pan"?"<td></td>":"<b>"+cell(T,c)+"</b>"}).join("").replace(/<b><td>/g,"<td><b>").replace(/<\/td><\/b>/g,"</b></td>")+"</tr></tbody></table></div>";
-  if(R0.some(function(r){return!r.ok}))h+='<p class="note">Някои подобекти още нямат резултат – отвори ги или натисни „Преизчисли всички“.</p>';
+  if(+S.gridLim>0&&pvSubN()>1){var gt=subTotals();
+    if(gt.ex)h+='<p class="note" id="subGridLim">Ограничение към мрежата '+nf(gt.ex.lim/1000,2)+' MW: −'+nf(gt.exLoss/1000,0)+' MWh/г (−'+nf(gt.ex.rel*100,2)+' %), '+nf(gt.ex.hrs,0)+' ч/г над тавана. Към мрежата: '+nf(gt.annual/1000,0)+' MWh/г.</p>';
+    else if(gt.exMiss)h+='<p class="note" id="subGridLim">Ограничението към мрежата ('+nf(+S.gridLim,2)+' MW) се смята, след като всички подобекти са изчислени в тази сесия – натисни „Преизчисли всички подобекти“.</p>'}
+  if(R0.some(function(r){return!r.ok}))h+='<p class="note">Някои подобекти още нямат резултат – отвори ги или натисни „Преизчисли всички подобекти“.</p>';
   return h;
 }
 function subCSV(){var R0=subRows(),L=[["Подобект","Площ ха","Технология","DC MWp","AC MW","DC/AC","Панел","ТП бр","MVA","Панели бр","Инвертори","Стрингове","BESS MW","BESS MWh","MWh/г","kWh/kWp"]];
@@ -6492,7 +6521,8 @@ function invOptions(){return S.invLib.map(function(i){return[i.id,i.name+" · "+
 var SPEC_STR=[{p:"elec.ns",l:"Панели в стринг (0 = препоръчано)",min:0,step:1},{p:"elec.nsi",l:"Стрингове на инвертор – средно, може дробно (0 = препоръчано)",min:0,step:0.1},{p:"elec.tmin",adv:1,l:"Мин. температура на въздуха (°C)",min:-40,max:15,step:1},{p:"elec.tcmax",adv:1,l:"Макс. температура на клетките (°C)",min:40,max:95,step:1}];
 var SPEC_INV=[
   {p:"elec.ratio",l:"DC/AC съотношение (цел)",min:0.8,step:0.05},
-  {p:"elec.nInvMan",l:"Брой инвертори (0 = авто по DC/AC)",min:0,step:1}
+  {p:"elec.nInvMan",l:"Брой инвертори (0 = авто по DC/AC)",min:0,step:1},
+  {p:"gridLim",l:"Макс. мощност към мрежата за целия проект (MW AC, 0 = без ограничение)",min:0,step:0.1,full:true}
 ];
 var SPEC_CAP=[
   {p:"prm.dcCap",l:"Таван на DC за подобекта (MWp, 0 = максимум)",min:0,step:0.1},
@@ -6705,6 +6735,7 @@ function onPathEvent(e){
   if(path==="fin.mode"){buildForm("fFin",SPEC_FIN);applyVis()}
   if(path.indexOf("fin.")===0)setTimeout(finTplInfo,0);
   if(path==="elec.tmin"||path==="elec.tcmax"){renderStr();renderSLD();return}
+  if(path==="gridLim"){S.gridRes=null;refreshYield();setTimeout(function(){subUI();recalcFin()},50);return}
   if(path.indexOf("elec.")===0||path.indexOf("roads.")===0){renderInvInfo();schedule(true)}
   else finSoon();
 }
@@ -7572,6 +7603,9 @@ function renderElec(){
   tile("AC мощност",p.acKW>=1000?nf(p.acKW/1000,2)+" MW":nf(p.acKW)+" kW","DC/AC "+nf(p.acKW>0?kwp/p.acKW:0,2));
   var cl=last.roof?last.clipLoss:last.plan.clipLoss;
   tile("Клипинг",cl==null?"—":nf(cl*100,2)+" %","загуба от DC/AC");
+  if(+S.gridLim>0){var ex=null;
+    if(pvSubN()>1)ex=gridProj();else{ex=p.lc&&p.lc.ex;if(!ex&&last.roof&&last.facets&&last.facets[0]&&last.facets[0].lc)ex=last.facets[0].lc.ex}
+    tile("Ограничение към мрежата",ex&&!ex.miss?nf(ex.rel*100,2)+" %":"—",ex&&!ex.miss?nf(ex.cut/1000,0)+" MWh/г загубени · "+nf(ex.hrs,0)+" ч/г над "+nf(ex.lim/1000,2)+" MW"+(pvSubN()>1?" (целия проект)":""):pvSubN()>1?"Натисни „Преизчисли всички подобекти“":"")}
   var f=!last.roof&&last.plan.infra;
   if(S.sys==="utility"&&f){
     tile("Трафопостове",nf(f.nTP)+" бр.",(f.central?nf(f.tpK)+" kVA (в станцията)":tpMixTxt(f)));

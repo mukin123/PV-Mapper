@@ -6,7 +6,17 @@
 (function(){
   var KEY="pvplaner.settings";
   function cur(){try{return(JSON.parse(localStorage.getItem(KEY)||"{}")||{}).lang==="en"?"en":"bg"}catch(e){return"bg"}}
-  var lang=cur(),on=false,D={"✎ Редактирай изводи и ТП":"✎ Edit feeders and TS",
+  var lang=cur(),on=false,D={"Макс. мощност към мрежата за целия проект (MW AC, 0 = без ограничение)":"Max. grid export power for the whole project (MW AC, 0 = no limit)",
+"(целия проект)":"(whole project)",
+"ч/г над тавана. Към мрежата:":"h/yr above the limit. To the grid:",
+"MWh/г (−":"MWh/yr (−",
+"Натисни „Преизчисли всички подобекти“":"Press “Recalculate all sub-sites”",
+"Ограничението към мрежата (":"The grid export limit (",
+"MW) се смята, след като всички подобекти са изчислени в тази сесия – натисни „Преизчисли всички подобекти“.":"MW) is calculated once all sub-sites have been calculated in this session – press “Recalculate all sub-sites”.",
+"Ограничение към мрежата":"Grid export limit",
+"MWh/г загубени":"MWh/yr lost",
+"ч/г над":"h/yr above",
+"✎ Редактирай изводи и ТП":"✎ Edit feeders and TS",
 "(ръчно)":"(manual)",
 "Извод → секция на шината":"Feeder → busbar section",
 "ТП → извод":"TS → feeder",
