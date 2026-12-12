@@ -7406,7 +7406,7 @@ function sldEditHTML(){var D=sldRowsLast;if(!D)return"";
       tr+='<tr><td>ТП'+(A.base+j+1)+'</td><td>'+esc(q.name)+'</td><td>'+nf(kva)+'</td><td><select data-sldtp="'+esc(q.name)+'|'+j+'">'+o+'</select></td></tr>'})});
   if(tr)h+='<div><b>ТП → извод</b><div style="max-height:320px;overflow:auto"><table class="cmp sldt"><thead><tr><th>ТП</th><th>Подобект</th><th>kVA</th><th>Извод</th></tr></thead><tbody>'+tr+'</tbody></table></div></div>';
   return h+'</div><div class="row" style="margin-top:6px"><button type="button" data-sldreset="1">Автоматично разпределение</button></div><p class="note">Изводите над ≈ '+nf(D.cap/1000,0)+' MVA се оцветяват в червено. Изборът се пази в проекта.</p></details>'}
-function sldEdRedraw(){save();try{renderSLD()}catch(_){}if(!$("sldv").hidden)sldvShow(sldvV)}
+function sldEdRedraw(){var dEd=document.querySelector("#sldvBody details.slded");if(dEd)sldEdOpen=dEd.open;save();try{renderSLD()}catch(_){}if(!$("sldv").hidden)sldvShow(sldvV)}
 document.addEventListener("toggle",function(e){if(e.target.classList&&e.target.classList.contains("slded"))sldEdOpen=e.target.open},true);
 document.addEventListener("change",function(e){var t=e.target,D=sldRowsLast;if(!t||!D)return;
   if(t.dataset.sldtp){var p=t.dataset.sldtp.split("|"),K=p[0],j=+p[1],A=D.asg[K];if(!A)return;S.sldEd=S.sldEd||{};S.sldEd.tp=S.sldEd.tp||{};
