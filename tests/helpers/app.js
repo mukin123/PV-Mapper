@@ -30,6 +30,13 @@ async function goTab(page, tab) {
   await own.click();
 }
 
+// Buttons in the results panel (⛶ Схема, ⛶ Финанси, PDF). In the new look the panel opens from the result in the top bar.
+async function resultLink(page, id) {
+  const b = page.locator('#' + id);
+  if (!(await b.isVisible())) await page.locator('#tKpi').click();
+  await b.click();
+}
+
 // Opens Площи → Импорт dialog.
 async function openImport(page) {
   await goTab(page, 'site');
@@ -73,4 +80,4 @@ const MAP_CENTER = page => page.evaluate(() => {
   return { lat: p.reduce((a, q) => a + q[0], 0) / n, lng: p.reduce((a, q) => a + q[1], 0) / n, plots: (s.plots || []).length };
 });
 
-module.exports = { openApp, goTab, openImport, importFile, importCoords, bgNum, tileNum, waitForLayout, plotCenter: MAP_CENTER };
+module.exports = { openApp, goTab, resultLink, openImport, importFile, importCoords, bgNum, tileNum, waitForLayout, plotCenter: MAP_CENTER };

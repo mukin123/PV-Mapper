@@ -1250,9 +1250,9 @@ html.ui2.light input,html.ui2.light select{background:#fff}
 html.ui2 input:focus,html.ui2 select:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(245,184,61,.18)}
 html.ui2 #searchbox input{background:var(--panel);box-shadow:none}
 html.ui2 .tile{background:transparent;border-color:var(--line)}
-html.ui2 .tile b,html.ui2.light .tile b,html.ui2 .tiles .tile b{color:var(--ink)!important;font-family:var(--mono);font-weight:500;font-size:21px}
+html.ui2 .tile b,html.ui2.light .tile b,html.ui2 .tiles .tile b{color:var(--ink)!important;font-family:var(--mono);font-weight:500;font-size:18px}
 html.ui2 .tile span{text-transform:none;letter-spacing:0;font-size:12px}
-html.ui2 dd{color:var(--ink);font-family:var(--mono)}
+html.ui2 dd{color:var(--ink)}
 html.ui2 #hud{font:500 13px var(--mono);color:var(--ink);box-shadow:none;background:var(--panel)}
 html.ui2 #kpi,html.ui2 #dockMini,html.ui2 #sumline{font-family:var(--mono);color:var(--ink)}
 html.ui2 #drawhint{color:var(--ink);border-color:var(--accent)}
@@ -1267,6 +1267,10 @@ html.ui2 #grip::before{background:var(--muted);box-shadow:none}
 html.ui2 .ui2hide{display:none!important}
 /* нов изглед: горната лента без ☀ (темата е в ⚙) и без „+ Подобект“ (той е в падащото меню на подобекта) */
 html.ui2 #btnTheme,html.ui2 #tSub #subAdd{display:none!important}
+#tKpi{display:none}
+@media (max-width:1700px){html.ui2 #topbar .tlogo{display:none}}
+@media (min-width:861px){html.ui2 #tKpi{display:block;font:500 13px var(--mono);border:0;background:transparent;color:var(--ink);white-space:nowrap;max-width:42vw;overflow:hidden;text-overflow:ellipsis}
+  html.ui2 #tKpi[aria-expanded="true"]{color:var(--accent)}html.ui2 #dockShow{display:none!important}}
 /* нов изглед: инструментите на картата са в две менюта „+ Добави ▾“ и „✎ ▾“; оригиналните бутони се виждат само докато са активни */
 .ui2dd{display:none;position:relative}html.ui2 .ui2dd{display:block}
 html.ui2 #mapwrap:has(#map.drawing) .ui2dd{display:none}
@@ -6530,6 +6534,7 @@ var FULLT={mount:1,elec:1,yield:1,fin:1,energy:1,file:1};
 (function(){
   $("tSub").appendChild($("subSel"));$("tSub").appendChild($("subAdd"));
   $("tSteps").appendChild($("tabs"));
+  (function(){var k=document.createElement("button");k.type="button";k.id="tKpi";k.title="Резултат: покажи / скрий подробностите";k.setAttribute("aria-expanded","false");$("tRight").appendChild(k);k.onclick=function(){dockShow(!ui2Dock);if(ui2Dock)dockSeg(S.subs&&S.subs.length>1?"tot":"sub")}})();
   ["qSave","btnSet","btnTheme"].forEach(function(id){if($(id))$("tRight").appendChild($(id))});
   var sc=$("subCfgBody");["subKind","subFit","subRen","subDel"].forEach(function(id){if($(id))sc.appendChild($(id))});
   $("dockCalc").appendChild($("calcbar"));
@@ -6541,7 +6546,12 @@ var FULLT={mount:1,elec:1,yield:1,fin:1,energy:1,file:1};
 function dockSeg(d){S.ui.dock=d;Array.prototype.forEach.call(document.querySelectorAll("#dockSeg button"),function(b){b.classList.toggle("on",b.dataset.d===d)});
   $("dockTot").hidden=d!=="tot";$("dockSub").hidden=d!=="sub";$("dockTbl").hidden=d!=="tbl";if(d==="tot")dockTotUI();try{save()}catch(_){}}
 Array.prototype.forEach.call(document.querySelectorAll("#dockSeg button"),function(b){b.onclick=function(){dockSeg(b.dataset.d)}});
-function dockShow(on){document.documentElement.classList.toggle("dockoff",!on);S.ui.dockOff=!on;try{save()}catch(_){};setTimeout(function(){try{map.invalidateSize()}catch(_){}},50)}
+/* нов изглед (компютър): без постоянен десен панел; резултатът е в горната лента (#tKpi), а с клик панелът се показва/скрива */
+var ui2Dock=false;
+addEventListener("resize",function(){clearTimeout(window._dka);window._dka=setTimeout(dockApply,200)});
+function dockApply(){var d=document.documentElement;if(isUi2()&&innerWidth>860)d.classList.toggle("dockoff",!ui2Dock);else d.classList.toggle("dockoff",!!S.ui.dockOff&&innerWidth>860);
+  if($("tKpi"))$("tKpi").setAttribute("aria-expanded",ui2Dock?"true":"false");setTimeout(function(){try{map.invalidateSize()}catch(_){}},50)}
+function dockShow(on){if(isUi2()&&innerWidth>860){ui2Dock=!!on;dockApply();return}document.documentElement.classList.toggle("dockoff",!on);S.ui.dockOff=!on;try{save()}catch(_){};setTimeout(function(){try{map.invalidateSize()}catch(_){}},50)}
 $("dockHide").onclick=function(){if(innerWidth<=860){document.documentElement.classList.remove("dockopen");return}dockShow(false)};$("dockShow").onclick=function(){dockShow(true)};
 $("dockMini").onclick=function(){document.documentElement.classList.toggle("dockopen")};
 function dockTotUI(){
@@ -6552,6 +6562,7 @@ function dockTotUI(){
   else h='<p class="note">Проектът има един подобект – общото е същото като „Подобект“.</p><div class="dtile"><div><span>Мощност DC</span><b>'+esc($("sPower").textContent)+'</b></div><div><span>Годишен добив</span><b>'+esc($("sYield").textContent)+'</b></div><div><span>Специфичен добив</span><b>'+esc($("sSpec").textContent)+'</b></div><div><span>Площ</span><b>'+esc($("sArea").textContent)+'</b></div></div>';
   var b=$("dockTotBody");if(!b){b=document.createElement("div");b.id="dockTotBody";$("dockTot").insertBefore(b,$("dockTot").firstChild)}b.innerHTML=h;
   $("dockMini").textContent=(multi?"Проект: "+nf(t.dc,2)+" MWp · "+nf(t.mwh,0)+" MWh":$("kpiTxt").textContent)+"  ▾";
+  if($("tKpi"))$("tKpi").textContent=multi?"Проект: "+nf(t.dc,2)+" MWp · "+nf(t.mwh,0)+" MWh":$("kpiTxt").textContent;
 }
 function projWin(){var o=$("lossv");o.hidden=false;o.classList.remove("side");o.querySelector(".rbar b").textContent="Проекти";
   try{renderProjList()}catch(_){}
@@ -7960,7 +7971,7 @@ function eqDefs(){try{return JSON.parse(localStorage.getItem("pvplaner.defaults"
 function applyDefs(types){var D=eqDefs(),n=0;types.forEach(function(t,k){if(D[t]){try{libMsg({kind:"pvlib",type:t,item:D[t],t:Date.now()+k+Math.random()});n++}catch(e){}}});return n}
 delete S.newProj;
 if(S.tab==="site"&&S.prm.mode!=="roof")setTimeout(function(){if(S.tab==="site")subReassign()},900);
-dockSeg(S.ui.dock||(S.subs&&S.subs.length>1?"tot":"sub"));if(S.ui.dockOff&&innerWidth>860)document.documentElement.classList.add("dockoff");
+dockSeg(S.ui.dock||(S.subs&&S.subs.length>1?"tot":"sub"));if(S.ui.dockOff&&innerWidth>860)document.documentElement.classList.add("dockoff");dockApply();
 setTimeout(function(){setTab(S.tab||"site");topbarUI()},50);
 if(typeof DEFNEW!=="undefined"&&DEFNEW)setTimeout(function(){try{applySetDefs()}catch(_){}applyRatioDef();if(S.plots&&S.plots.length)schedule(true);if(applyDefs(["tbl","pan","ond","tr"]))toast("Заредено е оборудването по подразбиране (★).",3500);save();eqUI()},600);
 renderProjList();loadSrvProjects();
@@ -8580,7 +8591,7 @@ function setTheme(t){S.ui.theme=t;document.documentElement.classList.toggle("lig
   if(HZ&&HZ.d)setTimeout(renderHorizon,0);
   var mt=document.querySelector('meta[name="theme-color"]');if(mt)mt.content=t==="light"?"#eef2f7":"#090e1b";save()}
 /* Изглед: нов (изчистен) или класически. Нов е по подразбиране; класическият връща предишния вид. */
-function setLook(k){S.ui.look=k==="classic"?"classic":"new";document.documentElement.classList.toggle("ui2",S.ui.look!=="classic");try{setTab(S.tab||"site");subUI()}catch(_){}if(HZ&&HZ.d)setTimeout(renderHorizon,0);save()}
+function setLook(k){S.ui.look=k==="classic"?"classic":"new";document.documentElement.classList.toggle("ui2",S.ui.look!=="classic");try{setTab(S.tab||"site");subUI();dockApply()}catch(_){}if(HZ&&HZ.d)setTimeout(renderHorizon,0);save()}
 $("btnTheme").onclick=function(){setTheme(S.ui.theme==="light"?"dark":"light")};
 setTheme(S.ui.theme==="light"?"light":"dark");
 setFull(!!S.ui.full);

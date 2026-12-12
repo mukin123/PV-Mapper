@@ -47,3 +47,15 @@ test('new look: a new subobject is added from the subobject list', async ({ page
   await expect(page.locator('#subSel option:not([value="new"])')).toHaveCount(2);
   expect(errors).toEqual([]);
 });
+
+test('new look: no right panel on desktop, the result in the top bar opens it', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const errors = await openApp(page);
+  await expect(page.locator('#dock')).toBeHidden();
+  await expect(page.locator('#tKpi')).toContainText('Начертай');
+  await page.locator('#tKpi').click();
+  await expect(page.locator('#dock')).toBeVisible();
+  await page.locator('#tKpi').click();
+  await expect(page.locator('#dock')).toBeHidden();
+  expect(errors).toEqual([]);
+});

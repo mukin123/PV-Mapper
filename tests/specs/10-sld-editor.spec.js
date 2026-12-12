@@ -1,6 +1,6 @@
 // Single-line diagram editor: move a TP to another feeder, move a feeder to another busbar section, reset.
 const { test, expect } = require('@playwright/test');
-const { openApp, importFile, waitForLayout, goTab } = require('../helpers/app');
+const { openApp, importFile, waitForLayout, goTab, resultLink } = require('../helpers/app');
 const { FIELD } = require('../helpers/field');
 
 async function openSld(page) {
@@ -9,7 +9,7 @@ async function openSld(page) {
   await waitForLayout(page);
   await expect(page.locator('#sSpec')).toHaveText(/\d/);
   await goTab(page, 'file');
-  await page.locator('#rlSld').click();
+  await resultLink(page, 'rlSld');
   await expect(page.locator('#sldvBody table.sldt').first()).toBeVisible();
 }
 const rowsText = page => page.locator('#sldvBody .sldtW > div > table tbody tr').allInnerTexts();
@@ -32,7 +32,7 @@ test('a TP can be moved to another feeder and back to automatic', async ({ page 
   // kept in the project after reload
   await page.reload();
   await goTab(page, 'file');
-  await page.locator('#rlSld').click();
+  await resultLink(page, 'rlSld');
   rows = await rowsText(page);
   expect(rows[1]).toMatch(/ТП2–ТП4/);
 
