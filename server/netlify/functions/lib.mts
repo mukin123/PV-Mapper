@@ -42,12 +42,14 @@ export default async (req: Request) => {
   const list = lib[type].filter((x) => !same(x, item));
   if (del) {
     if (list.length === lib[type].length) return json({ error: "Няма такъв запис." }, 404);
-  } else {
-    list.push({ ...item, t: typeof item.t === "number" && body.restore ? item.t : Date.now() });
   }
+  const saved = del ? null : { ...item, t: typeof item.t === "number" && body.restore ? item.t : Date.now() };
+  const updated = !del && list.length < lib[type].length;
+  if (saved) list.push(saved);
   lib[type] = list;
   await store.setJSON(KEY, lib);
-  return json({ ok: true, count: list.length });
+  // The library page uses item (to select it in the project) and updated (an existing record was replaced).
+  return json(saved ? { ok: true, count: list.length, item: saved, updated } : { ok: true, count: list.length });
 };
 
 export const config: Config = { path: "/api/lib" };
