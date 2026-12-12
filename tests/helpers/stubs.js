@@ -37,6 +37,14 @@ function openMeteo(url) {
 // PVGIS monthly answer (same shape as the /api/pvgis Netlify function returns).
 function pvgis(url) {
   const u = new URL(url);
+  if (u.searchParams.get('tool') === 'horizon') return {
+    inputs: { location: { latitude: +u.searchParams.get('lat'), longitude: +u.searchParams.get('lon'), elevation: 432 } },
+    outputs: {
+      horizon_profile: Array.from({ length: 49 }, (_, i) => ({ A: -180 + i * 7.5, H_hor: i % 8 === 2 ? 4.2 : 1.1 })),
+      summer_solstice: Array.from({ length: 49 }, (_, i) => ({ 'A_sun(s)': -120 + i * 5, 'H_sun(s)': Math.max(0, 70 - Math.abs(i - 24) * 3) })),
+      winter_solstice: Array.from({ length: 49 }, (_, i) => ({ 'A_sun(w)': -60 + i * 2.5, 'H_sun(w)': Math.max(0, 24 - Math.abs(i - 24)) })),
+    },
+  };
   const axis = u.searchParams.get('inclined_axis') === '1';
   const angle = +(u.searchParams.get('angle') || 0);
   const k = 1 + (axis ? 0.25 : Math.min(angle, 35) / 35 * 0.12);
