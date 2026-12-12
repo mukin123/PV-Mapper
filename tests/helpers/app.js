@@ -17,8 +17,17 @@ async function openApp(page, { viewport } = {}) {
   return errors;
 }
 
+// In the new look the 8 steps are grouped into 4; a step without its own button opens with its group.
+const GROUPS = [['site'], ['mount', 'terrain'], ['elec', 'bess'], ['yield', 'fin', 'file']];
 async function goTab(page, tab) {
-  await page.locator(`#tabs [data-go="${tab}"]`).click();
+  const own = page.locator(`#tabs [data-go="${tab}"]`);
+  if (await own.isVisible()) return own.click();
+  const g = GROUPS.find(x => x.includes(tab)) || [tab];
+  for (const k of g) {
+    const b = page.locator(`#tabs [data-go="${k}"]`);
+    if (await b.isVisible()) return b.click();
+  }
+  await own.click();
 }
 
 // Opens Площи → Импорт dialog.

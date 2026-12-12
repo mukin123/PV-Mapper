@@ -1378,6 +1378,7 @@
 "Тема":"Theme",
 "Класически изглед":"Classic look",
 "Нов изглед":"New look",
+"Оборудване и разположение":"Equipment and layout",
 "Темп. коеф. Isc (%/°C)":"Temp. coef. Isc (%/°C)",
 "Темп. коеф. Pmax (%/°C)":"Temp. coef. Pmax (%/°C)",
 "Темп. коеф. Voc (%/°C)":"Temp. coef. Voc (%/°C)",
