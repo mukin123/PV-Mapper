@@ -2832,6 +2832,14 @@ try{
   }
 }catch(e){console.warn("LOADERR",e&&e.message)}
 delete S.poly;
+/* огромни площи (напр. морето от кадастъра) блокират изчисленията – махаме ги при зареждане */
+var MAX_PLOT_M2=1000*10000;
+function dropHugePlots(st){
+  if(!st||!Array.isArray(st.plots))return 0;var P=[],I=[],n=0,inf=Array.isArray(st.plotInfo)?st.plotInfo:[];
+  st.plots.forEach(function(p,i){var a=0;try{a=Math.abs(areaLL(p))}catch(e){}if(a>MAX_PLOT_M2){n++;return}P.push(p);I.push(inf[i]==null?null:inf[i])});
+  if(n){st.plots=P;st.plotInfo=I}return n;
+}
+var HUGE_DROPPED=0;try{HUGE_DROPPED=dropHugePlots(S);(S.subs||[]).forEach(function(sb){if(sb&&sb.state)HUGE_DROPPED+=dropHugePlots(sb.state)});if(HUGE_DROPPED)setTimeout(function(){try{toast("Махната е прекалено голяма площ (над 1000 ха) – тя блокираше приложението.",7000)}catch(e){}},1500)}catch(e){}
 if(S.prm.prOn===undefined)S.prm.prOn=true;
 if(!(S.prm.prT>0))S.prm.prT=S.sys==="roof"?83:85;
 while(S.plotInfo.length<S.plots.length)S.plotInfo.push(null);S.plotInfo.length=S.plots.length;
@@ -8904,7 +8912,7 @@ function featRings(f){
   return out;
 }
 function addFeatures(fs){
-  var added=0,removed=0;
+  var added=0,removed=0,huge=0;
   fs.forEach(function(f){
     var id=f.properties&&f.properties.id_localid,ix=-1;
     S.plotInfo.forEach(function(inf,i){if(inf&&inf.id===id)ix=i});
@@ -8913,12 +8921,15 @@ function addFeatures(fs){
       removed++;return;
     }
     if(ix>=0)return;
+    var fa=0;featRings(f).forEach(function(r){fa+=Math.abs(areaLL(r))});
+    if(fa>MAX_PLOT_M2){huge++;return}
     featRings(f).forEach(function(r){S.plots.push(r);S.plotInfo.push({id:id,a:f.properties.areavalue})});
     added++;
   });
   if(added&&appSet().autoMerge)try{autoMergeNew(S.plots.length-added)}catch(e){}
   if(added||removed){angCache={};renderPoly();renderShapeList();save();calc(true)}
-  return{added:added,removed:removed};
+  if(huge)toast("Площта е прекалено голяма (над 1000 ха) и не е добавена.",5000);
+  return{added:added,removed:removed,huge:huge};
 }
 /* извън България и Полша: очертания на ниви и площи от OpenStreetMap (landuse) */
 var OVP=["https://overpass-api.de/api/interpreter","https://overpass.private.coffee/api/interpreter","https://maps.mail.ru/osm/tools/overpass/api/interpreter"];
@@ -8941,7 +8952,7 @@ function osmField(ll){
     });
     if(!best){toast("Тук няма очертание в OpenStreetMap. Начертай площта ръчно.",5000);return}
     var f={properties:{id_localid:best.id,areavalue:best.a},geometry:{type:"Polygon",coordinates:[best.r.map(function(p){return[p[1],p[0]]})]}};
-    var rr=addFeatures([f]);toast((rr.removed?"Махната площ ":"Добавена площ от OpenStreetMap ")+(best.lu?"("+best.lu+") ":"")+nf(best.a/10000,2)+" ха. Не е кадастрален имот – провери границите.",6000);
+    var rr=addFeatures([f]);if(rr.huge)return;toast((rr.removed?"Махната площ ":"Добавена площ от OpenStreetMap ")+(best.lu?"("+best.lu+") ":"")+nf(best.a/10000,2)+" ха. Не е кадастрален имот – провери границите.",6000);
   }).catch(function(){toast("OpenStreetMap (Overpass) не отговаря. Опитай пак след малко.",5000)});
 }
 /* Полша: ULDK (GUGiK), връща WKT */
@@ -8959,12 +8970,12 @@ function queryParcel(ll){
   var ctry=typeof countryOf==="function"?countryOf(ll.lat,ll.lng):null;
   if(ctry==="Полша"){uldk("request=GetParcelByXY&xy="+ll.lng.toFixed(7)+","+ll.lat.toFixed(7)+",4326").then(function(f){
       if(!f){toast("Тук няма działka в кадастъра.");return}
-      var r=addFeatures([f]);toast((r.removed?"Махната ":"Добавена ")+"działka "+f.properties.id_localid+(r.removed?"":" · "+nf(f.properties.areavalue/10000,3)+" ха"),3000);
+      var r=addFeatures([f]);if(r.huge)return;toast((r.removed?"Махната ":"Добавена ")+"działka "+f.properties.id_localid+(r.removed?"":" · "+nf(f.properties.areavalue/10000,3)+" ха"),3000);
     }).catch(function(){toast("Полският кадастър (ULDK) не отговаря.",5000)});return}
   if(ctry&&ctry!=="България"){osmField(ll);return}
   cadQuery("geometry="+ll.lng.toFixed(7)+","+ll.lat.toFixed(7)+"&geometryType=esriGeometryPoint&inSR=4326&spatialRel=esriSpatialRelIntersects").then(function(fs){
     if(!fs.length){toast("Тук няма имот в кадастралната карта.");return}
-    var r=addFeatures(fs.slice(0,1)),id=fs[0].properties.id_localid;
+    var r=addFeatures(fs.slice(0,1)),id=fs[0].properties.id_localid;if(r.huge)return;
     toast(r.removed?"Махнат имот "+id:"Добавен имот "+id+" · "+nf((fs[0].properties.areavalue||0)/10000,3)+" ха",2500);
   }).catch(function(){toast("Кадастърът не отговаря. Провери интернета и опитай пак.",5000)});
 }
