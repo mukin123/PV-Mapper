@@ -5728,18 +5728,53 @@ var SET_DEF={ratio:{fixed:1.35,track:1.25,ew:1.45,roof:1.3},ssMin:50};
 function appSet(){var o={};try{o=JSON.parse(localStorage.getItem("pvplaner.settings")||"{}")||{}}catch(_){}o.ratio=Object.assign({},SET_DEF.ratio,o.ratio||{});if(!(o.ssMin>=0))o.ssMin=SET_DEF.ssMin;return o}
 function ratioDef(m){var r=appSet().ratio[m];return r>0?+r:1.3}
 function applyRatioDef(){S.elec.ratio=ratioDef(S.prm.mode);try{buildForms()}catch(_){}}
-function setPanel2(){var o=$("lossv"),A=appSet(),MN=[["fixed","Фиксирана, юг"],["track","Тракер"],["ew","Изток–запад"],["roof","Покрив"]];o.hidden=false;o.classList.remove("side");o.querySelector(".rbar b").textContent="Настройки по подразбиране";
+/* още стойности по подразбиране от Настройки (разположение, загуби, финанси, батерия) – важат за нов проект */
+var LAY_K=["margin","shMode","shT","shAng","pitch","tgap"];
+var FING_DEF={opexKwp:12,deg:0.5,esc:2,infl:2,disc:6,life:25,sellP:70,batOpexPct:2};
+var FING_F=[["sellP","Цена на енергията (EUR/MWh)"],["opexKwp","OPEX (EUR/kWp/г)"],["deg","Деградация (%/г)"],["esc","Ръст на цената (%/г)"],["infl","Инфлация на OPEX (%/г)"],["disc","Дисконт (%)"],["life","Срок (години)"],["batOpexPct","OPEX батерия (%)"]];
+var SYS_N=[["roof","Покрив"],["ground","Земя – собствено потребление"],["utility","Земя – продажба към мрежата"]];
+function finDef(sys){var A=appSet();return Object.assign({},FIN_DEF[sys]||{},(A.finSys||{})[sys]||{})}
+function applySetDefs(){var A=appSet(),P=S.prm;
+  if(A.lay)LAY_K.forEach(function(k){if(A.lay[k]!=null)P[k]=A.lay[k]});
+  if(A.loss)S.loss=Object.assign({},LOSS_DEF,A.loss,{name:"По подразбиране (Настройки)"});
+  if(A.fin)Object.assign(S.fin,FING_DEF,A.fin);if(A.finSys&&A.finSys[S.sys])Object.assign(S.fin,finDef(S.sys));
+  if(A.batCost>0)S.bat.cost=A.batCost;
+  try{writePrm()}catch(_){}try{lossInfo()}catch(_){}try{buildForms()}catch(_){}
+}
+function setPanel2(){var o=$("lossv"),A=appSet(),LY=Object.assign({},DEF_PRM,A.lay||{}),LS=Object.assign({},LOSS_DEF,A.loss||{}),FG=Object.assign({},FING_DEF,A.fin||{}),MN=[["fixed","Фиксирана, юг"],["track","Тракер"],["ew","Изток–запад"],["roof","Покрив"]];o.hidden=false;o.classList.remove("side");o.querySelector(".rbar b").textContent="Настройки по подразбиране";
   $("lossBody").innerHTML='<div class="card"><h2>Тема</h2><div class="seg" id="setTheme"><button type="button" data-t="dark">☾ Тъмна</button><button type="button" data-t="light">☀ Светла</button></div>'+
   '<h2 style="margin-top:14px">DC/AC съотношение по тип монтаж</h2><div class="grid2">'+MN.map(function(m){return'<label>'+m[1]+'<input type="number" step="0.01" min="0.8" max="2.5" data-r="'+m[0]+'" value="'+A.ratio[m[0]]+'"></label>'}).join("")+
   '</div><p class="note">Прилага се при смяна на типа монтаж (избор на конструкция) и при нов проект. Ръчно зададеното DC/AC в „4 Ел. част“ остава, докато не смениш монтажа.</p>'+
   '<h2 style="margin-top:14px">Подстанция</h2><div class="grid2"><label>Собствена подстанция СН/ВН над (MW AC за целия проект)<input type="number" step="1" min="0" id="setSsMin" value="'+A.ssMin+'"></label></div><p class="note">Под прага централата се присъединява на СН без собствена ПС, над него – с ПС. Важи, докато не включиш или изключиш подстанцията на ръка в проекта.</p>'+
+  '<h2 style="margin-top:14px">Разположение</h2><div class="grid2"><label>Отстъп от границата (m)<input type="number" step="0.5" min="0" data-ly="margin" value="'+LY.margin+'"></label>'+
+  '<label>Отстояние между редовете (юг)<select data-ly="shMode">'+$("shMode").innerHTML+'</select></label>'+
+  '<label data-lyw="time">Без сянка от (слънчево време)<select data-ly="shT">'+$("shT").innerHTML+'</select></label>'+
+  '<label data-lyw="angle">Ъгъл на засенчване (°)<input type="number" step="0.5" min="0" data-ly="shAng" value="'+(LY.shAng||"")+'"></label>'+
+  '<label data-lyw="pitch">Стъпка на редовете (m)<input type="number" step="0.1" min="0" data-ly="pitch" value="'+(LY.pitch||"")+'"></label>'+
+  '<label>Разстояние между масите в реда (m)<input type="number" step="0.1" min="0" data-ly="tgap" value="'+LY.tgap+'"></label></div>'+
+  '<p class="note">Конструкцията със ☆ в библиотеката може да смени разстоянието между масите.</p>'+
+  '<h2 style="margin-top:14px">Загуби</h2><div class="grid2">'+LOSS_F.map(function(f){var v=LS[f[0]];return'<label>'+f[1]+(f[2]==="sel"?'<select data-ls="'+f[0]+'">'+f[3].map(function(x){return'<option value="'+x+'"'+(+v===x?" selected":"")+'>'+(x||"автоматично")+'</option>'}).join("")+'</select>':'<input type="number" step="0.1" data-ls="'+f[0]+'" value="'+v+'">')+'</label>'}).join("")+'</div>'+
+  '<h2 style="margin-top:14px">Финанси</h2><div class="grid2">'+SYS_N.map(function(q){var d=finDef(q[0]);return'<label>'+q[1]+': EPC (EUR/Wp)<input type="number" step="0.01" min="0" data-fs="'+q[0]+'.eurWp" value="'+d.eurWp+'"></label><label>'+q[1]+': модули и монтаж (EUR/Wp)<input type="number" step="0.01" min="0" data-fs="'+q[0]+'.pvEurWp" value="'+d.pvEurWp+'"></label>'}).join("")+
+  FING_F.map(function(f){return'<label>'+f[1]+'<input type="number" step="0.1" data-fg="'+f[0]+'" value="'+FG[f[0]]+'"></label>'}).join("")+'</div>'+
+  '<h2 style="margin-top:14px">Батерия (BESS)</h2><div class="grid2"><label>Цена (EUR/kWh)<input type="number" step="1" min="0" id="setBatCost" value="'+(A.batCost>0?A.batCost:150)+'"></label></div>'+
+  '<p class="note">Разположението, загубите, финансите и батерията се прилагат при нов проект. Цените по тип система се прилагат и при смяна на вида система.</p>'+
   '<h2 style="margin-top:14px">Имоти</h2><label class="chk"><input type="checkbox" id="setAutoM"'+(A.autoMerge?" checked":"")+'> Сливай автоматично съседните имоти при добавяне от кадастъра</label><p class="note">Слетите имоти се виждат като една площ с описание от кои имоти е съставена и могат да се разделят обратно от „Площи и зони“.</p>'+
   '<div class="row" style="margin-top:8px"><button type="button" class="primary" id="setSave">Запази</button><button type="button" id="setNow">Запази и приложи към текущия подобект (DC/AC, сливане на имоти)</button><button type="button" id="setRst">Върни стандартните</button></div></div>'+
   '<p class="note">Оборудването по подразбиране (панел, конструкция, инвертор, ТП, батерия, PCS) се задава със ☆ в библиотеката.</p>';
-  function read(){var r={};Array.prototype.forEach.call(document.querySelectorAll("#lossBody [data-r]"),function(e){var v=parseFloat(e.value);if(v>0)r[e.dataset.r]=v});var a=appSet();a.ratio=Object.assign(a.ratio,r);var sm=parseFloat($("setSsMin").value);if(sm>=0)a.ssMin=sm;a.autoMerge=!!$("setAutoM").checked;localStorage.setItem("pvplaner.settings",JSON.stringify(a))}
+  function read(){var r={};Array.prototype.forEach.call(document.querySelectorAll("#lossBody [data-r]"),function(e){var v=parseFloat(e.value);if(v>0)r[e.dataset.r]=v});var a=appSet();a.ratio=Object.assign(a.ratio,r);var sm=parseFloat($("setSsMin").value);if(sm>=0)a.ssMin=sm;a.autoMerge=!!$("setAutoM").checked;
+    var q=function(s){return document.querySelectorAll("#lossBody "+s)},nv=function(e){var v=e.value.trim();return v===""?null:parseFloat(v)};
+    a.lay={};Array.prototype.forEach.call(q("[data-ly]"),function(e){var k=e.dataset.ly;if(e.tagName==="SELECT")a.lay[k]=e.value;else if(k==="shAng"||k==="pitch")a.lay[k]=e.value.trim();else{var v=nv(e);if(v!=null&&v>=0)a.lay[k]=v}});
+    a.loss={};Array.prototype.forEach.call(q("[data-ls]"),function(e){var v=nv(e);if(v!=null&&!isNaN(v))a.loss[e.dataset.ls]=v});
+    a.fin={};Array.prototype.forEach.call(q("[data-fg]"),function(e){var v=nv(e);if(v!=null&&!isNaN(v))a.fin[e.dataset.fg]=v});
+    a.finSys={};Array.prototype.forEach.call(q("[data-fs]"),function(e){var k=e.dataset.fs.split("."),v=nv(e);if(v!=null&&v>0){a.finSys[k[0]]=a.finSys[k[0]]||{};a.finSys[k[0]][k[1]]=v}});
+    var bc=parseFloat($("setBatCost").value);if(bc>0)a.batCost=bc;
+    localStorage.setItem("pvplaner.settings",JSON.stringify(a))}
   $("setSave").onclick=function(){read();toast("Настройките са запазени.");o.hidden=true;try{ssAuto()}catch(_){}};
   $("setNow").onclick=function(){read();if(appSet().autoMerge&&S.plots.length>1){if(autoMergeNew(0)){angCache={};renderPoly();renderShapeList()}}applyRatioDef();save();schedule(true);toast("DC/AC "+nf(S.elec.ratio,2)+" е приложено.");o.hidden=true};
   $("setRst").onclick=function(){localStorage.removeItem("pvplaner.settings");setPanel2()};
+  var lyUI=function(){var m=document.querySelector('#lossBody [data-ly="shMode"]');if(!m)return;Array.prototype.forEach.call(document.querySelectorAll("#lossBody [data-lyw]"),function(e){e.style.display=e.dataset.lyw===m.value?"":"none"})};
+  Array.prototype.forEach.call(document.querySelectorAll("#lossBody select[data-ly]"),function(e){e.value=LY[e.dataset.ly]||e.value});
+  document.querySelector('#lossBody [data-ly="shMode"]').onchange=lyUI;lyUI();
   var thUI=function(){Array.prototype.forEach.call(document.querySelectorAll("#setTheme button"),function(b){b.classList.toggle("on",b.dataset.t===(S.ui.theme==="light"?"light":"dark"))})};
   Array.prototype.forEach.call(document.querySelectorAll("#setTheme button"),function(b){b.onclick=function(){setTheme(b.dataset.t);thUI()}});thUI();
 }
@@ -6363,7 +6398,7 @@ function syncSysUI(){
 function setSys(sys,init){
   S.sys=sys;
   var pm0=S.prm.mode;if(sys==="roof")S.prm.mode="roof";else if(S.prm.mode==="roof"){S.prm.mode="fixed";S.prm.angle=0}if(S.prm.mode!==pm0)S.elec.ratio=ratioDef(S.prm.mode);
-  if(!init){Object.assign(S.fin,FIN_DEF[sys]);S.prm.prOn=true;S.prm.prT=sys==="roof"?83:(S.prm.bif?88:85)}
+  if(!init){Object.assign(S.fin,finDef(sys));S.prm.prOn=true;S.prm.prT=sys==="roof"?83:(S.prm.bif?88:85)}
   syncSysUI();
 }
 function onSysChange(sys){
@@ -7757,7 +7792,7 @@ delete S.newProj;
 if(S.tab==="site"&&S.prm.mode!=="roof")setTimeout(function(){if(S.tab==="site")subReassign()},900);
 dockSeg(S.ui.dock||(S.subs&&S.subs.length>1?"tot":"sub"));if(S.ui.dockOff&&innerWidth>860)document.documentElement.classList.add("dockoff");
 setTimeout(function(){setTab(S.tab||"site");topbarUI()},50);
-if(typeof DEFNEW!=="undefined"&&DEFNEW)setTimeout(function(){applyRatioDef();if(S.plots&&S.plots.length)schedule(true);if(applyDefs(["tbl","pan","ond","tr"]))toast("Заредено е оборудването по подразбиране (★).",3500);save();eqUI()},600);
+if(typeof DEFNEW!=="undefined"&&DEFNEW)setTimeout(function(){try{applySetDefs()}catch(_){}applyRatioDef();if(S.plots&&S.plots.length)schedule(true);if(applyDefs(["tbl","pan","ond","tr"]))toast("Заредено е оборудването по подразбиране (★).",3500);save();eqUI()},600);
 renderProjList();loadSrvProjects();
 window.addEventListener("pvprefs",function(){toast("Настройките са обновени от сървъра (от друго устройство).",3500)});
 
