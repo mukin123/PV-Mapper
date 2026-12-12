@@ -72,3 +72,25 @@ test('new look: bulk area actions are under „⋯ Още действия“', 
   await expect(page.locator('#iaMerge')).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test('new look: a saved project is saved again automatically after a change', async ({ page }) => {
+  const errors = await openApp(page);
+  await importFile(page, 'field.geojson', FIELD);
+  await waitForLayout(page);
+  await expect(page.locator('#qSave')).toHaveText('💾 Запази');
+  await page.locator('#tProj').click();
+  await page.fill('#pwName', 'Авто');
+  await page.locator('#pwSave').click();
+  await expect(page.locator('#toast')).toContainText('записан на сървъра');
+  await page.locator('#lossv .rbar button').click();
+  await expect(page.locator('#qSave')).toHaveText('✓ Запазено');
+  let posts = 0;
+  page.on('request', r => { if (r.method() === 'POST' && /api\/proj/.test(r.url())) posts++; });
+  await goTab(page, 'terrain');
+  await page.fill('#margin', '12');
+  await page.locator('#margin').dispatchEvent('change');
+  await expect(page.locator('#qSave')).toHaveText('● Промени…');
+  await expect(page.locator('#qSave')).toHaveText('✓ Запазено', { timeout: 30000 });
+  expect(posts).toBe(1);
+  expect(errors).toEqual([]);
+});

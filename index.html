@@ -7901,7 +7901,7 @@ function adoptState(st){
 }
 $("qSave").onclick=function(){
   if(!$("pName").value.trim()){var n=prompt("Име на проекта:",S.pname||"");if(!n||!n.trim())return;$("pName").value=n.trim();try{$("pName").dispatchEvent(new Event("input"))}catch(_){}}
-  $("pSave").click();setTimeout(projStatus,1500);
+  asOff=false;$("pSave").click();setTimeout(projStatus,1500);
 };
 /* на телефон надписът с броя панели отива в горната лента, за да не се закрива */
 (function(){var mq=window.matchMedia("(max-width:860px)"),h=$("hud"),tb=$("toolbar"),home=h.parentNode,nx=h.nextSibling;
@@ -7961,9 +7961,24 @@ function projStatus(){
   if(localStorage.getItem("pvplaner.justLoaded")){localStorage.removeItem("pvplaner.justLoaded");sv={sig:projSig(),t:Date.now(),name:S.pname};localStorage.setItem("pvplaner.saved",JSON.stringify(sv))}
   var dirty=!sv||sv.sig!==projSig()||sv.name!==S.pname;
   e.className="note "+(dirty?"dirty":"ok");try{topbarUI()}catch(_){}if($("qSave"))$("qSave").classList.toggle("dirty",dirty);
+  try{autoSaveTick(dirty,!!(sv&&sv.name&&sv.name===S.pname))}catch(_){}
   e.textContent=!sv?(S.plots.length||S.facets.length?"● Нов проект – не е запазен. Въведи име и натисни 💾.":"Нов проект."):(dirty?"● Има незапазени промени (последен запис "+new Date(sv.t).toLocaleString("bg-BG")+")":"✓ Запазен на сървъра · "+new Date(sv.t).toLocaleString("bg-BG"));
 }
 function markSaved(){localStorage.setItem("pvplaner.saved",JSON.stringify({sig:projSig(),t:Date.now(),name:S.pname}));projStatus()}
+/* Нов изглед: автоматично запазване на сървъра. Само за проект, който вече е записан с име (първия запис прави човекът с „Запази“).
+   15 s след последната промяна; при грешка спира до следващия ръчен запис. Бутонът „Запази“ показва състоянието. */
+var asT=null,asBusy=false,asOff=false,qSaveHTML=null;
+function autoSaveUI(dirty,named){var b=$("qSave");if(!b)return;if(qSaveHTML==null)qSaveHTML=b.innerHTML;
+  if(!isUi2()){if(b.innerHTML!==qSaveHTML)b.innerHTML=qSaveHTML;return}
+  var k=asBusy?0:!named?1:dirty?(asOff?1:2):3,mob=innerWidth<=860,t=(mob?["…","💾","●","✓"]:["Запазвам…","💾 Запази","● Промени…","✓ Запазено"])[k];
+  if(b.textContent!==t)b.textContent=t;b.title=["Запазвам…","Запази проекта","Има промени – ще се запазят автоматично","Запазено на сървъра"][k]}
+function autoSaveTick(dirty,named){clearTimeout(asT);autoSaveUI(dirty,named);if(!isUi2()||!dirty||!named||asOff||asBusy)return;
+  asT=setTimeout(function(){if(drawing){autoSaveTick(true,true);return}var n=S.pname;if(!n)return;asBusy=true;autoSaveUI(true,true);
+    var kwp=last?(last.roof?last.kwp:last.plan&&last.plan.kwp):null,c=last&&last.ctx;
+    fetch(API_P,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:n,state:stateCopy(),kwp:kwp,lat:c?c.lat0:null,lng:c?c.lng0:null})})
+      .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||r.status);return j})})
+      .then(function(){asBusy=false;markSaved()})
+      .catch(function(e){asBusy=false;asOff=true;toast("Автоматичното запазване не успя ("+e.message+"). Натисни „Запази“.",5000);projStatus()})},15000)}
 $("pNew").onclick=function(){
   var e=$("pStatus");if(e&&e.classList.contains("dirty")&&!confirm("Има незапазени промени. Да започна ли нов проект?"))return;
   try{localStorage.setItem(KEY,JSON.stringify({sys:S.sys,view:S.view,ui:S.ui,lib:S.lib,sel:S.sel,invLib:S.invLib,loss:S.loss,fin:S.fin,newProj:1}));localStorage.removeItem("pvplaner.saved")}catch(_){}
@@ -8595,7 +8610,7 @@ function setTheme(t){S.ui.theme=t;document.documentElement.classList.toggle("lig
   if(HZ&&HZ.d)setTimeout(renderHorizon,0);
   var mt=document.querySelector('meta[name="theme-color"]');if(mt)mt.content=t==="light"?"#eef2f7":"#090e1b";save()}
 /* Изглед: нов (изчистен) или класически. Нов е по подразбиране; класическият връща предишния вид. */
-function setLook(k){S.ui.look=k==="classic"?"classic":"new";document.documentElement.classList.toggle("ui2",S.ui.look!=="classic");try{setTab(S.tab||"site");subUI();dockApply()}catch(_){}if(HZ&&HZ.d)setTimeout(renderHorizon,0);save()}
+function setLook(k){S.ui.look=k==="classic"?"classic":"new";document.documentElement.classList.toggle("ui2",S.ui.look!=="classic");try{setTab(S.tab||"site");subUI();dockApply();projStatus()}catch(_){}if(HZ&&HZ.d)setTimeout(renderHorizon,0);save()}
 $("btnTheme").onclick=function(){setTheme(S.ui.theme==="light"?"dark":"light")};
 setTheme(S.ui.theme==="light"?"light":"dark");
 setFull(!!S.ui.full);
