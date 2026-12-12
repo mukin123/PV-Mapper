@@ -29,9 +29,10 @@
 })();</script>
 <script src="i18n.js"></script>
 <script src="sync.js"></script>
-<script>if(/netlify\.app$/.test(location.hostname))document.documentElement.className+=" nlb";try{var _u=JSON.parse(localStorage.getItem("pvplaner.v2")||"{}").ui;if(_u&&_u.theme==="light")document.documentElement.className+=" light"}catch(e){}</script>
+<script>if(/netlify\.app$/.test(location.hostname))document.documentElement.className+=" nlb";try{var _u=JSON.parse(localStorage.getItem("pvplaner.v2")||"{}").ui;if(_u&&_u.theme==="light")document.documentElement.className+=" light";if(!_u||_u.look!=="classic")document.documentElement.className+=" ui2"}catch(e){document.documentElement.className+=" ui2"}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
 <style>/* required styles */
 
 .leaflet-pane,
@@ -1220,6 +1221,49 @@ html.sidehid #mapwrap .leaflet-top.leaflet-left{margin-left:0}
   #side input[type=checkbox],#side input[type=radio]{width:22px;height:22px;min-height:0;flex:none}
   #lossBody label.chk{display:flex;flex-direction:row;gap:10px;align-items:center}#lossBody label.chk input{width:22px;height:22px;min-height:0;flex:none;margin:0}
 }
+/* ===== Нов изглед (html.ui2): спокойни цветове, един акцент, без светене. Класическият изглед е без този клас. ===== */
+html.ui2{--bg:#0f1216;--panel:rgba(22,26,32,.96);--panel-solid:#161a20;--ink:#e8eaed;--muted:#9aa3ae;--line:#2a313b;
+  --accent:#f5b83d;--accent2:#e8eaed;--accent-ink:#1a1206;--warn:#f5b83d;--good:#e8eaed;
+  --display:"IBM Plex Sans","Segoe UI",system-ui,sans-serif;--font:"IBM Plex Sans","Segoe UI",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,Consolas,monospace}
+html.ui2.light{--bg:#f4f5f7;--panel:rgba(255,255,255,.97);--panel-solid:#ffffff;--ink:#16191d;--muted:#5d6570;--line:#dde1e6;
+  --accent:#a86a00;--accent2:#16191d;--accent-ink:#ffffff;--warn:#a86a00;--good:#16191d}
+html.ui2 *{text-shadow:none!important;font-feature-settings:"locl" 0!important}
+html.ui2 #map{background:#1a1f25}html.ui2.light #map{background:#e6e9ed}
+html.ui2 #topbar,html.ui2 #side,html.ui2 #dock,html.ui2 #bnav,html.ui2 #bnMenu,html.ui2 #results{box-shadow:0 8px 24px rgba(0,0,0,.28)!important;backdrop-filter:none;-webkit-backdrop-filter:none}
+html.ui2 #topbar .tlogo,html.ui2 #sidehead b{font:600 15px var(--font);letter-spacing:.01em;text-transform:none;color:var(--ink)}
+html.ui2 .card{background:transparent;border-color:var(--line)}
+html.ui2.light .card{background:transparent}
+html.ui2 .card h2{font:600 14px var(--font);letter-spacing:0;text-transform:none;color:var(--ink)}
+html.ui2 #plotsExtra h3{color:var(--ink)!important;text-transform:none!important;letter-spacing:0!important;font-size:13px!important}
+html.ui2 button,html.ui2 .tb{background:var(--panel-solid);border-color:var(--line);box-shadow:none}
+html.ui2 .tb{background:var(--panel)}
+html.ui2 button:hover{border-color:var(--muted);color:var(--ink);box-shadow:none}
+html.ui2 button.primary,html.ui2 .tb.primary,html.ui2.light button.primary,html.ui2.light .tb.primary{background:var(--accent);color:var(--accent-ink);border-color:transparent;box-shadow:none;font-weight:600}
+html.ui2 button.primary:hover,html.ui2 .tb.primary:hover{filter:brightness(1.08);color:var(--accent-ink)}
+html.ui2 .seg button.on,html.ui2.light .seg button.on{background:var(--line);border-color:var(--line);color:var(--ink);box-shadow:none;font-weight:600}
+html.ui2 #tabs button.on,html.ui2 #bnav button.on,html.ui2.light #tabs button.on{background:var(--line);border-color:var(--accent);color:var(--ink);box-shadow:none}
+html.ui2 #tabs button i{opacity:1;color:var(--accent);font-family:var(--mono)}
+html.ui2 #bnav #bnCur{border-color:var(--accent);color:var(--ink)}
+html.ui2 #bnMenu button.on{border-color:var(--accent);color:var(--ink)}
+html.ui2 input,html.ui2 select{background:var(--bg);border-color:var(--line)}
+html.ui2.light input,html.ui2.light select{background:#fff}
+html.ui2 input:focus,html.ui2 select:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(245,184,61,.18)}
+html.ui2 #searchbox input{background:var(--panel);box-shadow:none}
+html.ui2 .tile{background:transparent;border-color:var(--line)}
+html.ui2 .tile b,html.ui2.light .tile b,html.ui2 .tiles .tile b{color:var(--ink)!important;font-family:var(--mono);font-weight:500;font-size:21px}
+html.ui2 .tile span{text-transform:none;letter-spacing:0;font-size:12px}
+html.ui2 dd{color:var(--ink);font-family:var(--mono)}
+html.ui2 #hud{font:500 13px var(--mono);color:var(--ink);box-shadow:none;background:var(--panel)}
+html.ui2 #kpi,html.ui2 #dockMini,html.ui2 #sumline{font-family:var(--mono);color:var(--ink)}
+html.ui2 #drawhint{color:var(--ink);border-color:var(--accent)}
+html.ui2 #qSave.dirty{border-color:var(--accent)!important;color:var(--accent)!important;box-shadow:none}
+html.ui2 .leaflet-bar{box-shadow:none;border-color:var(--line)}
+html.ui2 .leaflet-bar a,html.ui2 .leaflet-bar a:hover{background:var(--panel-solid);color:var(--ink);border-bottom-color:var(--line)}
+html.ui2 .leaflet-control-layers,html.ui2 .leaflet-control-attribution,html.ui2 .leaflet-control-scale-line{background:var(--panel)!important;color:var(--muted)!important}
+html.ui2 .basectl .bctog,html.ui2 .bcmenu{background:var(--panel-solid);color:var(--ink);border-color:var(--line)}
+html.ui2 .basectl.open .bctog{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+html.ui2 #side,html.ui2 #dock{scrollbar-color:var(--line) transparent}
+html.ui2 #grip::before{background:var(--muted);box-shadow:none}
 </style>
 </head>
 <body>
@@ -5755,7 +5799,7 @@ function applySetDefs(){var A=appSet(),P=S.prm;
   try{writePrm()}catch(_){}try{lossInfo()}catch(_){}try{buildForms()}catch(_){}
 }
 function setPanel2(){var o=$("lossv"),A=appSet(),LY=Object.assign({},DEF_PRM,A.lay||{}),LS=Object.assign({},LOSS_DEF,A.loss||{}),FG=Object.assign({},FING_DEF,A.fin||{}),MN=[["fixed","Фиксирана, юг"],["track","Тракер"],["ew","Изток–запад"],["roof","Покрив"]];o.hidden=false;o.classList.remove("side");o.querySelector(".rbar b").textContent="Настройки по подразбиране";
-  $("lossBody").innerHTML='<div class="card"><h2>Тема</h2><div class="seg" id="setTheme"><button type="button" data-t="dark">☾ Тъмна</button><button type="button" data-t="light">☀ Светла</button></div>'+
+  $("lossBody").innerHTML='<div class="card"><h2>Тема</h2><div class="seg" id="setTheme"><button type="button" data-t="dark">☾ Тъмна</button><button type="button" data-t="light">☀ Светла</button></div><div class="seg" id="setLook" style="margin-top:8px"><button type="button" data-k="new">Нов изглед</button><button type="button" data-k="classic">Класически изглед</button></div>'+
   '<h2 style="margin-top:14px">Език / Language</h2><div class="seg" id="setLang" data-notr><button type="button" data-l="bg">Български</button><button type="button" data-l="en">English</button></div>'+
   '<h2 style="margin-top:14px">DC/AC съотношение по тип монтаж</h2><div class="grid2">'+MN.map(function(m){return'<label>'+m[1]+'<input type="number" step="0.01" min="0.8" max="2.5" data-r="'+m[0]+'" value="'+A.ratio[m[0]]+'"></label>'}).join("")+
   '</div><p class="note">Прилага се при смяна на типа монтаж (избор на конструкция) и при нов проект. Ръчно зададеното DC/AC в „4 Ел. част“ остава, докато не смениш монтажа.</p>'+
@@ -5791,6 +5835,8 @@ function setPanel2(){var o=$("lossv"),A=appSet(),LY=Object.assign({},DEF_PRM,A.l
   document.querySelector('#lossBody [data-ly="shMode"]').onchange=lyUI;lyUI();
   var thUI=function(){Array.prototype.forEach.call(document.querySelectorAll("#setTheme button"),function(b){b.classList.toggle("on",b.dataset.t===(S.ui.theme==="light"?"light":"dark"))})};
   Array.prototype.forEach.call(document.querySelectorAll("#setTheme button"),function(b){b.onclick=function(){setTheme(b.dataset.t);thUI()}});thUI();
+  var lkUI=function(){Array.prototype.forEach.call(document.querySelectorAll("#setLook button"),function(b){b.classList.toggle("on",b.dataset.k===(S.ui.look==="classic"?"classic":"new"))})};
+  Array.prototype.forEach.call(document.querySelectorAll("#setLook button"),function(b){b.onclick=function(){setLook(b.dataset.k);lkUI()}});lkUI();
   var lgUI=function(){var l=window.pvI18n?window.pvI18n.lang:"bg";Array.prototype.forEach.call(document.querySelectorAll("#setLang button"),function(b){b.classList.toggle("on",b.dataset.l===l)})};
   Array.prototype.forEach.call(document.querySelectorAll("#setLang button"),function(b){b.onclick=function(){if(window.pvI18n){save();window.pvI18n.set(b.dataset.l)}lgUI()}});lgUI();
 }
@@ -8482,6 +8528,8 @@ $("btnFull2").onclick=function(){setFull(!S.ui.full)};
 function setTheme(t){S.ui.theme=t;document.documentElement.classList.toggle("light",t==="light");$("btnTheme").textContent=t==="light"?"☾":"☀";
   if(HZ&&HZ.d)setTimeout(renderHorizon,0);
   var mt=document.querySelector('meta[name="theme-color"]');if(mt)mt.content=t==="light"?"#eef2f7":"#090e1b";save()}
+/* Изглед: нов (изчистен) или класически. Нов е по подразбиране; класическият връща предишния вид. */
+function setLook(k){S.ui.look=k==="classic"?"classic":"new";document.documentElement.classList.toggle("ui2",S.ui.look!=="classic");if(HZ&&HZ.d)setTimeout(renderHorizon,0);save()}
 $("btnTheme").onclick=function(){setTheme(S.ui.theme==="light"?"dark":"light")};
 setTheme(S.ui.theme==="light"?"light":"dark");
 setFull(!!S.ui.full);
