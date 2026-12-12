@@ -41,6 +41,10 @@ const SUBK = ['plots', 'plotInfo', 'zones', 'facets', 'prm', 'sel', 'elec', 'roa
 test('with two PV subobjects the limit is one for the whole project', async ({ page }) => {
   // two identical PV subobjects -> limit = 0.5 x one subobject's MWp cuts a lot more than within one subobject
   const mwp = await tileNum(page, 'sPower');
+  // the app may still save its own state right after our write; retry until the reload shows both subobjects
+  const subB = page.locator('#subSel option', { hasText: /^B/ });
+  for (let k = 0; k < 4 && (await subB.count()) === 0; k++) {
+  await page.waitForTimeout(500);
   await page.evaluate(({ SUBK }) => {
     const s = JSON.parse(localStorage.getItem('pvplaner.v2'));
     const st = {}; SUBK.forEach(k => { if (s[k] !== undefined) st[k] = JSON.parse(JSON.stringify(s[k])); });
@@ -48,6 +52,8 @@ test('with two PV subobjects the limit is one for the whole project', async ({ p
     localStorage.setItem('pvplaner.v2', JSON.stringify(s));
   }, { SUBK });
   await page.reload(); await waitForLayout(page); await expect(page.locator('#sSpec')).toHaveText(/\d/);
+  }
+  await expect(subB).toHaveCount(1);
   const spec = await stableSpec(page);
   await goTab(page, 'elec');
   const inp = page.locator('#fInv input[data-path="gridLim"]');
