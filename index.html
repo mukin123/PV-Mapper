@@ -7411,6 +7411,8 @@ function sldTableHTML(light){var D=sldRowsLast;if(!D||!D.rows.length)return"";
 /* редактор: за всеки ТП – извод, за всеки извод – секция на шината. Пази се в S.sldEd и важи за схемата, таблицата и PDF отчета. */
 var sldEdOpen=false;
 function sldEditHTML(){var D=sldRowsLast;if(!D)return"";
+  /* състоянието се чете и от самия елемент: събитието toggle идва по-късно и може да изпревари прерисуването */
+  var cur=document.querySelectorAll("details.slded");if(cur.length)sldEdOpen=Array.prototype.some.call(cur,function(d){return d.open});
   var man=!!(S.sldEd&&((S.sldEd.tp&&Object.keys(S.sldEd.tp).length)||(S.sldEd.sec&&Object.keys(S.sldEd.sec).length)));
   var h='<details class="slded"'+(sldEdOpen?" open":"")+'><summary>✎ Редактирай изводи и ТП'+(man?" (ръчно)":"")+'</summary><div class="row" style="flex-wrap:wrap;gap:16px;align-items:flex-start;margin-top:6px">';
   if(D.secMax>1){h+='<div><b>Извод → секция на шината</b><table class="cmp sldt"><thead><tr><th>Подобект</th><th>Извод</th><th>Секция</th></tr></thead><tbody>';
