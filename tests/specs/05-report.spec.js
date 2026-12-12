@@ -92,7 +92,7 @@ test('single-line diagram shows PV strings under each inverter', async ({ page }
   const svg = page.locator('#sldvBody svg');
   await expect(svg).toBeVisible();
   const txt = await svg.textContent();
-  expect(txt).toMatch(/[\d,]+ стр\. × \d+ пан\./);
+  expect(txt).toMatch(/[\d,]+ стр\.\/инв\./);
   expect(txt).toMatch(/\d стринга/);
   expect(txt).not.toMatch(/NaN|undefined|Infinity/);
   if (process.env.SLD_SHOT) await page.screenshot({ path: process.env.SLD_SHOT, fullPage: false });
