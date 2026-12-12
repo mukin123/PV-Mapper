@@ -38,3 +38,12 @@ test('new look: 4 steps and the map tools are in two menus', async ({ page }) =>
   await expect(page.locator('#ddEdit .ddp button').first()).toContainText('Точки');
   expect(errors).toEqual([]);
 });
+
+test('new look: a new subobject is added from the subobject list', async ({ page }) => {
+  const errors = await openApp(page);
+  await expect(page.locator('#btnTheme')).toBeHidden();
+  await expect(page.locator('#subAdd')).toBeHidden();
+  await page.locator('#subSel').selectOption('new');
+  await expect(page.locator('#subSel option:not([value="new"])')).toHaveCount(2);
+  expect(errors).toEqual([]);
+});

@@ -1265,6 +1265,8 @@ html.ui2 .basectl.open .bctog{background:var(--accent);color:var(--accent-ink);b
 html.ui2 #side,html.ui2 #dock{scrollbar-color:var(--line) transparent}
 html.ui2 #grip::before{background:var(--muted);box-shadow:none}
 html.ui2 .ui2hide{display:none!important}
+/* нов изглед: горната лента без ☀ (темата е в ⚙) и без „+ Подобект“ (той е в падащото меню на подобекта) */
+html.ui2 #btnTheme,html.ui2 #tSub #subAdd{display:none!important}
 /* нов изглед: инструментите на картата са в две менюта „+ Добави ▾“ и „✎ ▾“; оригиналните бутони се виждат само докато са активни */
 .ui2dd{display:none;position:relative}html.ui2 .ui2dd{display:block}
 html.ui2 #mapwrap:has(#map.drawing) .ui2dd{display:none}
@@ -4787,6 +4789,7 @@ function subUI(){
   var has=S.subs&&S.subs.length>1;
   var sel=$("subSel");sel.innerHTML="";
   (S.subs&&S.subs.length?S.subs:[{name:"Обект"}]).forEach(function(sb,i){var o=document.createElement("option");o.value=i;o.textContent=sb.name+(sb.res&&sb.res.kwp?" · "+(sb.res.kwp>=1000?nf(sb.res.kwp/1000,2)+" MWp":nf(sb.res.kwp,0)+" kWp"):"");sel.appendChild(o)});
+  if(isUi2()){var on=document.createElement("option");on.value="new";on.textContent="+ Нов подобект";sel.appendChild(on)}
   sel.value=S.subIdx||0;
   $("subRen").hidden=$("subDel").hidden=!has;
   renderSubSum();subTotLine();try{dockTotUI();cmpAllRender();$("btnSldAll").hidden=!(S.subs&&S.subs.length>1);$("cmpAllBox").hidden=!(S.subs&&S.subs.length>1)}catch(_){}drawOtherSubs();if(typeof ssSelUI==="function")ssSelUI();
@@ -6770,7 +6773,7 @@ $("subKind").onchange=function(){var v=this.value,cur=S.noPV?(S.bessOn?"bess":"e
   if(v!==cur&&(S.plots.length||S.bessOn)&&!confirm("Смяна на вида на подобекта на „"+this.options[this.selectedIndex].text+"“?\nНастройките за панели/BESS на този подобект ще се променят.")){this.value=cur;return}
   setKind(v)};
 $("subFit").onclick=subFit;setTimeout(infraUI,250);
-$("subSel").onchange=function(){subSwitch(+this.value)};$("subAdd").onclick=subAdd;$("subAll").onclick=subRecalcAll;
+$("subSel").onchange=function(){if(this.value==="new"){this.value=S.subIdx||0;subAdd();return}subSwitch(+this.value)};$("subAdd").onclick=subAdd;$("subAll").onclick=subRecalcAll;
 $("subRen").onclick=function(){var sb=S.subs&&S.subs[S.subIdx];if(!sb)return;var n=prompt("Име на подобекта",sb.name);if(n&&n.trim()){sb.name=n.trim().slice(0,60);save();subUI()}};
 $("subDel").onclick=function(){if(!S.subs||S.subs.length<2)return;var sb=S.subs[S.subIdx];if(!confirm("Да изтрия ли подобект „"+sb.name+"“?"))return;S.subs.splice(S.subIdx,1);SUB3={};RPTC={};S.subIdx=0;subLoad(S.subs[0].state);if(S.subs.length===1){S.subs[0].state=subSnap()}writePrm();buildForms();renderLib();renderPoly();renderFacetUI();save();schedule(true);subUI()};
 setTimeout(subUI,200);$("btnImp").onclick=impForm;$("btnRoadReset").onclick=function(){S.roads.manual={};S.roads.rot={};S.roads.del={};S.roads.ang=0;buildForm("fRoad",SPEC_ROAD);save();schedule(true);toast("Пътищата са върнати в автоматично положение.")};
@@ -8577,7 +8580,7 @@ function setTheme(t){S.ui.theme=t;document.documentElement.classList.toggle("lig
   if(HZ&&HZ.d)setTimeout(renderHorizon,0);
   var mt=document.querySelector('meta[name="theme-color"]');if(mt)mt.content=t==="light"?"#eef2f7":"#090e1b";save()}
 /* Изглед: нов (изчистен) или класически. Нов е по подразбиране; класическият връща предишния вид. */
-function setLook(k){S.ui.look=k==="classic"?"classic":"new";document.documentElement.classList.toggle("ui2",S.ui.look!=="classic");try{setTab(S.tab||"site")}catch(_){}if(HZ&&HZ.d)setTimeout(renderHorizon,0);save()}
+function setLook(k){S.ui.look=k==="classic"?"classic":"new";document.documentElement.classList.toggle("ui2",S.ui.look!=="classic");try{setTab(S.tab||"site");subUI()}catch(_){}if(HZ&&HZ.d)setTimeout(renderHorizon,0);save()}
 $("btnTheme").onclick=function(){setTheme(S.ui.theme==="light"?"dark":"light")};
 setTheme(S.ui.theme==="light"?"light":"dark");
 setFull(!!S.ui.full);
