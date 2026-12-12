@@ -1177,7 +1177,12 @@ html.sidehid #mapwrap .leaflet-top.leaflet-left{margin-left:0}
   #hud{left:10px}
   /* телефон: картата е главна, панелът е плъзгащ се лист (свит / наполовина / цял) */
   body.sh-peek{--sh:66px}body.sh-half{--sh:46vh}
-  #btnHide{display:none!important}#sidehead>span{display:none}
+  /* бутон ⌄ скрива панела и долната лента; „☰ Меню“ ги връща */
+  #sidehead{position:relative}#sidehead>span{position:absolute;top:2px;right:0;display:flex}#sidehead>span>*:not(#btnHide){display:none!important}
+  #btnHide{font-size:0!important;min-height:36px!important;width:44px;padding:0!important}#btnHide::after{content:"⌄";font-size:22px;line-height:1}
+  html.sidehid #bnav,html.sidehid body::after{display:none}
+  html.sidehid #btnShow{bottom:calc(14px + env(safe-area-inset-bottom))!important}
+  html.sidehid .leaflet-bottom.leaflet-left,html.sidehid .leaflet-bottom.leaflet-right{bottom:0!important}
   #sidehead{cursor:grab}#grip{height:22px}
   #sumline{padding:0 2px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #toolbar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;pointer-events:auto;padding-bottom:2px}
@@ -1208,6 +1213,7 @@ html.sidehid #mapwrap .leaflet-top.leaflet-left{margin-left:0}
   /* телефон: полетата една под друга, за да не се режат етикети и падащи менюта */
   #side .grid2{grid-template-columns:1fr;gap:8px}#side .grid2>*{grid-column:auto!important}
   #side input[type=checkbox],#side input[type=radio]{width:22px;height:22px;min-height:0;flex:none}
+  #lossBody label.chk{display:flex;flex-direction:row;gap:10px;align-items:center}#lossBody label.chk input{width:22px;height:22px;min-height:0;flex:none;margin:0}
 }
 </style>
 </head>
@@ -5720,7 +5726,8 @@ function appSet(){var o={};try{o=JSON.parse(localStorage.getItem("pvplaner.setti
 function ratioDef(m){var r=appSet().ratio[m];return r>0?+r:1.3}
 function applyRatioDef(){S.elec.ratio=ratioDef(S.prm.mode);try{buildForms()}catch(_){}}
 function setPanel2(){var o=$("lossv"),A=appSet(),MN=[["fixed","Фиксирана, юг"],["track","Тракер"],["ew","Изток–запад"],["roof","Покрив"]];o.hidden=false;o.classList.remove("side");o.querySelector(".rbar b").textContent="Настройки по подразбиране";
-  $("lossBody").innerHTML='<div class="card"><h2>DC/AC съотношение по тип монтаж</h2><div class="grid2">'+MN.map(function(m){return'<label>'+m[1]+'<input type="number" step="0.01" min="0.8" max="2.5" data-r="'+m[0]+'" value="'+A.ratio[m[0]]+'"></label>'}).join("")+
+  $("lossBody").innerHTML='<div class="card"><h2>Тема</h2><div class="seg" id="setTheme"><button type="button" data-t="dark">☾ Тъмна</button><button type="button" data-t="light">☀ Светла</button></div>'+
+  '<h2 style="margin-top:14px">DC/AC съотношение по тип монтаж</h2><div class="grid2">'+MN.map(function(m){return'<label>'+m[1]+'<input type="number" step="0.01" min="0.8" max="2.5" data-r="'+m[0]+'" value="'+A.ratio[m[0]]+'"></label>'}).join("")+
   '</div><p class="note">Прилага се при смяна на типа монтаж (избор на конструкция) и при нов проект. Ръчно зададеното DC/AC в „4 Ел. част“ остава, докато не смениш монтажа.</p>'+
   '<h2 style="margin-top:14px">Подстанция</h2><div class="grid2"><label>Собствена подстанция СН/ВН над (MW AC за целия проект)<input type="number" step="1" min="0" id="setSsMin" value="'+A.ssMin+'"></label></div><p class="note">Под прага централата се присъединява на СН без собствена ПС, над него – с ПС. Важи, докато не включиш или изключиш подстанцията на ръка в проекта.</p>'+
   '<h2 style="margin-top:14px">Имоти</h2><label class="chk"><input type="checkbox" id="setAutoM"'+(A.autoMerge?" checked":"")+'> Сливай автоматично съседните имоти при добавяне от кадастъра</label><p class="note">Слетите имоти се виждат като една площ с описание от кои имоти е съставена и могат да се разделят обратно от „Площи и зони“.</p>'+
@@ -5730,6 +5737,8 @@ function setPanel2(){var o=$("lossv"),A=appSet(),MN=[["fixed","Фиксиран�
   $("setSave").onclick=function(){read();toast("Настройките са запазени.");o.hidden=true;try{ssAuto()}catch(_){}};
   $("setNow").onclick=function(){read();if(appSet().autoMerge&&S.plots.length>1){if(autoMergeNew(0)){angCache={};renderPoly();renderShapeList()}}applyRatioDef();save();schedule(true);toast("DC/AC "+nf(S.elec.ratio,2)+" е приложено.");o.hidden=true};
   $("setRst").onclick=function(){localStorage.removeItem("pvplaner.settings");setPanel2()};
+  var thUI=function(){Array.prototype.forEach.call(document.querySelectorAll("#setTheme button"),function(b){b.classList.toggle("on",b.dataset.t===(S.ui.theme==="light"?"light":"dark"))})};
+  Array.prototype.forEach.call(document.querySelectorAll("#setTheme button"),function(b){b.onclick=function(){setTheme(b.dataset.t);thUI()}});thUI();
 }
 function onMode(){
   var nm=$("mode").value;
@@ -8366,6 +8375,7 @@ $("btnTheme").onclick=function(){setTheme(S.ui.theme==="light"?"dark":"light")};
 setTheme(S.ui.theme==="light"?"light":"dark");
 setFull(!!S.ui.full);
 $("btnShow").onclick=function(){setPanel(true)};
+if(innerWidth<=860)$("btnShow").textContent="☰ Меню";
 Array.prototype.forEach.call(document.querySelectorAll(".card>h2"),function(h){
   h.onclick=function(){h.parentNode.classList.toggle("collapsed")};
 });
@@ -8412,6 +8422,7 @@ function setSheet(s){
     if(Math.abs(dy)<8){
       if(tgt&&tgt.closest&&tgt.closest("button,select,input,#sumline")){y0=null;return}
       setSheet(S.ui.sheet==="peek"?"half":(S.ui.sheet==="half"?"full":"peek"))}
+    else if(h<45&&dy<0){setSheet("peek");setPanel(false)}
     else setSheet(h<H*0.33?"peek":(h<H*0.75?"half":"full"));
     y0=null;
   }
@@ -8421,7 +8432,7 @@ function setSheet(s){
   g.addEventListener("mousedown",function(e){if(Date.now()-lastT<800||window.innerWidth>860)return;if(e.target.closest("button,select,input"))return;tgt=e.target;start(e.clientY);
     function mm(ev){move(ev.clientY)}function mu(ev){end(ev.clientY);document.removeEventListener("mousemove",mm);document.removeEventListener("mouseup",mu)}
     document.addEventListener("mousemove",mm);document.addEventListener("mouseup",mu)});
-  $("sumline").onclick=function(){setTab("res");if(S.ui.sheet==="peek")setSheet("half")};
+  $("sumline").onclick=function(){if(innerWidth<=860&&document.documentElement.classList.contains("dockopen")){document.documentElement.classList.remove("dockopen");return}setTab("res")};
   /* при отваряне на телефон с готов терен: картата на цял екран, панелът свит */
   setSheet(window.innerWidth<=860&&S.plots&&S.plots.length?"peek":(S.ui.sheet||"half"));
 })();
@@ -9117,7 +9128,13 @@ $("bn3d").onclick=function(){if(!$("btn3d").disabled)open3D();else toast("Пър
   prev.onclick=function(){var v=vis(),i=v.indexOf(S.tab);if(i>0)go(v[i-1])};
   next.onclick=function(){var v=vis(),i=v.indexOf(S.tab);if(i<0)go(v[0]);else if(i<v.length-1)go(v[i+1])};
   cur.onclick=function(e){e.stopPropagation();upd();menu.hidden=!menu.hidden};
-  document.addEventListener("click",function(e){if(!menu.hidden&&!menu.contains(e.target)&&e.target!==cur)menu.hidden=true});
+  var shut=function(e){if(!menu.hidden&&!menu.contains(e.target)&&!cur.contains(e.target))menu.hidden=true};
+  document.addEventListener("pointerdown",shut,true);document.addEventListener("touchstart",shut,{capture:true,passive:true});
+  document.addEventListener("keydown",function(e){if(e.key==="Escape")menu.hidden=true});
+  /* резултатът (горе) на телефон: затваря се с ✕ или с докосване извън него */
+  if(innerWidth<=860)$("dockHide").textContent="✕";
+  var dshut=function(e){var h=document.documentElement;if(innerWidth>860||!h.classList.contains("dockopen"))return;if($("dock").contains(e.target)||$("sumline").contains(e.target))return;h.classList.remove("dockopen")};
+  document.addEventListener("pointerdown",dshut,true);document.addEventListener("touchstart",dshut,{capture:true,passive:true});
   var mo=new MutationObserver(upd);Array.prototype.forEach.call(nv.querySelectorAll(":scope>button[data-go]"),function(b){mo.observe(b,{attributes:true,attributeFilter:["class","hidden"]})});
   upd();
 })();
