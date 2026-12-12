@@ -1,7 +1,7 @@
 // Report and exports: PDF report window, KMZ, Excel, GeoJSON.
 const fs = require('fs');
 const { test, expect } = require('@playwright/test');
-const { openApp, importFile, waitForLayout, goTab } = require('../helpers/app');
+const { openApp, importFile, waitForLayout, goTab, resultLink } = require('../helpers/app');
 const { FIELD } = require('../helpers/field');
 
 test.beforeEach(async ({ page }) => {
@@ -88,7 +88,7 @@ test('single-line diagram shows PV strings under each inverter', async ({ page }
   await goTab(page, 'site');
   await page.locator('#useSeg [data-use="utility"]').click();
   await waitForLayout(page);
-  await page.locator('#rlSld').click();
+  await resultLink(page, 'rlSld');
   const svg = page.locator('#sldvBody svg');
   await expect(svg).toBeVisible();
   const txt = await svg.textContent();
@@ -112,7 +112,7 @@ test('single-line diagram and its table are translated in English', async ({ pag
   await goTab(page, 'site');
   await page.locator('#useSeg [data-use="utility"]').click();
   await waitForLayout(page);
-  await page.locator('#rlSld').click();
+  await resultLink(page, 'rlSld');
   await expect(page.locator('#sldvBody table.sldt').first()).toBeVisible();
   await expect(page.locator('#sldvBody')).toContainText('MV feeder data');
   await page.locator('#sldvBody summary').click(); // the editor is checked too

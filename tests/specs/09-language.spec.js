@@ -18,7 +18,7 @@ test('switches the app between Bulgarian and English', async ({ page }) => {
   // New text added by the app later is translated too, and the results still work.
   await importFile(page, 'field.geojson', FIELD);
   await waitForLayout(page);
-  await expect(page.locator('#tabs [data-go="terrain"]')).toContainText('Layout');
+  await expect(page.locator('#tabs [data-go="mount"]')).toContainText(/layout/i);
   const cyr = await page.evaluate(() => {
     const out = [], w = document.createTreeWalker(document.getElementById('side'), NodeFilter.SHOW_TEXT);
     let n; while ((n = w.nextNode())) if (/[А-Яа-я]{3,}/.test(n.nodeValue) && n.parentElement.offsetParent) out.push(n.nodeValue.trim());

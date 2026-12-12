@@ -10,11 +10,13 @@ const BESS = { mw: 10, mwh: 40 };
 
 // The yield is refined in steps (weather, then PVGIS); read the tiles once they stop changing.
 async function finTiles(page) {
-  let prev = '', cur = null;
-  for (let i = 0; i < 20; i++) {
+  // stable = the same tiles, power and yield three reads in a row
+  let prev = '', same = 0, cur = null;
+  for (let i = 0; i < 30; i++) {
     cur = await finTilesNow(page);
-    const k = JSON.stringify(cur);
-    if (k === prev) return cur;
+    const k = JSON.stringify(cur) + await page.locator('#sPower').innerText() + await page.locator('#sYield').innerText();
+    same = k === prev ? same + 1 : 0;
+    if (same >= 2) return cur;
     prev = k; await page.waitForTimeout(1000);
   }
   return cur;
@@ -62,6 +64,8 @@ for (const mode of ['shift', 'arb']) {
     const capex0 = bgNum(base['CAPEX']), rev0 = bgNum(base['Приход, г. 1']), irr0 = bgNum(base['IRR']);
 
     await addBessSub(page, mode);
+    // the subobjects are recalculated in the background; wait until CAPEX includes the battery
+    await expect.poll(async () => bgNum((await finTilesNow(page))['CAPEX']) - capex0, { timeout: 30000 }).toBeGreaterThan(6e6 - capex0 * 0.03);
     const t = await finTiles(page);
     const out = await page.locator('#finOut').innerText();
     expect(out).not.toMatch(/NaN|undefined|Infinity/);

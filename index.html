@@ -29,9 +29,10 @@
 })();</script>
 <script src="i18n.js"></script>
 <script src="sync.js"></script>
-<script>if(/netlify\.app$/.test(location.hostname))document.documentElement.className+=" nlb";try{var _u=JSON.parse(localStorage.getItem("pvplaner.v2")||"{}").ui;if(_u&&_u.theme==="light")document.documentElement.className+=" light"}catch(e){}</script>
+<script>if(/netlify\.app$/.test(location.hostname))document.documentElement.className+=" nlb";try{var _u=JSON.parse(localStorage.getItem("pvplaner.v2")||"{}").ui;if(_u&&_u.theme==="light")document.documentElement.className+=" light";if(!_u||_u.look!=="classic")document.documentElement.className+=" ui2"}catch(e){document.documentElement.className+=" ui2"}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
 <style>/* required styles */
 
 .leaflet-pane,
@@ -1220,6 +1221,67 @@ html.sidehid #mapwrap .leaflet-top.leaflet-left{margin-left:0}
   #side input[type=checkbox],#side input[type=radio]{width:22px;height:22px;min-height:0;flex:none}
   #lossBody label.chk{display:flex;flex-direction:row;gap:10px;align-items:center}#lossBody label.chk input{width:22px;height:22px;min-height:0;flex:none;margin:0}
 }
+/* ===== Нов изглед (html.ui2): спокойни цветове, един акцент, без светене. Класическият изглед е без този клас. ===== */
+html.ui2{--bg:#0f1216;--panel:rgba(22,26,32,.96);--panel-solid:#161a20;--ink:#e8eaed;--muted:#9aa3ae;--line:#2a313b;
+  --accent:#f5b83d;--accent2:#e8eaed;--accent-ink:#1a1206;--warn:#f5b83d;--good:#e8eaed;
+  --display:"IBM Plex Sans","Segoe UI",system-ui,sans-serif;--font:"IBM Plex Sans","Segoe UI",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,Consolas,monospace}
+html.ui2.light{--bg:#f4f5f7;--panel:rgba(255,255,255,.97);--panel-solid:#ffffff;--ink:#16191d;--muted:#5d6570;--line:#dde1e6;
+  --accent:#a86a00;--accent2:#16191d;--accent-ink:#ffffff;--warn:#a86a00;--good:#16191d}
+html.ui2 *{text-shadow:none!important;font-feature-settings:"locl" 0!important}
+html.ui2 #map{background:#1a1f25}html.ui2.light #map{background:#e6e9ed}
+html.ui2 #topbar,html.ui2 #side,html.ui2 #dock,html.ui2 #bnav,html.ui2 #bnMenu,html.ui2 #results{box-shadow:0 8px 24px rgba(0,0,0,.28)!important;backdrop-filter:none;-webkit-backdrop-filter:none}
+html.ui2 #topbar .tlogo,html.ui2 #sidehead b{font:600 15px var(--font);letter-spacing:.01em;text-transform:none;color:var(--ink)}
+html.ui2 .card{background:transparent;border-color:var(--line)}
+html.ui2.light .card{background:transparent}
+html.ui2 .card h2{font:600 14px var(--font);letter-spacing:0;text-transform:none;color:var(--ink)}
+html.ui2 #plotsExtra h3{color:var(--ink)!important;text-transform:none!important;letter-spacing:0!important;font-size:13px!important}
+html.ui2 button,html.ui2 .tb{background:var(--panel-solid);border-color:var(--line);box-shadow:none}
+html.ui2 .tb{background:var(--panel)}
+html.ui2 button:hover{border-color:var(--muted);color:var(--ink);box-shadow:none}
+html.ui2 button.primary,html.ui2 .tb.primary,html.ui2.light button.primary,html.ui2.light .tb.primary{background:var(--accent);color:var(--accent-ink);border-color:transparent;box-shadow:none;font-weight:600}
+html.ui2 button.primary:hover,html.ui2 .tb.primary:hover{filter:brightness(1.08);color:var(--accent-ink)}
+html.ui2 .seg button.on,html.ui2.light .seg button.on{background:var(--line);border-color:var(--line);color:var(--ink);box-shadow:none;font-weight:600}
+html.ui2 #tabs button.on,html.ui2 #bnav button.on,html.ui2.light #tabs button.on{background:var(--line);border-color:var(--accent);color:var(--ink);box-shadow:none}
+html.ui2 #tabs button i{opacity:1;color:var(--accent);font-family:var(--mono)}
+html.ui2 #bnav #bnCur{border-color:var(--accent);color:var(--ink)}
+html.ui2 #bnMenu button.on{border-color:var(--accent);color:var(--ink)}
+html.ui2 input,html.ui2 select{background:var(--bg);border-color:var(--line)}
+html.ui2.light input,html.ui2.light select{background:#fff}
+html.ui2 input:focus,html.ui2 select:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(245,184,61,.18)}
+html.ui2 #searchbox input{background:var(--panel);box-shadow:none}
+html.ui2 .tile{background:transparent;border-color:var(--line)}
+html.ui2 .tile b,html.ui2.light .tile b,html.ui2 .tiles .tile b{color:var(--ink)!important;font-family:var(--mono);font-weight:500;font-size:18px}
+html.ui2 .tile span{text-transform:none;letter-spacing:0;font-size:12px}
+html.ui2 dd{color:var(--ink)}
+html.ui2 #hud{font:500 13px var(--mono);color:var(--ink);box-shadow:none;background:var(--panel)}
+html.ui2 #kpi,html.ui2 #dockMini,html.ui2 #sumline{font-family:var(--mono);color:var(--ink)}
+html.ui2 #drawhint{color:var(--ink);border-color:var(--accent)}
+html.ui2 #qSave.dirty{border-color:var(--accent)!important;color:var(--accent)!important;box-shadow:none}
+html.ui2 .leaflet-bar{box-shadow:none;border-color:var(--line)}
+html.ui2 .leaflet-bar a,html.ui2 .leaflet-bar a:hover{background:var(--panel-solid);color:var(--ink);border-bottom-color:var(--line)}
+html.ui2 .leaflet-control-layers,html.ui2 .leaflet-control-attribution,html.ui2 .leaflet-control-scale-line{background:var(--panel)!important;color:var(--muted)!important}
+html.ui2 .basectl .bctog,html.ui2 .bcmenu{background:var(--panel-solid);color:var(--ink);border-color:var(--line)}
+html.ui2 .basectl.open .bctog{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+html.ui2 #side,html.ui2 #dock{scrollbar-color:var(--line) transparent}
+html.ui2 #grip::before{background:var(--muted);box-shadow:none}
+html.ui2 .ui2hide{display:none!important}
+/* нов изглед: горната лента без ☀ (темата е в ⚙) и без „+ Подобект“ (той е в падащото меню на подобекта) */
+html.ui2 #btnTheme,html.ui2 #tSub #subAdd{display:none!important}
+#tKpi{display:none}
+.iaMore{margin:0 0 8px}.iaMore>summary{cursor:pointer;color:var(--muted);padding:6px 0;font-size:13px}.iaMore[open]>summary{color:var(--ink)}.iaMore .row{margin-top:6px}
+@media (max-width:1700px){html.ui2 #topbar .tlogo{display:none}}
+@media (min-width:861px){html.ui2 #tKpi{display:block;font:500 13px var(--mono);border:0;background:transparent;color:var(--ink);white-space:nowrap;max-width:42vw;overflow:hidden;text-overflow:ellipsis}
+  html.ui2 #tKpi[aria-expanded="true"]{color:var(--accent)}html.ui2 #dockShow{display:none!important}}
+/* нов изглед: инструментите на картата са в две менюта „+ Добави ▾“ и „✎ ▾“; оригиналните бутони се виждат само докато са активни */
+.ui2dd{display:none;position:relative}html.ui2 .ui2dd{display:block}
+html.ui2 #mapwrap:has(#map.drawing) .ui2dd{display:none}
+html.ui2 #btnZone,html.ui2 #btnARoad,html.ui2 #btnTpMap,html.ui2 #btnGateMap,html.ui2 #btnClear,html.ui2 #btnRedo{display:none!important}
+html.ui2 #btnParcel:not(.primary),html.ui2 #btnEdit:not([aria-pressed="true"]){display:none!important}
+html.ui2 #mapwrap:not(:has(#map.drawing)) #btnDraw{display:none!important}
+.ui2dd .ddp{position:absolute;top:calc(100% + 6px);left:0;z-index:1500;min-width:210px;display:flex;flex-direction:column;padding:6px;background:var(--panel-solid);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.35)}
+.ui2dd .ddp[hidden]{display:none}
+.ui2dd .ddp button{border:0;background:transparent;text-align:left;padding:10px 12px;min-height:42px;border-radius:8px;white-space:nowrap}
+.ui2dd .ddp button:hover{background:var(--line)}
 </style>
 </head>
 <body>
@@ -3724,7 +3786,7 @@ function calc0(final){
   drawPlan(cur,ctx);drawInfra(cur,ctx);
   last={plan:cur,ctx:ctx};if(final&&typeof SUB3!=="undefined")SUB3[S.subIdx||0]={plan:cur,ctx:ctx};
   $("btn3d").disabled=false;
-  setStats(cur,ctx);renderElec();if(final&&S.terr.view)setTimeout(renderTerrView,0);if(final&&(S.terr.show||S.terr.excl||S.tab==="terrain"))setTimeout(renderSlope,0);else if(!S.terr.show&&slopeLayer){map.removeLayer(slopeLayer);slopeLayer=null}
+  setStats(cur,ctx);renderElec();if(final&&S.terr.view)setTimeout(renderTerrView,0);if(final&&(S.terr.show||S.terr.excl||tabIs("terrain")))setTimeout(renderSlope,0);else if(!S.terr.show&&slopeLayer){map.removeLayer(slopeLayer);slopeLayer=null}
   if(final){
     plans={};plans[prm.mode]=cur;
     if(full)MODES.forEach(function(m){if(m!==prm.mode)plans[m]=planMode(m,ctx,true)});
@@ -4623,6 +4685,9 @@ function impAssign(polys,src,reas,nofit){
       '<div class="row iaFoot" style="margin-top:8px;position:sticky;bottom:0;z-index:3;background:var(--panel-solid);padding:8px 0;border-top:1px solid var(--line)"><button type="button" class="primary" id="iaGo">'+(reas?"Приложи":"Добави")+'</button><button type="button" id="iaX">Отказ</button></div>';
     var nm=$("iaNm")?$("iaNm").value:"g";
     BODY.innerHTML=h;$("iaNm").value=nm;
+    /* нов изглед: груповите действия (всички в текущия, сливане, изтриване, към забранени зони…) са скрити в „⋯ Още действия“ */
+    if(isUi2()&&$("iaCur")){var ir=$("iaCur").parentNode,dm=document.createElement("details");dm.className="iaMore";dm.open=!!window._iaMore;dm.addEventListener("toggle",function(){window._iaMore=dm.open});
+      var sm=document.createElement("summary");sm.textContent="⋯ Още действия";dm.appendChild(sm);ir.parentNode.insertBefore(dm,ir);dm.appendChild(ir)}
     if($("iaAll"))$("iaAll").onchange=function(){var on=this.checked;chk=polys.map(function(){return on});render()};
     Array.prototype.forEach.call(document.querySelectorAll(".iaSplit"),function(b){b.onclick=function(e){e.stopPropagation();split(+b.dataset.i)}});
     Array.prototype.forEach.call(document.querySelectorAll(".iaSel"),function(x){var i=+x.dataset.i;x.value=V[i];x.onchange=function(){V[i]=x.value;act=i;restyle();this.parentNode.parentNode.querySelector(".iaNum").style.background=col(V[i])};x.onfocus=function(){pick(i,true)}});
@@ -4732,6 +4797,7 @@ function subUI(){
   var has=S.subs&&S.subs.length>1;
   var sel=$("subSel");sel.innerHTML="";
   (S.subs&&S.subs.length?S.subs:[{name:"Обект"}]).forEach(function(sb,i){var o=document.createElement("option");o.value=i;o.textContent=sb.name+(sb.res&&sb.res.kwp?" · "+(sb.res.kwp>=1000?nf(sb.res.kwp/1000,2)+" MWp":nf(sb.res.kwp,0)+" kWp"):"");sel.appendChild(o)});
+  if(isUi2()){var on=document.createElement("option");on.value="new";on.textContent="+ Нов подобект";sel.appendChild(on)}
   sel.value=S.subIdx||0;
   $("subRen").hidden=$("subDel").hidden=!has;
   renderSubSum();subTotLine();try{dockTotUI();cmpAllRender();$("btnSldAll").hidden=!(S.subs&&S.subs.length>1);$("cmpAllBox").hidden=!(S.subs&&S.subs.length>1)}catch(_){}drawOtherSubs();if(typeof ssSelUI==="function")ssSelUI();
@@ -5755,7 +5821,7 @@ function applySetDefs(){var A=appSet(),P=S.prm;
   try{writePrm()}catch(_){}try{lossInfo()}catch(_){}try{buildForms()}catch(_){}
 }
 function setPanel2(){var o=$("lossv"),A=appSet(),LY=Object.assign({},DEF_PRM,A.lay||{}),LS=Object.assign({},LOSS_DEF,A.loss||{}),FG=Object.assign({},FING_DEF,A.fin||{}),MN=[["fixed","Фиксирана, юг"],["track","Тракер"],["ew","Изток–запад"],["roof","Покрив"]];o.hidden=false;o.classList.remove("side");o.querySelector(".rbar b").textContent="Настройки по подразбиране";
-  $("lossBody").innerHTML='<div class="card"><h2>Тема</h2><div class="seg" id="setTheme"><button type="button" data-t="dark">☾ Тъмна</button><button type="button" data-t="light">☀ Светла</button></div>'+
+  $("lossBody").innerHTML='<div class="card"><h2>Тема</h2><div class="seg" id="setTheme"><button type="button" data-t="dark">☾ Тъмна</button><button type="button" data-t="light">☀ Светла</button></div><div class="seg" id="setLook" style="margin-top:8px"><button type="button" data-k="new">Нов изглед</button><button type="button" data-k="classic">Класически изглед</button></div>'+
   '<h2 style="margin-top:14px">Език / Language</h2><div class="seg" id="setLang" data-notr><button type="button" data-l="bg">Български</button><button type="button" data-l="en">English</button></div>'+
   '<h2 style="margin-top:14px">DC/AC съотношение по тип монтаж</h2><div class="grid2">'+MN.map(function(m){return'<label>'+m[1]+'<input type="number" step="0.01" min="0.8" max="2.5" data-r="'+m[0]+'" value="'+A.ratio[m[0]]+'"></label>'}).join("")+
   '</div><p class="note">Прилага се при смяна на типа монтаж (избор на конструкция) и при нов проект. Ръчно зададеното DC/AC в „4 Ел. част“ остава, докато не смениш монтажа.</p>'+
@@ -5791,6 +5857,8 @@ function setPanel2(){var o=$("lossv"),A=appSet(),LY=Object.assign({},DEF_PRM,A.l
   document.querySelector('#lossBody [data-ly="shMode"]').onchange=lyUI;lyUI();
   var thUI=function(){Array.prototype.forEach.call(document.querySelectorAll("#setTheme button"),function(b){b.classList.toggle("on",b.dataset.t===(S.ui.theme==="light"?"light":"dark"))})};
   Array.prototype.forEach.call(document.querySelectorAll("#setTheme button"),function(b){b.onclick=function(){setTheme(b.dataset.t);thUI()}});thUI();
+  var lkUI=function(){Array.prototype.forEach.call(document.querySelectorAll("#setLook button"),function(b){b.classList.toggle("on",b.dataset.k===(S.ui.look==="classic"?"classic":"new"))})};
+  Array.prototype.forEach.call(document.querySelectorAll("#setLook button"),function(b){b.onclick=function(){setLook(b.dataset.k);lkUI()}});lkUI();
   var lgUI=function(){var l=window.pvI18n?window.pvI18n.lang:"bg";Array.prototype.forEach.call(document.querySelectorAll("#setLang button"),function(b){b.classList.toggle("on",b.dataset.l===l)})};
   Array.prototype.forEach.call(document.querySelectorAll("#setLang button"),function(b){b.onclick=function(){if(window.pvI18n){save();window.pvI18n.set(b.dataset.l)}lgUI()}});lgUI();
 }
@@ -6386,10 +6454,10 @@ function eqUI(){
   $("eqWiz").setAttribute("data-k","wiz="+st.join(","));$("eqWiz").hidden=!st.length;
 }
 function applyVis(){
-  var m=S.prm.mode,sys=S.sys,tab=S.tab;
+  var m=S.prm.mode,sys=S.sys,tab=S.tab,grp=tabGroup(tab);
   Array.prototype.forEach.call(document.querySelectorAll("[data-tab],[data-m],[data-s]"),function(el){
     var ok=true,a=el.getAttribute("data-tab");
-    if(a&&a!=="dock"&&a.split(" ").indexOf(tab)<0)ok=false;
+    if(a&&a!=="dock"&&!a.split(" ").some(function(x){return grp.indexOf(x)>=0}))ok=false;
     a=el.getAttribute("data-m");if(a&&a.split(" ").indexOf(m)<0)ok=false;
     a=el.getAttribute("data-s");if(a&&a.split(" ").indexOf(sys)<0)ok=false;
     el.hidden=!ok;
@@ -6426,17 +6494,51 @@ function onSysChange(sys){
   calc(true);recalcFin();
 }
 var STEPS=["site","mount","terrain","elec","yield","fin","file"];
-function stepUI(){var t=S.tab,a=$("app");STEPS.concat(["res"]).forEach(function(k){a.classList.toggle("st-"+k,k===t)});a.classList.toggle("hasplots",S.plots.length>0||S.facets.length>0);
+/* Нов изглед: стъпките са събрани в 4 групи (Площ · Оборудване и разположение · Ел. част · Резултат).
+   S.tab пази водещата стъпка на групата; в панела се показват картите на всички стъпки от групата. */
+var TGK={site:1,mount:2,terrain:2,elec:3,bess:3,yield:4,fin:4,file:4},TALL=["site","mount","terrain","elec","bess","yield","fin","file"];
+function isUi2(){return document.documentElement.classList.contains("ui2")}
+function tabGroup(t){if(!isUi2()||!TGK[t])return[t];var k=TGK[t],g=TALL.filter(function(x){return TGK[x]===k&&(x==="bess"?!!S.bessOn:STEPS.indexOf(x)>=0)});if(g.indexOf(t)<0)g.push(t);return g}
+function tabIs(k){return tabGroup(S.tab).indexOf(k)>=0}
+function stepsNow(){if(!isUi2())return STEPS;var o=[];STEPS.forEach(function(x){var l=tabGroup(x)[0];if(o.indexOf(l)<0)o.push(l)});return o}
+var TLBL={mount:"Оборудване и разположение",yield:"Резултат"};
+function stepLabels(){var u=isUi2(),st=stepsNow();Array.prototype.forEach.call(document.querySelectorAll("#tabs button[data-go],#bnav button[data-go],#bnMenu button[data-go]"),function(b){
+  var k=b.getAttribute("data-go");if(b.dataset.o==null)b.dataset.o=b.innerHTML;
+  if(!u){b.classList.remove("ui2hide");if(b.innerHTML!==b.dataset.o)b.innerHTML=b.dataset.o;return}
+  var lead=tabGroup(k)[0]===k;b.classList.toggle("ui2hide",!lead);
+  var i=st.indexOf(k);if(lead&&i>=0){var o=b.dataset.o,ii=/<i>\d+<\/i>/.test(o),rest=ii?o.replace(/<i>\d+<\/i>/,""):o.replace(/^\s*\d+\s*/,"");
+    if(TLBL[k]&&STEPS.indexOf(k)>=0)rest=TLBL[k];var h=ii?"<i>"+(i+1)+"</i>"+rest:(i+1)+" "+rest;if(b.innerHTML!==h)b.innerHTML=h}})}
+/* картите в панела се подреждат по реда на стъпките, за да вървят правилно в събраните групи (класическият изглед показва по една стъпка, за него редът не се променя видимо) */
+(function(){var side=document.getElementById("side");if(!side)return;var cs=Array.prototype.filter.call(side.children,function(e){return e.hasAttribute("data-tab")});
+  var key=function(e){var m=99;e.getAttribute("data-tab").split(" ").forEach(function(x){var i=TALL.indexOf(x);if(i>=0&&i<m)m=i});return m};
+  cs=cs.filter(function(e){return key(e)<99});
+  var sorted=cs.map(function(e,i){return{e:e,k:key(e),i:i}}).sort(function(a,b){return a.k-b.k||a.i-b.i}).map(function(o){return o.e});
+  var ph=cs.map(function(e){var c=document.createComment("");e.parentNode.replaceChild(c,e);return c});ph.forEach(function(c,i){c.parentNode.replaceChild(sorted[i],c)})})();
+function stepUI(){try{stepLabels()}catch(_){}var STEPS=stepsNow(),t=S.tab,a=$("app");STEPS.concat(["res"]).forEach(function(k){a.classList.toggle("st-"+k,k===t)});a.classList.toggle("hasplots",S.plots.length>0||S.facets.length>0);
   var i=STEPS.indexOf(t),n=$("stepnav");n.hidden=i<0;if(i<0)return;var lb=function(k){var b=document.querySelector('#tabs [data-go="'+k+'"]');return b?b.textContent.replace(/^\d/,"").trim():k};
   $("stPrev").hidden=i===0;$("stPrev").textContent="‹ "+(i>0?lb(STEPS[i-1]):"");$("stNext").hidden=i===STEPS.length-1;$("stNext").textContent=(i<STEPS.length-1?lb(STEPS[i+1]):"")+" ›"}
-$("stPrev").onclick=function(){var i=STEPS.indexOf(S.tab);if(i>0)setTab(STEPS[i-1])};$("stNext").onclick=function(){var i=STEPS.indexOf(S.tab);if(i<STEPS.length-1)setTab(STEPS[i+1])};
+$("stPrev").onclick=function(){var STEPS=stepsNow(),i=STEPS.indexOf(S.tab);if(i>0)setTab(STEPS[i-1])};$("stNext").onclick=function(){var STEPS=stepsNow(),i=STEPS.indexOf(S.tab);if(i<STEPS.length-1)setTab(STEPS[i+1])};
 $("btnTpMap").onclick=function(){$("btnTpAdd").click()};$("btnGateMap").onclick=function(){$("btnGateAdd").click()};
+/* нов изглед: менюта „+ Добави ▾“ и „✎ ▾“ над бутоните на картата (бутоните остават, менюто ги натиска) */
+(function(){var tb=$("toolbar"),ref=$("btnUndo");if(!tb||!ref)return;var all=[];
+  function dd(id,label,cls,aria,items){var w=document.createElement("div");w.className="ui2dd";w.id=id;
+    var b=document.createElement("button");b.type="button";b.className="tb"+(cls?" "+cls:"");b.textContent=label;b.setAttribute("aria-haspopup","menu");b.setAttribute("aria-expanded","false");if(aria)b.setAttribute("aria-label",aria);
+    var p=document.createElement("div");p.className="ddp";p.hidden=true;p.setAttribute("role","menu");w.appendChild(b);w.appendChild(p);
+    function fill(){p.innerHTML="";items.forEach(function(it){var o=$(it[0]);if(!o||o.hidden)return;var c=document.createElement("button");c.type="button";c.setAttribute("role","menuitem");c.textContent=it[1];c.disabled=o.disabled;
+      c.onclick=function(){close();o.click()};p.appendChild(c)})}
+    function close(){p.hidden=true;b.setAttribute("aria-expanded","false")}
+    b.onclick=function(e){e.stopPropagation();var op=p.hidden;all.forEach(function(f){f()});if(op){fill();p.hidden=false;b.setAttribute("aria-expanded","true")}};
+    all.push(close);tb.insertBefore(w,ref);return w}
+  dd("ddAdd","+ Добави ▾","primary",null,[["btnDraw","Масив"],["btnParcel","Имот от кадастъра"],["btnZone","Забранена зона"],["btnARoad","Път за достъп"],["btnTpMap","ТП"],["btnGateMap","Вход"]]);
+  dd("ddEdit","✎ ▾","","Редакция",[["btnEdit","✎ Точки"],["btnClear","Изтрий всичко"],["btnRedo","↷ Повтори"]]);
+  document.addEventListener("click",function(){all.forEach(function(f){f()})})})();
 
 /* ===== v2: подреждане на интерфейса ===== */
 var FULLT={mount:1,elec:1,yield:1,fin:1,energy:1,file:1};
 (function(){
   $("tSub").appendChild($("subSel"));$("tSub").appendChild($("subAdd"));
   $("tSteps").appendChild($("tabs"));
+  (function(){var k=document.createElement("button");k.type="button";k.id="tKpi";k.title="Резултат: покажи / скрий подробностите";k.setAttribute("aria-expanded","false");$("tRight").appendChild(k);k.onclick=function(){dockShow(!ui2Dock);if(ui2Dock)dockSeg(S.subs&&S.subs.length>1?"tot":"sub")}})();
   ["qSave","btnSet","btnTheme"].forEach(function(id){if($(id))$("tRight").appendChild($(id))});
   var sc=$("subCfgBody");["subKind","subFit","subRen","subDel"].forEach(function(id){if($(id))sc.appendChild($(id))});
   $("dockCalc").appendChild($("calcbar"));
@@ -6448,7 +6550,12 @@ var FULLT={mount:1,elec:1,yield:1,fin:1,energy:1,file:1};
 function dockSeg(d){S.ui.dock=d;Array.prototype.forEach.call(document.querySelectorAll("#dockSeg button"),function(b){b.classList.toggle("on",b.dataset.d===d)});
   $("dockTot").hidden=d!=="tot";$("dockSub").hidden=d!=="sub";$("dockTbl").hidden=d!=="tbl";if(d==="tot")dockTotUI();try{save()}catch(_){}}
 Array.prototype.forEach.call(document.querySelectorAll("#dockSeg button"),function(b){b.onclick=function(){dockSeg(b.dataset.d)}});
-function dockShow(on){document.documentElement.classList.toggle("dockoff",!on);S.ui.dockOff=!on;try{save()}catch(_){};setTimeout(function(){try{map.invalidateSize()}catch(_){}},50)}
+/* нов изглед (компютър): без постоянен десен панел; резултатът е в горната лента (#tKpi), а с клик панелът се показва/скрива */
+var ui2Dock=false;
+addEventListener("resize",function(){clearTimeout(window._dka);window._dka=setTimeout(dockApply,200)});
+function dockApply(){var d=document.documentElement;if(isUi2()&&innerWidth>860)d.classList.toggle("dockoff",!ui2Dock);else d.classList.toggle("dockoff",!!S.ui.dockOff&&innerWidth>860);
+  if($("tKpi"))$("tKpi").setAttribute("aria-expanded",ui2Dock?"true":"false");setTimeout(function(){try{map.invalidateSize()}catch(_){}},50)}
+function dockShow(on){if(isUi2()&&innerWidth>860){ui2Dock=!!on;dockApply();return}document.documentElement.classList.toggle("dockoff",!on);S.ui.dockOff=!on;try{save()}catch(_){};setTimeout(function(){try{map.invalidateSize()}catch(_){}},50)}
 $("dockHide").onclick=function(){if(innerWidth<=860){document.documentElement.classList.remove("dockopen");return}dockShow(false)};$("dockShow").onclick=function(){dockShow(true)};
 $("dockMini").onclick=function(){document.documentElement.classList.toggle("dockopen")};
 function dockTotUI(){
@@ -6459,6 +6566,7 @@ function dockTotUI(){
   else h='<p class="note">Проектът има един подобект – общото е същото като „Подобект“.</p><div class="dtile"><div><span>Мощност DC</span><b>'+esc($("sPower").textContent)+'</b></div><div><span>Годишен добив</span><b>'+esc($("sYield").textContent)+'</b></div><div><span>Специфичен добив</span><b>'+esc($("sSpec").textContent)+'</b></div><div><span>Площ</span><b>'+esc($("sArea").textContent)+'</b></div></div>';
   var b=$("dockTotBody");if(!b){b=document.createElement("div");b.id="dockTotBody";$("dockTot").insertBefore(b,$("dockTot").firstChild)}b.innerHTML=h;
   $("dockMini").textContent=(multi?"Проект: "+nf(t.dc,2)+" MWp · "+nf(t.mwh,0)+" MWh":$("kpiTxt").textContent)+"  ▾";
+  if($("tKpi"))$("tKpi").textContent=multi?"Проект: "+nf(t.dc,2)+" MWp · "+nf(t.mwh,0)+" MWh":$("kpiTxt").textContent;
 }
 function projWin(){var o=$("lossv");o.hidden=false;o.classList.remove("side");o.querySelector(".rbar b").textContent="Проекти";
   try{renderProjList()}catch(_){}
@@ -6478,8 +6586,10 @@ function topbarUI(){$("tProjName").textContent=$("pName").value.trim()||"Без 
   col();$("qBtn").onclick=function(){sb.classList.remove("col");$("q").focus()};$("q").addEventListener("blur",function(){setTimeout(col,300)})})();
 function setTab(t){if(t==="res"){dockShow(true);dockSeg("sub");if(innerWidth<=860)document.documentElement.classList.add("dockopen");return}
   if(t==="plots")t="site";if(t==="energy")t="fin";if(t==="proj"){projWin();return}
-  if(t!=="site"&&window.reasClose)window.reasClose();S.tab=t;if(t==="site"&&S.prm.mode!=="roof")setTimeout(function(){if(S.tab==="site")subReassign()},0);if(t==="bess")setTimeout(function(){$("fBops").dataset.b="";bOpsRender()},0);
-  if(innerWidth>860){$("side").classList.toggle("full",!!FULLT[t]);S.ui.full=!!FULLT[t];setTimeout(function(){try{map.invalidateSize()}catch(_){}},60)}syncSysUI();save();stepUI();$("kpi").classList.toggle("on",t==="res");if(t==="fin")recalcFin();if(t==="terrain")renderHorizon();if(t==="terrain")setTimeout(renderSlope,0);$("side").scrollTop=0}
+  var orig=t,grp=tabGroup(t);t=grp[0];var has=function(k){return grp.indexOf(k)>=0};
+  if(t!=="site"&&window.reasClose)window.reasClose();S.tab=t;if(t==="site"&&S.prm.mode!=="roof")setTimeout(function(){if(S.tab==="site")subReassign()},0);if(has("bess"))setTimeout(function(){$("fBops").dataset.b="";bOpsRender()},0);
+  var fu=grp.some(function(k){return FULLT[k]});if(innerWidth>860){$("side").classList.toggle("full",fu);S.ui.full=fu;setTimeout(function(){try{map.invalidateSize()}catch(_){}},60)}syncSysUI();save();stepUI();$("kpi").classList.toggle("on",t==="res");if(has("fin"))recalcFin();if(has("terrain"))renderHorizon();if(has("terrain"))setTimeout(renderSlope,0);$("side").scrollTop=0;
+  if(orig!==t){var c0=document.querySelector('#side [data-tab~="'+orig+'"]:not([hidden])');if(c0)setTimeout(function(){try{c0.scrollIntoView({block:"start"})}catch(_){}},80)}}
 Array.prototype.forEach.call(document.querySelectorAll("#sysSeg button"),function(b){b.onclick=function(){var k=b.getAttribute("data-sys");if(k==="ground"&&S.sys!=="roof")return;onSysChange(k==="ground"?(S.lastGround||"ground"):"roof")}});
 Array.prototype.forEach.call(document.querySelectorAll("#useSeg button"),function(b){b.onclick=function(){S.lastGround=b.getAttribute("data-use");onSysChange(S.lastGround)}});
 Array.prototype.forEach.call(document.querySelectorAll("#tabs button,#bnav button[data-go]"),function(b){b.onclick=function(){
@@ -6678,7 +6788,7 @@ $("subKind").onchange=function(){var v=this.value,cur=S.noPV?(S.bessOn?"bess":"e
   if(v!==cur&&(S.plots.length||S.bessOn)&&!confirm("Смяна на вида на подобекта на „"+this.options[this.selectedIndex].text+"“?\nНастройките за панели/BESS на този подобект ще се променят.")){this.value=cur;return}
   setKind(v)};
 $("subFit").onclick=subFit;setTimeout(infraUI,250);
-$("subSel").onchange=function(){subSwitch(+this.value)};$("subAdd").onclick=subAdd;$("subAll").onclick=subRecalcAll;
+$("subSel").onchange=function(){if(this.value==="new"){this.value=S.subIdx||0;subAdd();return}subSwitch(+this.value)};$("subAdd").onclick=subAdd;$("subAll").onclick=subRecalcAll;
 $("subRen").onclick=function(){var sb=S.subs&&S.subs[S.subIdx];if(!sb)return;var n=prompt("Име на подобекта",sb.name);if(n&&n.trim()){sb.name=n.trim().slice(0,60);save();subUI()}};
 $("subDel").onclick=function(){if(!S.subs||S.subs.length<2)return;var sb=S.subs[S.subIdx];if(!confirm("Да изтрия ли подобект „"+sb.name+"“?"))return;S.subs.splice(S.subIdx,1);SUB3={};RPTC={};S.subIdx=0;subLoad(S.subs[0].state);if(S.subs.length===1){S.subs[0].state=subSnap()}writePrm();buildForms();renderLib();renderPoly();renderFacetUI();save();schedule(true);subUI()};
 setTimeout(subUI,200);$("btnImp").onclick=impForm;$("btnRoadReset").onclick=function(){S.roads.manual={};S.roads.rot={};S.roads.del={};S.roads.ang=0;buildForm("fRoad",SPEC_ROAD);save();schedule(true);toast("Пътищата са върнати в автоматично положение.")};
@@ -7365,6 +7475,8 @@ function sldTableHTML(light){var D=sldRowsLast;if(!D||!D.rows.length)return"";
 /* редактор: за всеки ТП – извод, за всеки извод – секция на шината. Пази се в S.sldEd и важи за схемата, таблицата и PDF отчета. */
 var sldEdOpen=false;
 function sldEditHTML(){var D=sldRowsLast;if(!D)return"";
+  /* състоянието се чете и от самия елемент: събитието toggle идва по-късно и може да изпревари прерисуването */
+  var cur=document.querySelectorAll("details.slded");if(cur.length)sldEdOpen=Array.prototype.some.call(cur,function(d){return d.open});
   var man=!!(S.sldEd&&((S.sldEd.tp&&Object.keys(S.sldEd.tp).length)||(S.sldEd.sec&&Object.keys(S.sldEd.sec).length)));
   var h='<details class="slded"'+(sldEdOpen?" open":"")+'><summary>✎ Редактирай изводи и ТП'+(man?" (ръчно)":"")+'</summary><div class="row" style="flex-wrap:wrap;gap:16px;align-items:flex-start;margin-top:6px">';
   if(D.secMax>1){h+='<div><b>Извод → секция на шината</b><table class="cmp sldt"><thead><tr><th>Подобект</th><th>Извод</th><th>Секция</th></tr></thead><tbody>';
@@ -7789,7 +7901,7 @@ function adoptState(st){
 }
 $("qSave").onclick=function(){
   if(!$("pName").value.trim()){var n=prompt("Име на проекта:",S.pname||"");if(!n||!n.trim())return;$("pName").value=n.trim();try{$("pName").dispatchEvent(new Event("input"))}catch(_){}}
-  $("pSave").click();setTimeout(projStatus,1500);
+  asOff=false;$("pSave").click();setTimeout(projStatus,1500);
 };
 /* на телефон надписът с броя панели отива в горната лента, за да не се закрива */
 (function(){var mq=window.matchMedia("(max-width:860px)"),h=$("hud"),tb=$("toolbar"),home=h.parentNode,nx=h.nextSibling;
@@ -7849,9 +7961,24 @@ function projStatus(){
   if(localStorage.getItem("pvplaner.justLoaded")){localStorage.removeItem("pvplaner.justLoaded");sv={sig:projSig(),t:Date.now(),name:S.pname};localStorage.setItem("pvplaner.saved",JSON.stringify(sv))}
   var dirty=!sv||sv.sig!==projSig()||sv.name!==S.pname;
   e.className="note "+(dirty?"dirty":"ok");try{topbarUI()}catch(_){}if($("qSave"))$("qSave").classList.toggle("dirty",dirty);
+  try{autoSaveTick(dirty,!!(sv&&sv.name&&sv.name===S.pname))}catch(_){}
   e.textContent=!sv?(S.plots.length||S.facets.length?"● Нов проект – не е запазен. Въведи име и натисни 💾.":"Нов проект."):(dirty?"● Има незапазени промени (последен запис "+new Date(sv.t).toLocaleString("bg-BG")+")":"✓ Запазен на сървъра · "+new Date(sv.t).toLocaleString("bg-BG"));
 }
 function markSaved(){localStorage.setItem("pvplaner.saved",JSON.stringify({sig:projSig(),t:Date.now(),name:S.pname}));projStatus()}
+/* Нов изглед: автоматично запазване на сървъра. Само за проект, който вече е записан с име (първия запис прави човекът с „Запази“).
+   15 s след последната промяна; при грешка спира до следващия ръчен запис. Бутонът „Запази“ показва състоянието. */
+var asT=null,asBusy=false,asOff=false,qSaveHTML=null;
+function autoSaveUI(dirty,named){var b=$("qSave");if(!b)return;if(qSaveHTML==null)qSaveHTML=b.innerHTML;
+  if(!isUi2()){if(b.innerHTML!==qSaveHTML)b.innerHTML=qSaveHTML;return}
+  var k=asBusy?0:!named?1:dirty?(asOff?1:2):3,mob=innerWidth<=860,t=(mob?["…","💾","●","✓"]:["Запазвам…","💾 Запази","● Промени…","✓ Запазено"])[k];
+  if(b.textContent!==t)b.textContent=t;b.title=["Запазвам…","Запази проекта","Има промени – ще се запазят автоматично","Запазено на сървъра"][k]}
+function autoSaveTick(dirty,named){clearTimeout(asT);autoSaveUI(dirty,named);if(!isUi2()||!dirty||!named||asOff||asBusy)return;
+  asT=setTimeout(function(){if(drawing){autoSaveTick(true,true);return}var n=S.pname;if(!n)return;asBusy=true;autoSaveUI(true,true);
+    var kwp=last?(last.roof?last.kwp:last.plan&&last.plan.kwp):null,c=last&&last.ctx;
+    fetch(API_P,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:n,state:stateCopy(),kwp:kwp,lat:c?c.lat0:null,lng:c?c.lng0:null})})
+      .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||r.status);return j})})
+      .then(function(){asBusy=false;markSaved()})
+      .catch(function(e){asBusy=false;asOff=true;toast("Автоматичното запазване не успя ("+e.message+"). Натисни „Запази“.",5000);projStatus()})},15000)}
 $("pNew").onclick=function(){
   var e=$("pStatus");if(e&&e.classList.contains("dirty")&&!confirm("Има незапазени промени. Да започна ли нов проект?"))return;
   try{localStorage.setItem(KEY,JSON.stringify({sys:S.sys,view:S.view,ui:S.ui,lib:S.lib,sel:S.sel,invLib:S.invLib,loss:S.loss,fin:S.fin,newProj:1}));localStorage.removeItem("pvplaner.saved")}catch(_){}
@@ -7863,7 +7990,7 @@ function eqDefs(){try{return JSON.parse(localStorage.getItem("pvplaner.defaults"
 function applyDefs(types){var D=eqDefs(),n=0;types.forEach(function(t,k){if(D[t]){try{libMsg({kind:"pvlib",type:t,item:D[t],t:Date.now()+k+Math.random()});n++}catch(e){}}});return n}
 delete S.newProj;
 if(S.tab==="site"&&S.prm.mode!=="roof")setTimeout(function(){if(S.tab==="site")subReassign()},900);
-dockSeg(S.ui.dock||(S.subs&&S.subs.length>1?"tot":"sub"));if(S.ui.dockOff&&innerWidth>860)document.documentElement.classList.add("dockoff");
+dockSeg(S.ui.dock||(S.subs&&S.subs.length>1?"tot":"sub"));if(S.ui.dockOff&&innerWidth>860)document.documentElement.classList.add("dockoff");dockApply();
 setTimeout(function(){setTab(S.tab||"site");topbarUI()},50);
 if(typeof DEFNEW!=="undefined"&&DEFNEW)setTimeout(function(){try{applySetDefs()}catch(_){}applyRatioDef();if(S.plots&&S.plots.length)schedule(true);if(applyDefs(["tbl","pan","ond","tr"]))toast("Заредено е оборудването по подразбиране (★).",3500);save();eqUI()},600);
 renderProjList();loadSrvProjects();
@@ -8482,6 +8609,8 @@ $("btnFull2").onclick=function(){setFull(!S.ui.full)};
 function setTheme(t){S.ui.theme=t;document.documentElement.classList.toggle("light",t==="light");$("btnTheme").textContent=t==="light"?"☾":"☀";
   if(HZ&&HZ.d)setTimeout(renderHorizon,0);
   var mt=document.querySelector('meta[name="theme-color"]');if(mt)mt.content=t==="light"?"#eef2f7":"#090e1b";save()}
+/* Изглед: нов (изчистен) или класически. Нов е по подразбиране; класическият връща предишния вид. */
+function setLook(k){S.ui.look=k==="classic"?"classic":"new";document.documentElement.classList.toggle("ui2",S.ui.look!=="classic");try{setTab(S.tab||"site");subUI();dockApply();projStatus()}catch(_){}if(HZ&&HZ.d)setTimeout(renderHorizon,0);save()}
 $("btnTheme").onclick=function(){setTheme(S.ui.theme==="light"?"dark":"light")};
 setTheme(S.ui.theme==="light"?"light":"dark");
 setFull(!!S.ui.full);
@@ -9236,11 +9365,11 @@ $("bn3d").onclick=function(){if(!$("btn3d").disabled)open3D();else toast("Пър
   menu.id="bnMenu";menu.hidden=true;menu.setAttribute("role","menu");
   Array.prototype.forEach.call(nv.querySelectorAll("button[data-go]"),function(b){var c=b.cloneNode(true);c.onclick=function(){menu.hidden=true;b.click()};menu.appendChild(c)});
   nv.insertBefore(menu,nv.firstChild);nv.insertBefore(prev,$("bn3d"));nv.insertBefore(cur,$("bn3d"));nv.insertBefore(next,$("bn3d"));
-  function vis(){return STEPS.filter(function(k){var b=nv.querySelector('button[data-go="'+k+'"]');return b&&!b.hidden})}
+  function vis(){return stepsNow().filter(function(k){var b=nv.querySelector('button[data-go="'+k+'"]');return b&&!b.hidden})}
   function go(k){var b=nv.querySelector(':scope>button[data-go="'+k+'"]');if(b)b.click()}
   function upd(){var v=vis(),i=v.indexOf(S.tab),b=nv.querySelector(':scope>button[data-go="'+S.tab+'"]');
     cur.textContent=(b?b.textContent:"Стъпки")+" ▾";prev.disabled=i<=0;next.disabled=i<0||i>=v.length-1;
-    Array.prototype.forEach.call(menu.children,function(c){var o=nv.querySelector(':scope>button[data-go="'+c.dataset.go+'"]');c.hidden=!!(o&&o.hidden);c.classList.toggle("on",c.dataset.go===S.tab)})}
+    Array.prototype.forEach.call(menu.children,function(c){var o=nv.querySelector(':scope>button[data-go="'+c.dataset.go+'"]');c.hidden=!!(o&&o.hidden);c.classList.toggle("ui2hide",!!(o&&o.classList.contains("ui2hide")));if(o&&c.innerHTML!==o.innerHTML)c.innerHTML=o.innerHTML;c.classList.toggle("on",c.dataset.go===S.tab)})}
   prev.onclick=function(){var v=vis(),i=v.indexOf(S.tab);if(i>0)go(v[i-1])};
   next.onclick=function(){var v=vis(),i=v.indexOf(S.tab);if(i<0)go(v[0]);else if(i<v.length-1)go(v[i+1])};
   cur.onclick=function(e){e.stopPropagation();upd();menu.hidden=!menu.hidden};

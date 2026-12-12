@@ -2,7 +2,7 @@
 // The server is a fake one inside the test, so real projects are never touched.
 const fs = require('fs');
 const { test, expect } = require('@playwright/test');
-const { openApp, importFile, tileNum, waitForLayout } = require('../helpers/app');
+const { openApp, importFile, tileNum, waitForLayout, goTab } = require('../helpers/app');
 const { FIELD } = require('../helpers/field');
 
 test.beforeEach(async ({ page }) => {
@@ -31,7 +31,7 @@ test('save to server, start a new project, open the saved one again', async ({ p
 
 test('save as JSON file and open it again', async ({ page }, info) => {
   const count = await tileNum(page, 'sCount');
-  await page.locator('#tabs [data-go="file"]').click();
+  await goTab(page, 'file');
   const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('#pFile').click()]);
   const file = info.outputPath('project.json');
   await dl.saveAs(file);
