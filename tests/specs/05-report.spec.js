@@ -96,7 +96,7 @@ test('single-line diagram shows PV strings under each inverter', async ({ page }
   expect(txt).toMatch(/\d стринга/);
   expect(txt).not.toMatch(/NaN|undefined|Infinity/);
   // data table under the diagram: one row per MV feeder plus the total
-  const tbl = page.locator('#sldvBody table.sldt');
+  const tbl = page.locator('#sldvBody table.sldt').first();
   await expect(tbl).toBeVisible();
   await expect(tbl.locator('tbody tr')).toHaveCount(3);
   await expect(tbl.locator('tr.tot')).toContainText('Общо');
@@ -113,8 +113,10 @@ test('single-line diagram and its table are translated in English', async ({ pag
   await page.locator('#useSeg [data-use="utility"]').click();
   await waitForLayout(page);
   await page.locator('#rlSld').click();
-  await expect(page.locator('#sldvBody table.sldt')).toBeVisible();
+  await expect(page.locator('#sldvBody table.sldt').first()).toBeVisible();
   await expect(page.locator('#sldvBody')).toContainText('MV feeder data');
+  await page.locator('#sldvBody summary').click(); // the editor is checked too
+  await expect(page.locator('#sldvBody summary')).toContainText('Edit feeders');
   const cyr = await page.evaluate(() => {
     const out = [], w = document.createTreeWalker(document.getElementById('sldvBody'), NodeFilter.SHOW_TEXT);
     let n; while ((n = w.nextNode())) if (/[А-Яа-я]{2,}/.test(n.nodeValue)) out.push(n.nodeValue.trim());

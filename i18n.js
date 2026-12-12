@@ -6,7 +6,16 @@
 (function(){
   var KEY="pvplaner.settings";
   function cur(){try{return(JSON.parse(localStorage.getItem(KEY)||"{}")||{}).lang==="en"?"en":"bg"}catch(e){return"bg"}}
-  var lang=cur(),on=false,D={"бр. ТП":"No. of TS",
+  var lang=cur(),on=false,D={"✎ Редактирай изводи и ТП":"✎ Edit feeders and TS",
+"(ръчно)":"(manual)",
+"Извод → секция на шината":"Feeder → busbar section",
+"ТП → извод":"TS → feeder",
+"(нов)":"(new)",
+"Автоматично разпределение":"Automatic assignment",
+"Изводите над ≈":"Feeders above ≈",
+"MVA се оцветяват в червено. Изборът се пази в проекта.":"MVA are shown in red. The choice is saved in the project.",
+"Над допустимото за извод":"Above the feeder limit",
+"бр. ТП":"No. of TS",
 "изв.":"feeders",
 "стр./инв.":"str./inv.",
 "стринга ·":"strings ·",
