@@ -1181,6 +1181,9 @@ html.sidehid #mapwrap .leaflet-top.leaflet-left{margin-left:0}
   #sidehead{position:relative}#sidehead>span{position:absolute;top:2px;right:0;display:flex}#sidehead>span>*:not(#btnHide){display:none!important}
   #btnHide{font-size:0!important;min-height:36px!important;width:44px;padding:0!important}#btnHide::after{content:"⌄";font-size:22px;line-height:1}
   html.sidehid #bnav,html.sidehid body::after{display:none}
+  /* горната лента (проект, подобект, запази, настройки) е в долния панел */
+  :root{--top2:8px}.leaflet-top{top:58px!important}
+  #sidehead #topbar{position:static;height:auto;flex:1 1 100%;order:3;margin:0 0 8px;padding:4px;box-shadow:none;background:transparent}
   html.sidehid #btnShow{bottom:calc(14px + env(safe-area-inset-bottom))!important}
   html.sidehid .leaflet-bottom.leaflet-left,html.sidehid .leaflet-bottom.leaflet-right{bottom:0!important}
   #sidehead{cursor:grab}#grip{height:22px}
@@ -8375,7 +8378,7 @@ $("btnTheme").onclick=function(){setTheme(S.ui.theme==="light"?"dark":"light")};
 setTheme(S.ui.theme==="light"?"light":"dark");
 setFull(!!S.ui.full);
 $("btnShow").onclick=function(){setPanel(true)};
-if(innerWidth<=860)$("btnShow").textContent="☰ Меню";
+if(innerWidth<=860){$("btnShow").textContent="☰ Меню";$("sidehead").appendChild($("topbar"))}
 Array.prototype.forEach.call(document.querySelectorAll(".card>h2"),function(h){
   h.onclick=function(){h.parentNode.classList.toggle("collapsed")};
 });
