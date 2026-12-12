@@ -245,7 +245,7 @@ function use(type,item){
 function delSrv(type,item){return fetch(API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({type:type,del:true,item:{man:item.man,model:item.model}})}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||r.status);return j})})}
 function upload(type,item){
   return fetch(API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({type:type,item:item})})
-    .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||r.status);return j})});
+    .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||r.status);if(!j.item)j.item=item;return j})});
 }
 /* ---------- PVsyst .PAN / .OND ---------- */
 function decode(buf){
