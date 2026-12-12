@@ -83,3 +83,17 @@ test('DXF export of a utility plant has roads and transformer stations', async (
   for (const l of ['PV_PATISHTA', 'PV_TP']) expect(t).toMatch(new RegExp('\\r\\n8\\r\\n' + l + '\\r\\n'));
   expect(t).not.toMatch(/NaN|undefined|Infinity/);
 });
+
+test('single-line diagram shows PV strings under each inverter', async ({ page }, info) => {
+  await goTab(page, 'site');
+  await page.locator('#useSeg [data-use="utility"]').click();
+  await waitForLayout(page);
+  await page.locator('#rlSld').click();
+  const svg = page.locator('#sldvBody svg');
+  await expect(svg).toBeVisible();
+  const txt = await svg.textContent();
+  expect(txt).toMatch(/[\d,]+ стр\. × \d+ пан\./);
+  expect(txt).toMatch(/\d стринга/);
+  expect(txt).not.toMatch(/NaN|undefined|Infinity/);
+  if (process.env.SLD_SHOT) await page.screenshot({ path: process.env.SLD_SHOT, fullPage: false });
+});
