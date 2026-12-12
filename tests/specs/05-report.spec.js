@@ -95,5 +95,30 @@ test('single-line diagram shows PV strings under each inverter', async ({ page }
   expect(txt).toMatch(/[\d,]+ стр\.\/инв\./);
   expect(txt).toMatch(/\d стринга/);
   expect(txt).not.toMatch(/NaN|undefined|Infinity/);
-  if (process.env.SLD_SHOT) await page.screenshot({ path: process.env.SLD_SHOT, fullPage: false });
+  // data table under the diagram: one row per MV feeder plus the total
+  const tbl = page.locator('#sldvBody table.sldt');
+  await expect(tbl).toBeVisible();
+  await expect(tbl.locator('tbody tr')).toHaveCount(3);
+  await expect(tbl.locator('tr.tot')).toContainText('Общо');
+  await expect(tbl.locator('tbody tr').first()).toContainText('ТП1–ТП2');
+  expect(await tbl.innerText()).not.toMatch(/NaN|undefined|Infinity/);
+  if (process.env.SLD_SHOT) { await page.screenshot({ path: process.env.SLD_SHOT }); await page.locator('#sldvBody .sldtW').screenshot({ path: process.env.SLD_SHOT + '.tbl.png' }); }
+});
+
+test('single-line diagram and its table are translated in English', async ({ page }) => {
+  await page.evaluate(() => document.getElementById('btnSet').click());
+  await page.locator('#setLang [data-l="en"]').click();
+  await page.locator('#lossv .rbar button').click();
+  await goTab(page, 'site');
+  await page.locator('#useSeg [data-use="utility"]').click();
+  await waitForLayout(page);
+  await page.locator('#rlSld').click();
+  await expect(page.locator('#sldvBody table.sldt')).toBeVisible();
+  await expect(page.locator('#sldvBody')).toContainText('MV feeder data');
+  const cyr = await page.evaluate(() => {
+    const out = [], w = document.createTreeWalker(document.getElementById('sldvBody'), NodeFilter.SHOW_TEXT);
+    let n; while ((n = w.nextNode())) if (/[А-Яа-я]{2,}/.test(n.nodeValue)) out.push(n.nodeValue.trim());
+    return out;
+  });
+  expect(cyr).toEqual([]);
 });

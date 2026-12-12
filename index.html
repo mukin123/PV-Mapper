@@ -986,6 +986,7 @@ html.light #tabbar{box-shadow:0 4px 12px rgba(0,0,0,.08)}
 .shl span{color:var(--ink)}.shl .z{color:#ff6b6b}
 .shl button{padding:3px 9px}
 #sldv{position:fixed;inset:0;z-index:5000;background:#fff;color:#111;overflow:auto}
+#sldv table.cmp{color:#111;max-width:1200px}#sldv .cmp th{color:#5b6b86}#sldv .cmp td,#sldv .cmp th{border-color:#dde}.sldt tr.tot td{font-weight:700}table.rt.sldt td:first-child{width:auto}
 #sldv .rbar{position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;padding:10px 20px;background:#162033;color:#fff}
 #sldvBody{padding:16px;max-width:1600px;margin:0 auto}#sldvBody svg.sldA3{max-height:calc(100vh - 100px);display:block;margin:0 auto}
 #lossv{position:fixed;inset:0;z-index:5000;background:var(--panel-solid);color:var(--ink);overflow:auto}
@@ -7344,6 +7345,15 @@ function sldLive(){try{var M=last&&!last.roof&&last.plan,f=M&&M.infra,E=energyIn
   if(S.bessOn||S.noPV)return{name:S.subs&&S.subs.length?S.subs[S.subIdx].name:"Обект",r:{bessMW:bessRes?bessRes.mw:0,bessMWh:bessRes?bessRes.mwh:0,nCont:bessRes?bessRes.nB:0,nPcs:bessRes?bessRes.nP:0,ssp:S.ss.on?ssParams((bessRes?bessRes.mw:0)*1000):null}};
   if(!f)return null;var U=(f.tpUnits&&f.tpUnits.length?f.tpUnits.slice():[]);for(var q=U.length;q<f.nTP;q++)U.push(f.tpK);
   return{name:S.subs&&S.subs.length?S.subs[S.subIdx].name:"Обект",r:{kwp:E.kwp,acKW:E.acKW,sld:{tps:U,nInv:E.nInv,invKw:iv.kw,lv:iv.vac||(iv.kw>=200?800:400),str:sz&&sz.ok?strTxt(sz,true)+"×"+sz.n:"",ps:sz&&sz.ok?{avg:(sz.lo===sz.hi||!sz.nInv?"":"≈")+nf(sz.avg||sz.hi,1),n:sz.n,wp:(curPanel()||{}).wp||0,voc:Math.round(sz.vocC*sz.n),tot:sz.nStr||0}:null,mv:S.ss.mv,lenMV:f.lenMV||0,ssp:S.ss.on?ssParams(E.acKW):null}}}}catch(_){return null}}
+var sldRowsLast=null;
+/* таблица с данни по изводи – от последно начертаната схема (sldAllSVG) */
+function sldTableHTML(light){var D=sldRowsLast;if(!D||!D.rows.length)return"";
+  var R=D.rows,sec=D.nSec>1,t={nTP:0,kva:0,inv:0,str:0,kwp:0,ac:0,mw:0,mwh:0},hasB=R.some(function(r){return!r.pv}),hasP=R.some(function(r){return r.pv});
+  var h='<table class="'+(light?"rt rsm sldt":"cmp sldt")+'"><thead><tr>'+(sec?"<th>Секция</th>":"")+'<th>Подобект</th><th>Извод</th>'+(hasP?'<th>ТП</th><th>бр. ТП</th>':'')+'<th>kVA</th><th>Ток СН, A</th>'+(hasP?'<th>Инвертори</th><th>Стрингове</th><th>kWp DC</th><th>kW AC</th>':'')+(hasB?'<th>BESS MW / MWh</th>':'')+'</tr></thead><tbody>';
+  R.forEach(function(r){t.kva+=r.kva;if(r.pv){t.nTP+=r.nTP;t.inv+=r.inv;t.str+=r.str;t.kwp+=r.kwp;t.ac+=r.ac}else{t.mw+=r.mw;t.mwh+=r.mwh}
+    h+='<tr>'+(sec?"<td>"+r.sec+"</td>":"")+'<td>'+esc(r.name)+'</td><td>'+(r.pv?"":"BESS ")+r.f+'</td>'+(hasP?'<td>'+(r.pv?r.tp:"—")+'</td><td>'+(r.pv?nf(r.nTP):"—")+'</td>':'')+'<td>'+nf(r.kva)+'</td><td>'+nf(r.amp,0)+'</td>'+(hasP?(r.pv?'<td>'+nf(r.inv)+'</td><td>'+(r.str?nf(r.str):"—")+'</td><td>'+nf(r.kwp,0)+'</td><td>'+nf(r.ac,0)+'</td>':'<td>—</td><td>—</td><td>—</td><td>—</td>'):'')+(hasB?'<td>'+(r.pv?"—":nf(r.mw,1)+" / "+nf(r.mwh,0))+'</td>':'')+'</tr>'});
+  h+='<tr class="tot"><td'+(sec?' colspan="2"':'')+'><b>Общо</b></td><td>'+R.length+' изв.</td>'+(hasP?'<td></td><td>'+nf(t.nTP)+'</td>':'')+'<td>'+nf(t.kva)+'</td><td></td>'+(hasP?'<td>'+nf(t.inv)+'</td><td>'+(t.str?nf(t.str):"—")+'</td><td>'+nf(t.kwp,0)+'</td><td>'+nf(t.ac,0)+'</td>':'')+(hasB?'<td>'+nf(t.mw,1)+" / "+nf(t.mwh,0)+'</td>':'')+'</tr></tbody></table>';
+  return'<div class="sldtW"><h3 style="margin:14px 0 4px;font-size:14px">Данни по изводи СН ('+D.mv+' kV, до ≈ '+nf(D.cap/1000,0)+' MVA на извод)</h3><div style="overflow-x:auto">'+h+'</div></div>'}
 function sldAllSVG(light,only){
   /* блокова схема: мрежа/ПС → шина СН → изводи → ТП → инвертори (BESS: PCS + контейнери). Изводите се подреждат на редове, за да пълнят лист A3 хоризонтално. */
   var ink=light?"#1b2a44":"#cfe0ff",mut=light?"#5b6b86":"#8aa0c6",acc=light?"#0a6fc2":"#27e6ff",pv=light?"#b5179e":"#ff3df5",bt=light?"#0a8f4e":"#39ff88",out=[],W2=0,H2=0;
@@ -7371,6 +7381,13 @@ function sldAllSVG(light,only){
   /* секции на шината: по ред на изводите, балансирани по MVA */
   var nSec=ssp?Math.max(1,Math.min(N,Math.round(+ssp.buses||ssp.nTr||1))):1,secs=[[]],totM=F.reduce(function(a,f){return a+fMVA(f)},0),accM=0;
   F.forEach(function(f){var cur=secs[secs.length-1],tgt=totM*secs.length/nSec;if(cur.length&&secs.length<nSec&&accM+fMVA(f)/2>tgt)secs.push(cur=[]);cur.push(f);accM+=fMVA(f)});
+  /* редове за таблицата под схемата (същото подреждане и номериране на ТП като на чертежа) */
+  var tpC=0,rows=[],cumK={};secs.forEach(function(list,k){list.forEach(function(f){var q=L[f.g],r=q.r,kva=fMVA(f);
+    if(f.pv){var all=r.sld.tps.reduce(function(a,b){return a+b},0)||1,sh=kva/all,n=f.tps.length,ps=r.sld.ps,c0=cumK[f.g]||0,c1=c0+kva;cumK[f.g]=c1;
+      var part=function(tot){return Math.round(tot*c1/all)-Math.round(tot*c0/all)};
+      rows.push({sec:k+1,pv:1,name:q.name,f:f.k+1,tp:"ТП"+(tpC+1)+(n>1?"–ТП"+(tpC+n):""),nTP:n,kva:kva,inv:part(r.sld.nInv||0),str:ps&&ps.tot?part(ps.tot):0,kwp:(r.kwp||0)*sh,ac:(r.acKW||0)*sh,amp:kva/(Math.sqrt(3)*mv)});tpC+=n}
+    else rows.push({sec:k+1,pv:0,name:q.name,f:f.k+1,kva:kva,mw:r.bessMW/f.nF,mwh:(r.bessMWh||0)/f.nF,pcs:Math.max(1,Math.round((r.nPcs||0)/f.nF)),amp:kva/(Math.sqrt(3)*mv)})})});
+  sldRowsLast={rows:rows,mv:mv,nSec:secs.length,cap:feedCap};
   function blkH(list,c){var h=0;for(var r0=0;r0<Math.ceil(list.length/c);r0++){var m=0;list.slice(r0*c,(r0+1)*c).forEach(function(f){m=Math.max(m,fH(f))});h+=m+40}return h}
   var best=null,maxN=Math.max.apply(null,secs.map(function(a){return a.length}));
   for(var c=1;c<=maxN;c++){var w=0,h=0;secs.forEach(function(a){w+=Math.min(c,a.length)*colW;h=Math.max(h,blkH(a,Math.min(c,a.length)))});w+=gapB*(secs.length-1)+130;var tH=hdr+h+ftr,sc=Math.abs(Math.log((w/tH)/1.414));if(!best||sc<best.sc)best={c:c,sc:sc}}
@@ -8236,7 +8253,7 @@ function reportHTML(mapOk,RS){
   }
   if(S.sys==="utility"&&f)h+=H3("Инфраструктура")+tbl([["Пътища",nf(f.lenRoads)+" m, ширина "+S.roads.width+" m"+(S.roads.perim?", с периметърен":"")],["Входове",(f.gates||[]).length+" бр."],f.ss?["Подстанция",S.ss.mv+"/"+S.ss.hv+" kV, двор "+S.ss.w+" × "+S.ss.l+" m"]:["Присъединяване","на "+S.ss.mv+" kV без собствена ПС"]],"rsm");
   if(B.on)h+=tbl([["Батерия",nf(B.cap)+" kWh / "+nf(B.pwr)+" kW, ефективност "+B.eta+" %"]],"rsm");
-  h+=H3("Еднолинейна схема (блокова)")+'<div class="rsld">'+(S.subs&&S.subs.length>1?sldAllSVG(true):sldSVG(true))+'</div></section>';
+  h+=H3("Еднолинейна схема (блокова)")+'<div class="rsld">'+(S.subs&&S.subs.length>1?sldAllSVG(true)+sldTableHTML(true):sldSVG(true)+(S.sys==="utility"&&sldLive()?(sldAllSVG(true,true),sldTableHTML(true)):""))+'</div></section>';
   /* добив */
   h+='<section class="rpage">'+H("Слънчева радиация и добив");
   h+=tbl([["Източник на лъчението",srcTxt],["Почасов профил","Open-Meteo (ERA5)"],["Шаблон на загубите",S.loss.name||"собствени"],rp.ghi!=null?["GHI",nf(rp.ghi,0)+" kWh/m²/г"]:null,rp.poa!=null?["POA (в равнината)",nf(rp.poa,0)+" kWh/m²/г"]:null,
@@ -8841,7 +8858,8 @@ function sldSVG(light){
 function renderSLD(){
   var b=$("sldOut");if(!b)return;
   if(!last){b.innerHTML='<p class="note">Начертай площ.</p>';return}
-  b.innerHTML=sldSVG(document.documentElement.classList.contains("light"));
+  var lt=document.documentElement.classList.contains("light");b.innerHTML=sldSVG(lt);
+  if(S.sys==="utility"&&sldLive()){sldAllSVG(lt,true);b.innerHTML+=sldTableHTML(false)}
 }
 $("btnSldFull").onclick=function(){
   sldvShow(S.subs&&S.subs.length>1?"all":"sub");
@@ -8854,7 +8872,7 @@ function sldvShow(v){var o=$("sldv"),multi=S.subs&&S.subs.length>1;if(!multi)v="
     if(S.subs.some(function(sb,i){return i!==S.subIdx&&need(sb.res||{})})){
       $("sldvBody").innerHTML='<p class="note" id="sldvWait" style="font-size:15px;padding:30px;text-align:center">Изчислявам подобектите, които още нямат данни за схемата…</p>';
       subFillMissing(need,function(){if(!$("sldv").hidden)sldvShow("all")},function(k,n,nm){var w=$("sldvWait");if(w)w.textContent="Изчислявам подобектите за схемата: "+(k+1)+" / "+n+" – "+nm+"…"});return}}
-  $("sldvBody").innerHTML=v==="all"?sldAllSVG(true):(S.sys==="utility"&&sldLive()?sldAllSVG(true,true):sldSVG(true))}
+  var sv=v==="all"?sldAllSVG(true):(S.sys==="utility"&&sldLive()?sldAllSVG(true,true):null);$("sldvBody").innerHTML=sv!=null?sv+sldTableHTML(false):sldSVG(true)}
 $("btnSldAll").onclick=function(){sldvShow("all")};
 $("btnCmpAll").onclick=cmpAllRun;
 $("sldvPrint").onclick=function(){document.body.classList.add("sldp");window.print();setTimeout(function(){document.body.classList.remove("sldp")},500)};
