@@ -1378,6 +1378,7 @@
 "Тема":"Theme",
 "Класически изглед":"Classic look",
 "Нов изглед":"New look",
+"⋯ Още действия":"⋯ More actions",
 "Резултат: покажи / скрий подробностите":"Result: show / hide details",
 "+ Нов подобект":"+ New subobject",
 "+ Добави ▾":"+ Add ▾",

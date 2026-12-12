@@ -1268,6 +1268,7 @@ html.ui2 .ui2hide{display:none!important}
 /* нов изглед: горната лента без ☀ (темата е в ⚙) и без „+ Подобект“ (той е в падащото меню на подобекта) */
 html.ui2 #btnTheme,html.ui2 #tSub #subAdd{display:none!important}
 #tKpi{display:none}
+.iaMore{margin:0 0 8px}.iaMore>summary{cursor:pointer;color:var(--muted);padding:6px 0;font-size:13px}.iaMore[open]>summary{color:var(--ink)}.iaMore .row{margin-top:6px}
 @media (max-width:1700px){html.ui2 #topbar .tlogo{display:none}}
 @media (min-width:861px){html.ui2 #tKpi{display:block;font:500 13px var(--mono);border:0;background:transparent;color:var(--ink);white-space:nowrap;max-width:42vw;overflow:hidden;text-overflow:ellipsis}
   html.ui2 #tKpi[aria-expanded="true"]{color:var(--accent)}html.ui2 #dockShow{display:none!important}}
@@ -4684,6 +4685,9 @@ function impAssign(polys,src,reas,nofit){
       '<div class="row iaFoot" style="margin-top:8px;position:sticky;bottom:0;z-index:3;background:var(--panel-solid);padding:8px 0;border-top:1px solid var(--line)"><button type="button" class="primary" id="iaGo">'+(reas?"Приложи":"Добави")+'</button><button type="button" id="iaX">Отказ</button></div>';
     var nm=$("iaNm")?$("iaNm").value:"g";
     BODY.innerHTML=h;$("iaNm").value=nm;
+    /* нов изглед: груповите действия (всички в текущия, сливане, изтриване, към забранени зони…) са скрити в „⋯ Още действия“ */
+    if(isUi2()&&$("iaCur")){var ir=$("iaCur").parentNode,dm=document.createElement("details");dm.className="iaMore";dm.open=!!window._iaMore;dm.addEventListener("toggle",function(){window._iaMore=dm.open});
+      var sm=document.createElement("summary");sm.textContent="⋯ Още действия";dm.appendChild(sm);ir.parentNode.insertBefore(dm,ir);dm.appendChild(ir)}
     if($("iaAll"))$("iaAll").onchange=function(){var on=this.checked;chk=polys.map(function(){return on});render()};
     Array.prototype.forEach.call(document.querySelectorAll(".iaSplit"),function(b){b.onclick=function(e){e.stopPropagation();split(+b.dataset.i)}});
     Array.prototype.forEach.call(document.querySelectorAll(".iaSel"),function(x){var i=+x.dataset.i;x.value=V[i];x.onchange=function(){V[i]=x.value;act=i;restyle();this.parentNode.parentNode.querySelector(".iaNum").style.background=col(V[i])};x.onfocus=function(){pick(i,true)}});

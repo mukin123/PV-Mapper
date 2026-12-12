@@ -1,6 +1,7 @@
 // Look (⚙ Settings → Нов / Класически изглед): new look by default, classic on request, kept after reload.
 const { test, expect } = require('@playwright/test');
-const { openApp } = require('../helpers/app');
+const { openApp, importFile, waitForLayout, goTab } = require('../helpers/app');
+const { FIELD } = require('../helpers/field');
 
 test('switches between the new and the classic look', async ({ page }) => {
   const errors = await openApp(page);
@@ -57,5 +58,17 @@ test('new look: no right panel on desktop, the result in the top bar opens it', 
   await expect(page.locator('#dock')).toBeVisible();
   await page.locator('#tKpi').click();
   await expect(page.locator('#dock')).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test('new look: bulk area actions are under „⋯ Още действия“', async ({ page }) => {
+  const errors = await openApp(page);
+  await importFile(page, 'field.geojson', FIELD);
+  await waitForLayout(page);
+  await goTab(page, 'site');
+  await expect(page.locator('#plotsBody .iaMore')).toBeVisible();
+  await expect(page.locator('#iaMerge')).toBeHidden();
+  await page.locator('#plotsBody .iaMore > summary').click();
+  await expect(page.locator('#iaMerge')).toBeVisible();
   expect(errors).toEqual([]);
 });
