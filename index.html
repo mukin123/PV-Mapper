@@ -27,6 +27,7 @@
     });
   };
 })();</script>
+<script src="i18n.js"></script>
 <script src="sync.js"></script>
 <script>if(/netlify\.app$/.test(location.hostname))document.documentElement.className+=" nlb";try{var _u=JSON.parse(localStorage.getItem("pvplaner.v2")||"{}").ui;if(_u&&_u.theme==="light")document.documentElement.className+=" light"}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4391,7 +4392,7 @@ function zipStore(files){
   var enc=new TextEncoder(),parts=[],cen=[],off=0;
   function u16(v){return[v&255,(v>>8)&255]}function u32(v){return[v&255,(v>>8)&255,(v>>16)&255,(v>>>24)&255]}
   files.forEach(function(f){
-    var nm=enc.encode(f.name),d=enc.encode(f.data),c=crc32(d);
+    var nm=enc.encode(f.name),d=enc.encode(typeof f.data==="string"&&window.pvI18n?pvI18n.t(f.data):f.data),c=crc32(d);
     var lh=[].concat(u32(0x04034b50),u16(20),u16(0x0800),u16(0),u16(0),u16(0),u32(c),u32(d.length),u32(d.length),u16(nm.length),u16(0));
     parts.push(new Uint8Array(lh),nm,d);
     cen.push([].concat(u32(0x02014b50),u16(20),u16(20),u16(0x0800),u16(0),u16(0),u16(0),u32(c),u32(d.length),u32(d.length),u16(nm.length),u16(0),u16(0),u16(0),u16(0),u32(0),u32(off)),nm);
@@ -4796,7 +4797,7 @@ function subDetailHTML(full){
 function subCSV(){var R0=subRows(),L=[["Подобект","Площ ха","Технология","DC MWp","AC MW","DC/AC","Панел","ТП бр","MVA","Панели бр","Инвертори","Стрингове","BESS MW","BESS MWh","MWh/г","kWh/kWp"]];
   R0.forEach(function(r){L.push([r.name,r.area.toFixed(2),r.tech,r.dc.toFixed(3),r.ac.toFixed(3),r.ac>0?(r.dc/r.ac).toFixed(2):"",r.pan,r.nTP,r.mva.toFixed(2),r.mod,r.inv,r.str,r.bmw,r.bmwh,r.mwh.toFixed(0),r.spec?r.spec.toFixed(0):""])});
   var csv="\ufeff"+L.map(function(r){return r.map(function(v){v=String(v==null?"":v);return/[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(";")}).join("\n");
-  var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download=(S.pname||"проект")+" - подобекти.csv";a.click()}
+  var a=document.createElement("a");var T=window.pvI18n?pvI18n.t:String;a.href=URL.createObjectURL(new Blob([T(csv)],{type:"text/csv"}));a.download=(S.pname||T("проект"))+T(" - подобекти.csv");a.click()}
 function subTblFull(){var o=$("lossv");o.hidden=false;o.classList.remove("side");o.querySelector(".rbar b").textContent="Подобекти – таблица";
   $("lossBody").innerHTML='<div class="row" style="margin-bottom:8px"><button type="button" id="stCsv">Експорт CSV (Excel)</button><button type="button" id="stAll">Преизчисли всички</button></div>'+subDetailHTML(true);
   $("stCsv").onclick=subCSV;$("stAll").onclick=function(){o.hidden=true;subRecalcAll()};subTblBind($("lossBody"),function(){o.hidden=true})}
@@ -5743,6 +5744,7 @@ function applySetDefs(){var A=appSet(),P=S.prm;
 }
 function setPanel2(){var o=$("lossv"),A=appSet(),LY=Object.assign({},DEF_PRM,A.lay||{}),LS=Object.assign({},LOSS_DEF,A.loss||{}),FG=Object.assign({},FING_DEF,A.fin||{}),MN=[["fixed","Фиксирана, юг"],["track","Тракер"],["ew","Изток–запад"],["roof","Покрив"]];o.hidden=false;o.classList.remove("side");o.querySelector(".rbar b").textContent="Настройки по подразбиране";
   $("lossBody").innerHTML='<div class="card"><h2>Тема</h2><div class="seg" id="setTheme"><button type="button" data-t="dark">☾ Тъмна</button><button type="button" data-t="light">☀ Светла</button></div>'+
+  '<h2 style="margin-top:14px">Език / Language</h2><div class="seg" id="setLang" data-notr><button type="button" data-l="bg">Български</button><button type="button" data-l="en">English</button></div>'+
   '<h2 style="margin-top:14px">DC/AC съотношение по тип монтаж</h2><div class="grid2">'+MN.map(function(m){return'<label>'+m[1]+'<input type="number" step="0.01" min="0.8" max="2.5" data-r="'+m[0]+'" value="'+A.ratio[m[0]]+'"></label>'}).join("")+
   '</div><p class="note">Прилага се при смяна на типа монтаж (избор на конструкция) и при нов проект. Ръчно зададеното DC/AC в „4 Ел. част“ остава, докато не смениш монтажа.</p>'+
   '<h2 style="margin-top:14px">Подстанция</h2><div class="grid2"><label>Собствена подстанция СН/ВН над (MW AC за целия проект)<input type="number" step="1" min="0" id="setSsMin" value="'+A.ssMin+'"></label></div><p class="note">Под прага централата се присъединява на СН без собствена ПС, над него – с ПС. Важи, докато не включиш или изключиш подстанцията на ръка в проекта.</p>'+
@@ -5771,12 +5773,14 @@ function setPanel2(){var o=$("lossv"),A=appSet(),LY=Object.assign({},DEF_PRM,A.l
     localStorage.setItem("pvplaner.settings",JSON.stringify(a))}
   $("setSave").onclick=function(){read();toast("Настройките са запазени.");o.hidden=true;try{ssAuto()}catch(_){}};
   $("setNow").onclick=function(){read();if(appSet().autoMerge&&S.plots.length>1){if(autoMergeNew(0)){angCache={};renderPoly();renderShapeList()}}applyRatioDef();save();schedule(true);toast("DC/AC "+nf(S.elec.ratio,2)+" е приложено.");o.hidden=true};
-  $("setRst").onclick=function(){localStorage.removeItem("pvplaner.settings");setPanel2()};
+  $("setRst").onclick=function(){var lg=appSet().lang;localStorage.removeItem("pvplaner.settings");if(lg)localStorage.setItem("pvplaner.settings",JSON.stringify({lang:lg}));setPanel2()};
   var lyUI=function(){var m=document.querySelector('#lossBody [data-ly="shMode"]');if(!m)return;Array.prototype.forEach.call(document.querySelectorAll("#lossBody [data-lyw]"),function(e){e.style.display=e.dataset.lyw===m.value?"":"none"})};
   Array.prototype.forEach.call(document.querySelectorAll("#lossBody select[data-ly]"),function(e){e.value=LY[e.dataset.ly]||e.value});
   document.querySelector('#lossBody [data-ly="shMode"]').onchange=lyUI;lyUI();
   var thUI=function(){Array.prototype.forEach.call(document.querySelectorAll("#setTheme button"),function(b){b.classList.toggle("on",b.dataset.t===(S.ui.theme==="light"?"light":"dark"))})};
   Array.prototype.forEach.call(document.querySelectorAll("#setTheme button"),function(b){b.onclick=function(){setTheme(b.dataset.t);thUI()}});thUI();
+  var lgUI=function(){var l=window.pvI18n?window.pvI18n.lang:"bg";Array.prototype.forEach.call(document.querySelectorAll("#setLang button"),function(b){b.classList.toggle("on",b.dataset.l===l)})};
+  Array.prototype.forEach.call(document.querySelectorAll("#setLang button"),function(b){b.onclick=function(){if(window.pvI18n){save();window.pvI18n.set(b.dataset.l)}lgUI()}});lgUI();
 }
 function onMode(){
   var nm=$("mode").value;
@@ -7866,7 +7870,7 @@ function buildKML(){
     L2.push("</Folder>");
   }
   L2.push("</Document></kml>");
-  return L2.join("");
+  return window.pvI18n?pvI18n.t(L2.join("")):L2.join("");
 }
 $("btnKmz").onclick=function(){
   if(!last){alert("Първо начертай площ.");return}
@@ -7879,7 +7883,7 @@ $("btnKmz").onclick=function(){
 
 /* ---------- DXF експорт (AutoCAD R12, метри, проекция по избор) ---------- */
 var DXF_LAYERS=[["PV_GRANICI",2],["PV_ZABRANENI_ZONI",1],["PV_PANELI",5],["PV_SKATOVE",2],["PV_PATISHTA",30],["PV_PATISHTA_DOSTAP",40],["PV_TP",6],["PV_PODSTANCIA",1],["PV_VHODOVE",3],["PV_PRISAEDINYAVANE",50],["BESS_BATERII",4],["BESS_PCS",150],["BESS_AUX",3],["BESS_PATISHTA",30],["PV_NADPISI",7]];
-function dxfTxt(s){return String(s).replace(/[\r\n]+/g," ").replace(/[^\x20-\x7e]/g,function(c){return"\\U+"+("000"+c.charCodeAt(0).toString(16).toUpperCase()).slice(-4)})}
+function dxfTxt(s){return String(window.pvI18n?pvI18n.t(String(s)):s).replace(/[\r\n]+/g," ").replace(/[^\x20-\x7e]/g,function(c){return"\\U+"+("000"+c.charCodeAt(0).toString(16).toUpperCase()).slice(-4)})}
 function buildDXF(crs){
   var d=CRS_DEF[crs],E=[],mnx=1e18,mny=1e18,mxx=-1e18,mxy=-1e18,cnt={};
   function xy(q){var r=proj4("EPSG:4326",d.p,[q[1],q[0]]);mnx=Math.min(mnx,r[0]);mxx=Math.max(mxx,r[0]);mny=Math.min(mny,r[1]);mxy=Math.max(mxy,r[1]);return r}
