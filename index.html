@@ -1303,6 +1303,7 @@ html.ui2 #mapwrap:not(:has(#map.drawing)) #btnDraw{display:none!important}
       <button id="btnDraw" class="tb primary" type="button">Добави масив</button>
       <button id="btnParcel" class="tb" type="button" data-m="fixed ew track">Имот от кадастъра</button>
       <button id="btnZone" class="tb" type="button" data-m="fixed ew track">Забранена зона</button>
+      <button id="btnRobs" class="tb" type="button" data-m="roof" title="Фонар, климатик, комин или друг обект на покрива – панелите го заобикалят с отстояние">Препятствие</button>
       <button id="btnARoad" class="tb" type="button" data-m="fixed ew track" title="Път за достъп – общ за целия проект. Свързва подобектите, подстанцията и пътя. Залепва за входовете. Цената му се брои веднъж (в първия подобект).">Път за достъп</button>
       <button id="btnAddPt" class="tb primary" type="button">+ Точка</button>
       <button id="btnBack" class="tb" type="button">Назад</button>
@@ -1402,12 +1403,19 @@ html.ui2 #mapwrap:not(:has(#map.drawing)) #btnDraw{display:none!important}
     <section class="card only" data-tab="site" data-m="roof">
       <h2>Скатове на покрива</h2>
       <div class="grid2" style="margin-bottom:10px">
-        <label>Шаблон<select id="tplType"><option value="hip">Четирискатен</option><option value="gable">Двускатен</option><option value="mono">Едноскатен</option></select></label>
+        <label>Шаблон<select id="tplType"><option value="hip">Четирискатен</option><option value="gable">Двускатен</option><option value="mono">Едноскатен</option><option value="flat">Плосък покрив</option></select></label>
         <label>Наклон (°)<input id="tplTilt" type="number" step="any" min="0" max="80" value="30"></label>
         <button id="btnTpl" class="primary" type="button" style="grid-column:1/3">Начертай покрив по 4 ъгъла</button>
       </div>
       <p class="note" style="margin:0 0 10px">Кликни 4-те ъгъла на сградата по ред (обиколи я). Скатовете, билото и посоките се правят сами. После можеш да ги коригираш.</p>
       <div id="facets"></div>
+      <h2 style="margin-top:14px">Препятствия на покрива</h2>
+      <p class="note" style="margin:0 0 8px">Фонари, климатици, комини, шахти и др. Панелите ги заобикалят.</p>
+      <div class="grid2" style="margin-bottom:8px">
+        <label>Отстояние от препятствията (m)<input id="robPad" type="number" step="any" min="0" value="0.5"></label>
+        <button id="btnRobs2" type="button">+ Препятствие</button>
+      </div>
+      <div id="robList"></div>
       <p class="note">Начертай всеки скат поотделно. Посока = накъде гледа ската: 0 север, 90 изток, 180 юг, 270 запад. Посоката се определя автоматично по стрехата: най-дългият ръб, който не е общ с друг скат (затова чертай скатовете долепени, с прилепване). Синята линия е стрехата, стрелката сочи надолу по ската. Високата част е червена: линия „било“ при трапец или правоъгълник, точка „връх“ при триъгълен скат на четирискатен покрив. Ако е грешно, натисни „Посочи стрехата“ и кликни върху ниския ръб, или „↻180°“. Панелите лягат по наклона и посоката на всеки скат и се редят успоредно на стрехата. Височината на стрехата е само за 3D.</p>
     </section>
 
@@ -2843,8 +2851,8 @@ var DEF_LIB=[
   {id:"p610",name:"N-type 610 Wp",wp:610,l:2382,w:1134,voc:55.3,isc:14.03,vmp:46.0,imp:13.27,muVoc:-0.25,muPmp:-0.30,bif:0.8},
   {id:"p710",name:"Голям формат 710 Wp",wp:710,l:2384,w:1303,voc:48.4,isc:18.6,vmp:40.5,imp:17.53,muVoc:-0.25,muPmp:-0.30,bif:0.8}
 ];
-var DEF_PRM={dcCap:0,dcMode:"spread",tk:0,tgap:0.5,tbl:"",shMode:"time",shT:"12",mode:"fixed",tiltF:30,tiltE:10,orient:"portrait",n:1,gu:20,gv:20,margin:1,pitch:"",angle:0,auto:true,gcr:0.35,ewgap:0.4,rmargin:0.4,eave:3,loss:14,corr:0,yover:"",alb:0.2,hgt:0,bifM:"model"};
-var S={lib:DEF_LIB.map(function(x){return Object.assign({},x)}),sel:"p580",poly:[],facets:[],prm:Object.assign({},DEF_PRM),view:null,ui:{panel:true}};
+var DEF_PRM={dcCap:0,dcMode:"spread",tk:0,tgap:0.5,tbl:"",shMode:"time",shT:"12",mode:"fixed",tiltF:30,tiltE:10,orient:"portrait",n:1,gu:20,gv:20,margin:1,pitch:"",angle:0,auto:true,gcr:0.35,ewgap:0.4,rmargin:0.4,robPad:0.5,eave:3,loss:14,corr:0,yover:"",alb:0.2,hgt:0,bifM:"model"};
+var S={lib:DEF_LIB.map(function(x){return Object.assign({},x)}),sel:"p580",poly:[],facets:[],robs:[],prm:Object.assign({},DEF_PRM),view:null,ui:{panel:true}};
 var DEF_INV=[
   {id:"s10",name:"Примерен стринг 10 kW (покрив)",kw:10,kind:"string",vmin:140,vmax:980,vdcmax:1100,imppt:16,nmppt:2},
   {id:"h10",name:"Примерен хибриден 10 kW (за батерия)",kw:10,kind:"hybrid",vmin:150,vmax:850,vdcmax:1000,imppt:16,nmppt:2},
@@ -2891,7 +2899,7 @@ try{
     if(Array.isArray(raw.plotInfo))S.plotInfo=raw.plotInfo;
     if(typeof raw.pname==="string")S.pname=raw.pname;
     if(+raw.gridLim>0)S.gridLim=+raw.gridLim;if(raw.gridRes&&raw.gridRes.sig)S.gridRes=raw.gridRes;
-    if(Array.isArray(raw.facets)){S.facets=raw.facets;S.facets.forEach(function(f){if(f.auto===undefined)f.auto=false})}
+    if(Array.isArray(raw.robs))S.robs=raw.robs;if(Array.isArray(raw.facets)){S.facets=raw.facets;S.facets.forEach(function(f){if(f.auto===undefined)f.auto=false})}
     if(raw.prm){S.prm=Object.assign({},DEF_PRM,raw.prm);if(!raw.prm.shMode)S.prm.shMode=raw.prm.pitch?"pitch":(raw.prm.shAng?"angle":"time")}
     if(raw.view)S.view=raw.view;
     if(raw.ui)S.ui=Object.assign({panel:true},raw.ui);
@@ -3245,7 +3253,10 @@ function facetMarks(f,group){
   [{c:"#000",w:6},{c:"#fff",w:3}].forEach(function(st){
     L.polyline(line,{color:st.c,weight:st.w,interactive:false}).addTo(group);
     L.polyline(head,{color:st.c,weight:st.w,interactive:false}).addTo(group);
+    if(f.mt==="ew")L.polyline([ll(-tx-r1[0]*hl,-ty-r1[1]*hl),ll(-tx,-ty),ll(-tx-r2[0]*hl,-ty-r2[1]*hl)],{color:st.c,weight:st.w,interactive:false}).addTo(group);
   });
+  /* плосък покрив: само посоката на панелите, без стреха и било */
+  if(f.mt)return;
   var s=pts.map(function(p){return p.x*dx+p.y*dy}),smin=Math.min.apply(null,s),smax=Math.max.apply(null,s);
   var tol=Math.max(0.3,0.04*(smax-smin));
   /* стреха: ръбът с най-ниски краища */
@@ -3358,6 +3369,7 @@ function makeRoofTpl(ll){
   function back(q){return[q.y/ky,q.x/kx]}
   var M1=mid(D,A),M2=mid(B,C),type=$("tplType").value,tilt=clamp(parseFloat($("tplTilt").value)||30,0,80);
   var polys=[];
+  if(type==="flat"){var fl={poly:[A,B,C,D].map(back),tilt:0,az:180,auto:false,mt:"south",rt:15,rg:"",edge:1};S.facets.push(fl);fl.az=flatAz(fl,180);renderFacetUI();renderPoly();calc(true);save();return}
   if(type==="mono")polys=[[A,B,C,D]];
   else if(type==="gable")polys=[[A,B,M2,M1],[C,D,M1,M2]];
   else{
@@ -3375,7 +3387,7 @@ function makeRoofTpl(ll){
   renderFacetUI();renderPoly();calc(true);save();
 }
 $("btnTpl").onclick=function(){if(drawing)cancelDraw();startDraw("tpl");$("drawhint").textContent="Кликни 4-те ъгъла на сградата по ред · Backspace = назад · Esc = отказ"};
-function autoAllFacets(){S.facets.forEach(function(f,i){if(f.auto!==false)autoEave(i)})}
+function autoAllFacets(){S.facets.forEach(function(f,i){if(f.auto!==false&&!f.mt)autoEave(i)})}
 function finishDraw(){
   if(drawKind==="rowline"){if(draft.length<2){$("msg").textContent="Нужни са 2 точки.";return}
     var A=draft[0],Bp=draft[draft.length-1],dx=(Bp.lng-A.lng)*Math.cos(A.lat*PI/180),dy=Bp.lat-A.lat;draft=[];renderDraft();setDrawing(false);$("msg").textContent="";
@@ -3390,6 +3402,7 @@ function finishDraw(){
   draft=[];renderDraft();setDrawing(false);
   $("msg").textContent="";
   if(drawKind==="tpl"){makeRoofTpl(pts);return}
+  if(drawKind==="robs"){S.robs=S.robs||[];S.robs.push({poly:pts,h:1});renderFacetUI();renderPoly();calc(true);save();return}
   if(S.prm.mode==="roof"){
     S.facets.push({poly:pts,tilt:30,az:180,auto:true});
     autoAllFacets();
@@ -3448,7 +3461,7 @@ function emptyState(){
   drawInfra(null);if(slopeLayer){map.removeLayer(slopeLayer);slopeLayer=null}setStats(null);setRad(null);renderCompare();renderBars(null);renderElec();recalcFin();
 }
 function clearPoly(){
-  if(S.prm.mode==="roof")S.facets=[];else{S.plots=[];S.plotInfo=[];S.zones=[];S.tpPos=[];S.tpExtra=[];S.gatePos=[];S.poi=null;S.roads.manual={}}
+  if(S.prm.mode==="roof"){S.facets=[];S.robs=[]}else{S.plots=[];S.plotInfo=[];S.zones=[];S.tpPos=[];S.tpExtra=[];S.gatePos=[];S.poi=null;S.roads.manual={}}
   save();removeShapeLayers();emptyState();renderFacetUI();renderShapeList();
 }
 var COARSE=window.matchMedia&&matchMedia("(pointer:coarse)").matches;
@@ -3509,6 +3522,7 @@ function renderPoly(){
       editShape(f.poly,{group:facetGroup,color:"#ff9f1c",fill:.08,label:"Скат "+(fi+1),fi:fi,live:true});
       facetMarks(f,facetGroup);
     });
+    (S.robs||[]).forEach(function(r,i){editShape(r.poly,{group:facetGroup,color:"#ff4d4d",fill:.3,dash:"6 5",label:"Препятствие "+(i+1),live:false})});
     return;
   }
   S.plots.forEach(function(p,i){editShape(p,{group:facetGroup,color:"#ff9f1c",fill:.06,label:S.plots.length>1||(S.plotInfo[i]&&S.plotInfo[i].name)?plotName(i):null,live:true})});
@@ -3537,31 +3551,67 @@ function renderShapeList(){
 }
 function renderFacetUI(){
   var box=$("facets");box.innerHTML="";
+  renderRobUI();
   if(!S.facets.length){box.innerHTML='<p class="note" style="margin:0">Още няма скатове. Натисни „Чертай скат“ и обиколи всеки скат поотделно.</p>';return}
   S.facets.forEach(function(f,i){
-    var row=document.createElement("div");row.className="frow";
-    row.innerHTML='<b>Скат '+(i+1)+'</b>'+
-      '<label>Наклон (°)<input type="number" step="any" min="0" max="80" data-k="tilt"></label>'+
-      '<label>Посока (°)<input type="number" step="any" data-k="az"></label>'+
+    var row=document.createElement("div"),flat=!!f.mt;row.className="frow";
+    row.innerHTML='<b>'+(flat?"Покрив ":"Скат ")+(i+1)+'</b>'+
+      '<label style="grid-column:1/-1">Монтаж<select data-k="mt"><option value="">По ската (панелите лежат на покрива)</option><option value="south">Плосък покрив – редове на юг</option><option value="ew">Плосък покрив – изток–запад</option></select></label>'+
+      (flat?'<label>Наклон на панелите (°)<input type="number" step="any" min="0" max="45" data-k="rt"></label>':'<label>Наклон (°)<input type="number" step="any" min="0" max="80" data-k="tilt"></label>')+
+      '<label'+(flat&&f.mt==="ew"?' title="Посока на първото крило; второто гледа на обратно"':'')+'>Посока (°)<input type="number" step="any" data-k="az"></label>'+
       '<button type="button" data-a="flip" title="Обърни посоката на 180°">↻180°</button>'+
       '<button type="button" data-a="del" aria-label="Изтрий ската">×</button>'+
-      '<button type="button" data-a="ridge" style="grid-column:1/-1">Посочи стрехата на картата</button>'+
-      '<label class="check" style="grid-column:1/-1"><input type="checkbox" data-k="auto"> Автоматична посока (по стрехата)</label>'+
+      (flat?'<label>'+(f.mt==="ew"?"Проход между двойките (m)":"Празно между редовете (m)")+'<input type="number" step="any" min="0" data-k="rg" placeholder="авто"></label>'+
+        '<label>Отстояние от ръба (m)<input type="number" step="any" min="0" data-k="edge"></label>'+
+        '<button type="button" data-a="bld" style="grid-column:1/-1">Посока по сградата (успоредно на стените)</button>'
+      :'<button type="button" data-a="ridge" style="grid-column:1/-1">Посочи стрехата на картата</button>'+
+      '<label class="check" style="grid-column:1/-1"><input type="checkbox" data-k="auto"> Автоматична посока (по стрехата)</label>')+
       '<small id="fc'+i+'"></small>';
-    var ti=row.querySelector('[data-k="tilt"]'),ai=row.querySelector('[data-k="az"]');
-    ti.value=f.tilt;ai.value=f.az;
-    var au=row.querySelector('[data-k="auto"]');au.checked=f.auto!==false;
-    au.onchange=function(){f.auto=au.checked;if(f.auto)autoEave(i);ai.value=f.az;save();renderPoly();schedule(true)};
-    ti.oninput=function(){var v=parseFloat(ti.value);f.tilt=isNaN(v)?0:Math.min(80,Math.max(0,v));save();schedule(true)};
-    ai.oninput=function(){var v=parseFloat(ai.value);f.az=isNaN(v)?180:((v%360)+360)%360;f.auto=false;au.checked=false;save();renderPoly();schedule(true)};
-    row.querySelector('[data-a="flip"]').onclick=function(){f.auto=false;au.checked=false;f.az=(f.az+180)%360;ai.value=f.az;save();renderPoly();schedule(true)};
-    row.querySelector('[data-a="ridge"]').onclick=function(){startPick(i)};
+    var ai=row.querySelector('[data-k="az"]'),au=row.querySelector('[data-k="auto"]'),mt=row.querySelector('[data-k="mt"]');
+    ai.value=f.az;mt.value=f.mt||"";
+    mt.onchange=function(){var v=mt.value;
+      if(v){f.mt=v;f.auto=false;if(f.tilt>10)f.tilt0=f.tilt;f.tilt=0;f.rt=v==="ew"?10:15;f.rg="";if(f.edge==null)f.edge=1;f.az=flatAz(f,v==="ew"?90:180)}
+      else{delete f.mt;f.tilt=f.tilt0||30;f.auto=true;autoEave(i)}
+      renderFacetUI();save();renderPoly();schedule(true)};
+    if(flat){
+      var ri=row.querySelector('[data-k="rt"]'),gi=row.querySelector('[data-k="rg"]'),ei=row.querySelector('[data-k="edge"]');
+      ri.value=isFinite(parseFloat(f.rt))?f.rt:(f.mt==="ew"?10:15);gi.value=f.rg==null?"":f.rg;ei.value=f.edge==null?1:f.edge;
+      ri.oninput=function(){var v=parseFloat(ri.value);f.rt=isNaN(v)?0:clamp(v,0,45);save();schedule(true)};
+      gi.oninput=function(){var v=gi.value.trim();f.rg=v===""||isNaN(parseFloat(v))?"":Math.max(0,parseFloat(v));save();schedule(true)};
+      ei.oninput=function(){var v=parseFloat(ei.value);f.edge=isNaN(v)?1:Math.max(0,v);save();schedule(true)};
+      row.querySelector('[data-a="bld"]').onclick=function(){f.az=flatAz(f,f.mt==="ew"?90:180);ai.value=f.az;save();renderPoly();schedule(true)};
+    }else{
+      var ti=row.querySelector('[data-k="tilt"]');ti.value=f.tilt;au.checked=f.auto!==false;
+      au.onchange=function(){f.auto=au.checked;if(f.auto)autoEave(i);ai.value=f.az;save();renderPoly();schedule(true)};
+      ti.oninput=function(){var v=parseFloat(ti.value);f.tilt=isNaN(v)?0:Math.min(80,Math.max(0,v));save();schedule(true)};
+      row.querySelector('[data-a="ridge"]').onclick=function(){startPick(i)};
+    }
+    ai.oninput=function(){var v=parseFloat(ai.value);f.az=isNaN(v)?180:((v%360)+360)%360;f.auto=false;if(au)au.checked=false;save();renderPoly();schedule(true)};
+    row.querySelector('[data-a="flip"]').onclick=function(){f.auto=false;if(au)au.checked=false;f.az=(f.az+180)%360;ai.value=f.az;save();renderPoly();schedule(true)};
     row.querySelector('[data-a="del"]').onclick=function(){S.facets.splice(i,1);autoAllFacets();renderFacetUI();renderPoly();save();calc(true)};
+    box.appendChild(row);
+  });
+}
+/* препятствия на покрива (фонари, климатици, комини…): панелите ги заобикалят с отстояние S.prm.robPad */
+function renderRobUI(){
+  var box=$("robList");if(!box)return;box.innerHTML="";
+  var pi=$("robPad");if(pi&&document.activeElement!==pi)pi.value=S.prm.robPad!=null?S.prm.robPad:0.5;
+  var R=S.robs||[];
+  if(!R.length){box.innerHTML='<p class="note" style="margin:0">Няма препятствия.</p>';return}
+  R.forEach(function(r,i){
+    var row=document.createElement("div");row.className="frow";
+    row.innerHTML='<b>Препятствие '+(i+1)+'</b><label>Височина (m)<input type="number" step="any" min="0" data-k="h"></label><button type="button" data-a="del" aria-label="Изтрий препятствието">×</button>';
+    var hi=row.querySelector('[data-k="h"]');hi.value=r.h!=null?r.h:1;
+    hi.oninput=function(){var v=parseFloat(hi.value);r.h=isNaN(v)?1:Math.max(0,v);save()};
+    row.querySelector('[data-a="del"]').onclick=function(){R.splice(i,1);renderFacetUI();renderPoly();save();calc(true)};
     box.appendChild(row);
   });
 }
 $("btnDraw").onclick=function(){drawing?cancelDraw():startDraw()};
 $("btnZone").onclick=function(){startDraw("zone")};
+$("robPad").oninput=function(){var v=parseFloat($("robPad").value);S.prm.robPad=isNaN(v)?0:Math.max(0,v);save();schedule(true)};
+$("btnRobs2").onclick=function(){$("btnRobs").onclick()};
+$("btnRobs").onclick=function(){if(drawing)cancelDraw();startDraw("robs");$("drawhint").textContent="Препятствие (фонар, климатик, комин…): обиколи го · двоен клик или Enter = край · Esc = отказ"};
 $("btnRowLine").onclick=function(){startDraw("rowline");$("drawhint").textContent="Посока на редовете: кликни 2 точки по линията, по която да вървят редовете · Esc = отказ";if(window.innerWidth<900)try{$("panel").classList.add("hid")}catch(_){}};
 $("btnARoad").onclick=function(){startDraw("aroad");$("drawhint").textContent="Път за достъп (общ за проекта): клик = точка, залепва за входовете на всички подобекти · двоен клик или Enter = край · Esc = отказ"};
 $("btnFinish").onclick=finishDraw;
@@ -3640,7 +3690,7 @@ function layout(pts,th,g,offs){
     }
     return false;
   }
-  var m=g.margin,stepU=g.du+g.gu,w=g.du,d=g.fp,best=null,pi=g.pi||0;
+  var m=g.margin,stepU=g.du+g.gu,w=g.du,d=g.fp,best=null,pi=g.pi||0,zp=g.zpad||0;
   for(var o=0;o<offs.length;o++){
     var fu=offs[o][0],fv=offs[o][1],rects=[];
     for(var k=0,vN=mnV+fv*g.pitch;;k++){
@@ -3652,7 +3702,7 @@ function layout(pts,th,g,offs){
       for(var j=0;;j++){
         var u0=mnU+fu*stepU+j*stepU+(g.tk>0?Math.floor(j/g.tk)*(g.tg-g.gu):0);
         if(u0+w>mxU)break;
-        if(fits(band,u0-m,lo,u0+w+m,hi)&&!(Z.length&&hitZ(u0,v0,u0+w,v0+d)))rects.push([u0,v0,pi]);
+        if(fits(band,u0-m,lo,u0+w+m,hi)&&!(Z.length&&hitZ(u0-zp,v0-zp,u0+w+zp,v0+d+zp)))rects.push([u0,v0,pi]);
       }
     }
     if(!best||rects.length>best.length)best=rects;
@@ -3845,26 +3895,58 @@ function makeCtxRoof(){
   return{lat0:lat0,lng0:lng0,mLat:mLat,mLng:mLat*Math.cos(lat0*PI/180)};
 }
 function shoelace(pts){var a=0,n=pts.length;for(var i=0;i<n;i++){var p=pts[i],q=pts[(i+1)%n];a+=p.x*q.y-q.x*p.y}return Math.abs(a)/2}
+/* плосък покрив: f.mt = "south" (редове с наклон към f.az) | "ew" (двойки изток–запад, f.az = посоката на първото крило); f.rt = наклон на конструкцията, f.rg = празно между редовете (празно = авто), f.edge = отстояние от ръба */
+function flatRack(f,dv,lat){
+  var ew=f.mt==="ew",rt=clamp(isFinite(parseFloat(f.rt))?parseFloat(f.rt):(ew?10:15),0,45),rb=rt*PI/180,H=dv*Math.sin(rb),half=dv*Math.cos(rb),fp=ew?2*half:half;
+  var g=parseFloat(f.rg),pitch,src;
+  if(f.rg!==""&&f.rg!=null&&isFinite(g)&&g>=0){pitch=fp+g;src="ръчно"}
+  else if(ew){pitch=fp+0.3;src="авто"}
+  else{var ap=sunProjAlt(lat,12);pitch=half+(rb>0?H/Math.tan(ap*PI/180):0.02);src="без сянка 21 дек. 12:00"}
+  return{ew:ew,rt:rt,rb:rb,H:H,half:half,fp:fp,pitch:Math.max(fp+0.005,pitch),src:src,edge:isFinite(parseFloat(f.edge))?Math.max(0,parseFloat(f.edge)):1};
+}
+/* посока по сградата: изходящата нормала на ръба, най-близка до целевата посока (за редове, успоредни на стените) */
+function flatAz(f,target){
+  var P=roofFrame(),pts=f.poly.map(P),n=pts.length,mx=0,best=null,bd=1e9,i;
+  for(i=0;i<n;i++)mx=Math.max(mx,Math.hypot(pts[(i+1)%n].x-pts[i].x,pts[(i+1)%n].y-pts[i].y));
+  for(i=0;i<n;i++){
+    var l=Math.hypot(pts[(i+1)%n].x-pts[i].x,pts[(i+1)%n].y-pts[i].y);if(l<0.25*mx)continue;
+    var a=outwardAz(pts,i),d=Math.abs(((a-target)%360+540)%360-180);
+    if(target===90){var d2=Math.abs(((a+180-target)%360+540)%360-180);if(d2<d){d=d2;a=(a+180)%360}}
+    if(d<bd){bd=d;best=a}
+  }
+  return best!=null&&bd<=45?best:target;
+}
 function planFacet(f,ctx,final){
   var prm=S.prm,pan=curPanel();
   var Lm=Math.max(pan.l,pan.w)/1000,Wm=Math.min(pan.l,pan.w)/1000;
   var portrait=prm.orient==="portrait";
   var dv=portrait?Lm:Wm,du=portrait?Wm:Lm,gu=prm.gu/1000,gv=prm.gv/1000;
-  var pts=f.poly.map(function(p){return{x:(p[1]-ctx.lng0)*ctx.mLng,y:(p[0]-ctx.lat0)*ctx.mLat}});
-  var beta=f.tilt*PI/180,cb=Math.cos(beta);
+  var flat=f.mt==="south"||f.mt==="ew",fr=flat?flatRack(f,dv,ctx.lat0):null;
+  var tiltF=flat?0:f.tilt;
+  function toXY(p){return{x:(p[1]-ctx.lng0)*ctx.mLng,y:(p[0]-ctx.lat0)*ctx.mLat}}
+  var pts=f.poly.map(toXY);
+  var beta=tiltF*PI/180,cb=Math.cos(beta);
   var th=(180-f.az)*PI/180,c=Math.cos(th),s=Math.sin(th);
   var vmin=1e18;
-  var st=pts.map(function(q){
-    var u=q.x*c+q.y*s,v=(-q.x*s+q.y*c)/cb;
-    if(v<vmin)vmin=v;
-    return{x:u*c-v*s,y:u*s+v*c};
-  });
-  var g={du:du,gu:gu,fp:dv,pitch:dv+gv,margin:prm.rmargin};
+  function unf(q){var u=q.x*c+q.y*s,v=(-q.x*s+q.y*c)/cb;return{x:u*c-v*s,y:u*s+v*c,v:v}}
+  var st=pts.map(function(q){var r=unf(q);if(r.v<vmin)vmin=r.v;return{x:r.x,y:r.y}});
+  /* препятствията, които засягат ската (поне една точка вътре или пресичане), в равнината на ската */
+  var zones=(S.robs||[]).filter(function(r){return r.poly&&r.poly.length>=3}).map(function(r){return r.poly.map(function(p){var q=unf(toXY(p));return{x:q.x,y:q.y}})});
+  var zpad=Math.max(0,+prm.robPad||0);
+  var g=flat?{du:du,gu:gu,fp:fr.fp,pitch:fr.pitch,margin:fr.edge,zones:zones,zpad:zpad}:{du:du,gu:gu,fp:dv,pitch:dv+gv,margin:prm.rmargin,zones:zones,zpad:zpad};
   var offs=[[0,0]];
   if(final){offs=[];for(var a1=0;a1<4;a1++)for(var b1=0;b1<4;b1++)offs.push([a1/4,b1/4])}
-  var res=layout(st,th,g,offs),count=res.rects.length,planA=shoelace(pts);
-  return{pts:pts,beta:beta,tilt:f.tilt,az:f.az,th:th,c:c,s:s,rects:res.rects,count:count,kwp:count*pan.wp/1000,
-    du:du,dv:dv,vmin:vmin,planA:planA,roofA:planA/cb,modA:count*Lm*Wm,spec:null,monthly:null};
+  var res=layout(st,th,g,offs),per=flat&&fr.ew?2:1,count=res.rects.length*per,planA=shoelace(pts);
+  return{pts:pts,beta:beta,tilt:flat?fr.rt:f.tilt,az:f.az,th:th,c:c,s:s,rects:res.rects,count:count,kwp:count*pan.wp/1000,
+    du:du,dv:dv,vmin:vmin,planA:planA,roofA:planA/cb,modA:count*Lm*Wm,spec:null,monthly:null,
+    mt:flat?f.mt:"",rb:flat?fr.rb:beta,fp:flat?fr.fp:dv,pitch:flat?fr.pitch:dv+gv,rH:flat?fr.H:0,src:flat?fr.src:"",per:per};
+}
+/* повърхности за добива на скат: по ската, или конструкция на плосък покрив (с междуредово засенчване) */
+function roofSurfs(p){
+  var a=p.az*PI/180,f=[Math.sin(a),Math.cos(a)];
+  if(!p.mt)return[{type:"fixed",f:f,tilt:p.beta}];
+  var r=p.dv>0?p.pitch/p.dv:0,mk=function(ff){var o={type:"fixed",f:ff,tilt:p.rb};if(r>0&&p.rb>0)o.sh={r:r,k:0,fx:ff[0],fy:ff[1],b:p.rb};return o};
+  return p.mt==="ew"?[mk(f),mk([-f[0],-f[1]])]:[mk(f)];
 }
 function roofH(p,x,y){var v=(-x*p.s+y*p.c)/Math.cos(p.beta);return S.prm.eave+(v-p.vmin)*Math.sin(p.beta)+(p.off||0)}
 function solveOffsets(fp){
@@ -3902,10 +3984,11 @@ function calcRoof(final){
     function ll(u,v){var vp=v*cb,x=u*p.c-vp*p.s,y=u*p.s+vp*p.c;return[ctx.lat0+y/ctx.mLat,ctx.lng0+x/ctx.mLng]}
     p.rects.forEach(function(r){
       var u=r[0],v=r[1];
-      rings.push([ll(u,v),ll(u+p.du,v),ll(u+p.du,v+p.dv),ll(u,v+p.dv)]);
+      if(p.mt==="ew"){var h2=p.fp/2;rings.push([ll(u,v),ll(u+p.du,v),ll(u+p.du,v+h2),ll(u,v+h2)]);rings.push([ll(u,v+h2),ll(u+p.du,v+h2),ll(u+p.du,v+p.fp),ll(u,v+p.fp)])}
+      else rings.push([ll(u,v),ll(u+p.du,v),ll(u+p.du,v+p.fp),ll(u,v+p.fp)]);
     });
     total+=p.count;kwp+=p.kwp;roofA+=p.roofA;planA+=p.planA;modA+=p.modA;
-    var el=$("fc"+i);if(el)el.textContent=nf(p.count)+" панела · "+nf(p.kwp,1)+" kWp · скат "+nf(p.roofA,0)+" m²";
+    var el=$("fc"+i);if(el)el.textContent=nf(p.count)+" панела · "+nf(p.kwp,1)+" kWp · "+(p.mt?"покрив "+nf(p.planA,0)+" m² · стъпка "+nf(p.pitch,2)+" m ("+p.src+"), празно "+nf(p.pitch-p.fp,2)+" m":"скат "+nf(p.roofA,0)+" m²");
   });
   if(panelLayer){map.removeLayer(panelLayer);panelLayer=null}
   if(rings.length)panelLayer=new RectLayer(rings,{fill:"rgba(47,107,255,.65)",stroke:"#d7e6ff"}).addTo(map);
@@ -4815,7 +4898,7 @@ function impAssign(polys,src,reas,nofit){
     if(!reas)W.forEach(function(v,i){if(v==="z"){var sz=S.subs[cur].state;sz.zones=sz.zones||[];sz.zones.push(polys[i].map(function(z){return[z[0],z[1]]}))}});
     W.forEach(function(v,i){var p=polys[i],st;if(v==="x"||v==="keep"||v==="z")return;
       if(v[0]==="s")st=S.subs[+v.slice(1)].state;
-      else{if(!byNew[v]){var t=JSON.parse(JSON.stringify(S.subs[cur].state));t.plots=[];t.plotInfo=[];t.zones=[];t.facets=[];t.tpPos=[];t.tpExtra=[];t.gatePos=[];t.poi=null;t.roads=Object.assign({},t.roads,{manual:{},rot:{},del:{}});
+      else{if(!byNew[v]){var t=JSON.parse(JSON.stringify(S.subs[cur].state));t.plots=[];t.plotInfo=[];t.zones=[];t.facets=[];t.robs=[];t.tpPos=[];t.tpExtra=[];t.gatePos=[];t.poi=null;t.roads=Object.assign({},t.roads,{manual:{},rot:{},del:{}});
         var nm=nmMode==="g"?(reas?p.nm:(p.grp||p.nm)):"Подобект "+(S.subs.length+1);
         S.subs.push({name:String(nm).slice(0,60),state:t});byNew[v]=t;nNew++}st=byNew[v]}
       var q=p.map(function(z){return[z[0],z[1]]});st.plots=st.plots||[];st.plotInfo=st.plotInfo||[];st.plots.push(q);st.plotInfo.push(p.dirty&&p.info&&!p.parts?p.info:p.dirty?(p.parts?{id:p.parts.length+" имота",a:areaLL(q),imp:true,merged:p.parts.map(function(x){return x.nm}),parts:p.parts}:{id:p.nm,a:areaLL(q),imp:true}):(p.info||{id:p.nm,a:areaLL(q),imp:true}));tot++;
@@ -4852,7 +4935,7 @@ function impForm(){
 }
 
 /* ---------- подобекти: различни конфигурации в един проект ---------- */
-var SUBK=["plots","plotInfo","zones","facets","prm","sel","elec","roads","terr","ss","tpPos","tpExtra","gatePos","poi","loss","noPV","bessOn","bGate","bTarget","bP","bE","bBorder","bToSS","ssPos","ssMan"],SUBOPT=["noPV","bessOn","bGate","bTarget","bP","bE","bBorder","bToSS","ssPos","ssMan"];
+var SUBK=["plots","plotInfo","zones","facets","robs","prm","sel","elec","roads","terr","ss","tpPos","tpExtra","gatePos","poi","loss","noPV","bessOn","bGate","bTarget","bP","bE","bBorder","bToSS","ssPos","ssMan"],SUBOPT=["noPV","bessOn","bGate","bTarget","bP","bE","bBorder","bToSS","ssPos","ssMan"];
 function subSnap(){var o={};SUBK.forEach(function(k){if(S[k]!==undefined)o[k]=JSON.parse(JSON.stringify(S[k]))});return o}
 function subLoad(st){SUBK.forEach(function(k){if(st[k]!==undefined)S[k]=JSON.parse(JSON.stringify(st[k]));else if(SUBOPT.indexOf(k)>=0)delete S[k]});if(typeof infraUI==="function")infraUI();try{renderShapeList()}catch(e){}}
 function subUI(){
@@ -4876,7 +4959,7 @@ function subSwitch(i){
 function subAdd(){
   if(!S.subs||!S.subs.length){S.subs=[{name:"Подобект 1",state:subSnap()}];S.subIdx=0}
   subStore();
-  var st=subSnap();st.plots=[];st.plotInfo=[];st.zones=[];st.facets=[];st.tpPos=[];st.tpExtra=[];st.gatePos=[];st.poi=null;st.roads=Object.assign({},st.roads,{manual:{},rot:{},del:{}});
+  var st=subSnap();st.plots=[];st.plotInfo=[];st.zones=[];st.facets=[];st.robs=[];st.tpPos=[];st.tpExtra=[];st.gatePos=[];st.poi=null;st.roads=Object.assign({},st.roads,{manual:{},rot:{},del:{}});
   S.subs.push({name:"Подобект "+(S.subs.length+1),state:st});
   subSwitch(S.subs.length-1);
   toast("Нов подобект. Начертай или избери площите му и задай конфигурацията.",4000);
@@ -5286,7 +5369,7 @@ function setSSsub(i){
     if(!S.subs||!S.subs.length){S.subs=[{name:"Подобект 1",state:subSnap()}];S.subIdx=0}
     subStore();S.subs[S.subIdx].state=subSnap();
     var k0=-1;S.subs.forEach(function(sb,k){if(sb.ssOnly)k0=k});
-    if(k0<0){var st=JSON.parse(JSON.stringify(subSnap()));Object.assign(st,{plots:[],plotInfo:[],zones:[],facets:[],tpPos:[],tpExtra:[],gatePos:[],poi:null,noPV:true,bessOn:false});
+    if(k0<0){var st=JSON.parse(JSON.stringify(subSnap()));Object.assign(st,{plots:[],plotInfo:[],zones:[],facets:[],robs:[],tpPos:[],tpExtra:[],gatePos:[],poi:null,noPV:true,bessOn:false});
       st.ss=Object.assign({},st.ss,{on:true});var c=map.getCenter();st.ssPos=[c.lat,c.lng];
       S.subs.push({name:"Подстанция",state:st,ssOnly:true});k0=S.subs.length-1}
     S.subs.forEach(function(sb,k){if(sb.state&&sb.state.ss){var on=k===k0;if(sb.state.ss.on!==on){sb.state.ss.on=on;if(sb.res)sb.res.t=0}}});
@@ -5705,13 +5788,13 @@ function refreshYield(){
     var R=last,mon=[0,0,0,0,0,0,0,0,0,0,0,0],E=0;clip=clipFor(R.kwp);
     R.facets.forEach(function(p){
       if(!W.data){p.spec=null;p.monthly=null;return}
-      var key=[W.key,"roof",p.az,p.tilt,loss,clip].join("|"),y=yMemo[key];
-      if(!y){var a=p.az*PI/180;y=yieldSpec(W.data,[{type:"fixed",f:[Math.sin(a),Math.cos(a)],tilt:p.beta}],loss,0.2,clip);yMemo[key]=y}
-      y=srcY(y,[{type:"fixed",f:[Math.sin(p.az*PI/180),Math.cos(p.az*PI/180)],tilt:p.beta}],loss);
+      var sfR=roofSurfs(p),key=[W.key,"roof",p.az,p.tilt,p.mt||"",p.mt?nf(p.pitch,3):"",loss,clip].join("|"),y=yMemo[key];
+      if(!y){y=yieldSpec(W.data,sfR,loss,0.2,clip);yMemo[key]=y}
+      y=srcY(y,sfR,loss);
       var lcR=lossChain({kwp:R.kwp,nInv:last.nInv,mode:"roof"},y.series),N4=y.series.length,s4=new Float32Array(N4);for(var i4=0;i4<N4;i4++)s4[i4]=y.series[i4]*lcR.f;
       var irR=y.irr||{gU:y.poa,gS:1,gI:1,eT:1};
       p.spec=y.spec*lcR.f*corr;p.monthly=y.monthly.map(function(v){return v*lcR.f*corr});p.series=s4;p.clipLoss=y.clipLoss;p.poa=y.poa;p.ghi=y.ghi;p.lc=lcR;
-      p.tree={ghi:y.ghi,poa:y.poa,sh:0,iam:irR.gS>0?1-irR.gI/irR.gS:0,temp:irR.gI>0?1-irR.eT/irR.gI:0,bif:0,terr:null,clip:y.clipLoss||0,steps:lcR.steps,spec:p.spec,pr:y.poa>0?p.spec/y.poa:0};
+      p.tree={ghi:y.ghi,poa:y.poa,sh:p.mt&&irR.gU>0?1-irR.gS/irR.gU:0,iam:irR.gS>0?1-irR.gI/irR.gS:0,temp:irR.gI>0?1-irR.eT/irR.gI:0,bif:0,terr:null,clip:y.clipLoss||0,steps:lcR.steps,spec:p.spec,pr:y.poa>0?p.spec/y.poa:0};
       E+=p.kwp*p.spec;for(var k=0;k<12;k++)mon[k]+=p.kwp*p.monthly[k];
     });
     var has=!!W.data&&R.kwp>0;
@@ -6313,12 +6396,33 @@ function build3D(){
       /* панели */
       var U=new THREE.Vector3(c,0,-s),Vd=new THREE.Vector3(-s,0,-c);
       var N=new THREE.Vector3(0,cb,0).addScaledVector(Vd,-sb),Z=new THREE.Vector3().crossVectors(U,N);
+      if(f.mt){
+        /* плосък покрив: панели на конструкция с наклон f.rb (изток–запад: две крила с общо било) */
+        var cr=Math.cos(f.rb),sr=Math.sin(f.rb),Y=new THREE.Vector3(0,1,0);
+        var N1=Y.clone().multiplyScalar(cr).addScaledVector(Vd,-sr),Z1=new THREE.Vector3().crossVectors(U,N1);
+        var N2=Y.clone().multiplyScalar(cr).addScaledVector(Vd,sr),Z2=new THREE.Vector3().crossVectors(U,N2);
+        var put=function(uc,vc,Nn,Zz){if(ri>=use)return;var x=uc*c-vc*s,y=uc*s+vc*c,ht=roofH(f,x,y)+0.15+f.rH/2;mtx.makeBasis(U,Nn,Zz);mtx.setPosition(x-ox,ht,-(y-oy));mesh.setMatrixAt(ri++,mtx)};
+        f.rects.forEach(function(r){
+          var uc=r[0]+f.du/2;
+          if(f.mt==="ew"){put(uc,r[1]+f.fp/4,N1,Z1);put(uc,r[1]+3*f.fp/4,N2,Z2)}else put(uc,r[1]+f.fp/2,N1,Z1);
+        });
+        return;
+      }
       f.rects.forEach(function(r){
         if(ri>=use)return;
         var uc=r[0]+f.du/2,vc=r[1]+f.dv/2,vp=vc*cb;
         var x=uc*c-vp*s,y=uc*s+vp*c,ht=roofH(f,x,y)+0.04;
         mtx.makeBasis(U,N,Z);mtx.setPosition(x-ox,ht,-(y-oy));mesh.setMatrixAt(ri++,mtx);
       });
+    });
+    /* препятствия на покрива: кутии с височина h */
+    (S.robs||[]).forEach(function(r){
+      if(!r.poly||r.poly.length<3)return;
+      var q=r.poly.map(function(p){return{x:(p[1]-ctx.lng0)*ctx.mLng,y:(p[0]-ctx.lat0)*ctx.mLat}}),cx=0,cy=0;q.forEach(function(p){cx+=p.x;cy+=p.y});cx/=q.length;cy/=q.length;
+      var base=eave;last.facets.forEach(function(f){var E=f.pts.map(function(a,k){var b=f.pts[(k+1)%f.pts.length];return[a.x,a.y,b.x,b.y]});if(pip(E,cx,cy))base=roofH(f,cx,cy)});
+      var hh=Math.max(0.05,+r.h||1),eg=new THREE.ExtrudeGeometry(new THREE.Shape(q.map(function(p){return new THREE.Vector2(p.x-ox,p.y-oy)})),{depth:hh,bevelEnabled:false});
+      eg.rotateX(-PI/2);eg.translate(0,base,0);
+      var om=new THREE.Mesh(eg,new THREE.MeshStandardMaterial({color:0xd8dde3,roughness:0.6}));om.castShadow=true;om.receiveShadow=true;scene.add(om);
     });
     if(use<tot)note="Показани са първите "+nf(use)+" панела. ";
   }else{
@@ -6862,7 +6966,7 @@ $("kpi").onclick=function(){setTab("res")};
 kpiUpdate();$("kpi").classList.toggle("on",S.tab==="res");
 function shh(){var h=$("sidehead");if(h)document.documentElement.style.setProperty("--shh",(h.offsetHeight-2)+"px")}shh();window.addEventListener("resize",shh);
 function modeState(){
-  if(drawing){var k=drawKind==="zone"?"забранена зона":drawKind==="facet"?"скат":drawKind==="tpl"?"покрив по 4 ъгъла":drawKind==="aroad"?"път за достъп":drawKind==="rowline"?"посока на редовете":"площ за строене";return{t:"Чертаеш "+k+" · "+draft.length+" т.",x:function(){cancelDraw()}}}
+  if(drawing){var k=drawKind==="zone"?"забранена зона":drawKind==="facet"?"скат":drawKind==="robs"?"препятствие":drawKind==="tpl"?"покрив по 4 ъгъла":drawKind==="aroad"?"път за достъп":drawKind==="rowline"?"посока на редовете":"площ за строене";return{t:"Чертаеш "+k+" · "+draft.length+" т.",x:function(){cancelDraw()}}}
   if(pick!=null)return{t:"Посочи стрехата на ската",x:function(){cancelPick()}};
   if(parcelMode)return{t:"Избираш имоти от кадастъра",x:function(){setParcelMode(false)},lbl:"Готово"};
   if(tpAddMode)return{t:"Кликни, където да е новият ТП",x:function(){$("btnTpAdd").click()}};
