@@ -3519,7 +3519,7 @@ function renderPoly(){
   facetGroup=L.layerGroup().addTo(map);
   if(S.prm.mode==="roof"){
     S.facets.forEach(function(f,fi){
-      editShape(f.poly,{group:facetGroup,color:"#ff9f1c",fill:.08,label:"Скат "+(fi+1),fi:fi,live:true});
+      editShape(f.poly,{group:facetGroup,color:"#ff9f1c",fill:.08,label:(f.mt?"Покрив ":"Скат ")+(fi+1),fi:fi,live:true});
       facetMarks(f,facetGroup);
     });
     (S.robs||[]).forEach(function(r,i){editShape(r.poly,{group:facetGroup,color:"#ff4d4d",fill:.3,dash:"6 5",label:"Препятствие "+(i+1),live:false})});
