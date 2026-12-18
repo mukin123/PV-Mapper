@@ -1615,6 +1615,7 @@ html.ui2 #mapwrap:not(:has(#map.drawing)) #btnDraw{display:none!important}
       <label>Подстанция в подобект<select class="ssSel"></select></label>
       <div class="grid2" id="fSS"></div>
       <p class="note" id="ssInfo"></p>
+      <button type="button" class="ssRot" title="Завърти двора на подстанцията на 90° (разменя ширина и дължина)">⟳ Завърти ПС на 90°</button>
       <p class="note">Подстанцията (ПС) е собствена СН/ВН. Мощността на трансформатора се избира автоматично по AC мощността × 1,05, до стандартна стойност. Над 80 MVA се слагат 2 трансформатора. Дворът е правоъгълник с размерите отдолу. Влачи маркера „ПС“, за да го преместиш. Панелите в двора се махат. Цената е примерна, в EUR на MVA.</p>
     </section>
 
@@ -5505,12 +5506,14 @@ function calcInfra(final){
     S.subs[S.subIdx].state=subSnap();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}subUI();rptCache();
   }
 }
+function ssRotate(){var w=+S.ss.w||SSI_DEF.w,l=+S.ss.l||SSI_DEF.l;S.ss.w=l;S.ss.l=w;save();try{buildForm("fSS",SPEC_SS)}catch(_){}try{infraForm()}catch(_){}if(S.noPV)calcInfra(true);else schedule(true)}
+document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest(".ssRot");if(b)ssRotate()});
 function infraClear(){if(infraOnly){map.removeLayer(infraOnly);infraOnly=null}}
 function infraForm(){
   var box=$("infraForm");if(!box)return;
   function f(id,lab,v,step){return'<label>'+lab+'<input type="number" step="'+(step||"any")+'" data-k="'+id+'" value="'+v+'"></label>'}
   box.innerHTML='<label>Подстанция в подобект<select class="ssSel"></select></label>'+
-    (S.ss.on?'<div class="grid2">'+f("mva","MVA на трансформатор (0 = авто)",S.ss.mva||0,1)+f("nTr","Брой трансформатори (0 = авто)",S.ss.nTr||0,1)+f("w","Ширина ПС (m)",S.ss.w||SSI_DEF.w,1)+f("l","Дължина ПС (m)",S.ss.l||SSI_DEF.l,1)+'</div><p class="note">Влачи етикета „ПС“ на картата.</p>':'')+
+    (S.ss.on?'<div class="grid2">'+f("mva","MVA на трансформатор (0 = авто)",S.ss.mva||0,1)+f("nTr","Брой трансформатори (0 = авто)",S.ss.nTr||0,1)+f("w","Ширина ПС (m)",S.ss.w||SSI_DEF.w,1)+f("l","Дължина ПС (m)",S.ss.l||SSI_DEF.l,1)+'</div><button type="button" class="ssRot" style="width:100%" title="Завърти двора на ПС на 90°">⟳ Завърти ПС на 90°</button><p class="note">Влачи етикета „ПС“ на картата.</p>':'')+
     (S.bessOn?'<button type="button" id="goBess" class="primary" style="width:100%;margin-top:8px">Настрой BESS ›</button>':'');
   Array.prototype.forEach.call(box.querySelectorAll("input[data-k]"),function(e){e.onchange=function(){var v=parseFloat(e.value);if(!isFinite(v))return;S.ss[e.dataset.k]=Math.max(0,v);save();calcInfra(true)}});
   if($("goBess"))$("goBess").onclick=function(){setTab("bess")};
