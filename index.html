@@ -1622,7 +1622,7 @@ html.ui2 #mapwrap:not(:has(#map.drawing)) #btnDraw{display:none!important}
       <label>Подстанция в подобект<select class="ssSel"></select></label>
       <div class="grid2" id="fSS"></div>
       <p class="note" id="ssInfo"></p>
-      <button type="button" class="ssRot" title="Завърти двора на подстанцията на 90° (разменя ширина и дължина)">⟳ Завърти ПС на 90°</button>
+      <button type="button" class="ssRot" title="Завърти двора на подстанцията с 90°. Може и с дръжката ⟳ на картата или с ъгъл отдолу.">⟳ Завърти ПС +90°</button>
       <p class="note">Подстанцията (ПС) е собствена СН/ВН. Мощността на трансформатора се избира автоматично по AC мощността × 1,05, до стандартна стойност. Над 80 MVA се слагат 2 трансформатора. Дворът е правоъгълник с размерите отдолу. Влачи маркера „ПС“, за да го преместиш. Панелите в двора се махат. Цената е примерна, в EUR на MVA.</p>
     </section>
 
@@ -5242,7 +5242,7 @@ function bessFill(cen,mLat,mLng,rect,inPlots,info){
       for(var k=0;k<pts.length;k++)if(!pin(P,pts[k][0],pts[k][1]))return false;for(var k2=0;k2<P.length;k2++){var q=P[k2];if(q[0]>ex[0]&&q[0]<ex[1]&&q[1]>ex[2]&&q[1]<ex[3])return false}
       for(var z=0;z<ZN.length;z++){var r=ZN[z];if(pin(r,(ex[0]+ex[1])/2,(ex[2]+ex[3])/2))return false;for(k=0;k<4;k++)if(pin(r,pts[k][0],pts[k][1]))return false;for(k2=0;k2<r.length;k2++){q=r[k2];if(q[0]>ex[0]&&q[0]<ex[1]&&q[1]>ex[2]&&q[1]<ex[3])return false}}return true}
     function inside(x,y){if(!pin(P,x,y))return false;for(var z=0;z<ZN.length;z++)if(pin(ZN[z],x,y))return false;return true}
-    var sx=null;if(S.ss.on&&S.ssPos){var sc=toXY(S.ssPos),sw2=(+S.ss.w||SSI_DEF.w)/2,sl2=(+S.ss.l||SSI_DEF.l)/2;sx=[sc[0]-sw2-toSS,sc[0]+sw2+toSS,sc[1]-sl2-toSS,sc[1]+sl2+toSS]}
+    var sx=null;if(S.ss.on&&S.ssPos){var sc=toXY(S.ssPos),bb2=ssBB(+S.ss.w||SSI_DEF.w,+S.ss.l||SSI_DEF.l,S.ss.rot),sw2=bb2[0],sl2=bb2[1];sx=[sc[0]-sw2-toSS,sc[0]+sw2+toSS,sc[1]-sl2-toSS,sc[1]+sl2+toSS]}
     var x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;P.forEach(function(q){x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);y0=Math.min(y0,q[1]);y1=Math.max(y1,q[1])});
     var G=toXY(S.bGate),corrW=t.road+2*t.toRoad,ringW=t.ring?t.road+t.toRoad:0,in0=border+ringW;
     /* ленти по y: ред блокове / коридор */
@@ -5502,7 +5502,7 @@ function calcInfra(final){
   if(S.ss.on){
     if(S.plots.length&&S.ssPos&&!S.ssMan&&!inPlots(S.ssPos))S.ssPos=null;
     if(!S.ssPos&&S.plots.length){
-      var sw0=(+S.ss.w||SSI_DEF.w)/2+5,sl0=(+S.ss.l||SSI_DEF.l)/2+5,best=null,bd=1e18,la0=1e9,la1=-1e9,ln0=1e9,ln1=-1e9;
+      var bb0=ssBB(+S.ss.w||SSI_DEF.w,+S.ss.l||SSI_DEF.l,S.ss.rot),sw0=bb0[0]+5,sl0=bb0[1]+5,best=null,bd=1e18,la0=1e9,la1=-1e9,ln0=1e9,ln1=-1e9;
       S.plots.forEach(function(p){p.forEach(function(q){la0=Math.min(la0,q[0]);la1=Math.max(la1,q[0]);ln0=Math.min(ln0,q[1]);ln1=Math.max(ln1,q[1])})});
       for(var gi=0;gi<=40;gi++)for(var gj=0;gj<=40;gj++){var pt=[la0+(la1-la0)*gi/40,ln0+(ln1-ln0)*gj/40],dl=sl0/mLat,dg=sw0/mLng;
         if(inPlots(pt)&&inPlots([pt[0]-dl,pt[1]-dg])&&inPlots([pt[0]-dl,pt[1]+dg])&&inPlots([pt[0]+dl,pt[1]-dg])&&inPlots([pt[0]+dl,pt[1]+dg])){var d=Math.pow((pt[0]-cen[0])*mLat,2)+Math.pow((pt[1]-cen[1])*mLng,2);
@@ -5515,11 +5515,14 @@ function calcInfra(final){
   if(S.bessOn&&S.plots.length)bessFill(cen,mLat,mLng,rect,inPlots,info);else bessRes=null;
   var M=ssiMVA();
   if(S.ss.on){
-    var w=+S.ss.w||SSI_DEF.w,l=+S.ss.l||SSI_DEF.l,sr=rect(S.ssPos,-w/2,-l/2,w,l,0);
+    var w=+S.ss.w||SSI_DEF.w,l=+S.ss.l||SSI_DEF.l,sr=rect(S.ssPos,-w/2,-l/2,w,l,+S.ss.rot||0);
     sr.forEach(function(q){if(!inPlots(q))out++});
     L.polygon(sr,{color:"#ef4444",weight:2,fillColor:"#ef4444",fillOpacity:.25,interactive:false}).addTo(infraOnly);I3.push({r:sr,k:"ss",c:"#b9b6ae"});
     var sm=L.marker(S.ssPos,{draggable:true,icon:L.divIcon({className:"poim",html:"ПС "+S.ss.mv+"/"+S.ss.hv,iconSize:[70,22],iconAnchor:[35,11]})}).addTo(infraOnly);
     sm.on("dragend",function(){var p=sm.getLatLng();S.ssPos=[p.lat,p.lng];S.ssMan=true;save();calcInfra(true)});
+    var hr0=(+S.ss.rot||0)*PI/180,hd=Math.max(ssBB(w,l,S.ss.rot)[0],ssBB(w,l,S.ss.rot)[1])+10;
+    var hm=L.marker([S.ssPos[0]-Math.sin(hr0)*hd/mLat,S.ssPos[1]+Math.cos(hr0)*hd/mLng],{draggable:true,icon:L.divIcon({className:"rdm rdrot",html:"⟳",iconSize:[22,22],iconAnchor:[11,11]}),keyboard:false,title:"Влачи за завъртане на подстанцията"}).addTo(infraOnly);
+    hm.on("dragend",function(){var q=hm.getLatLng(),dx=(q.lng-S.ssPos[1])*mLng,dy=(q.lat-S.ssPos[0])*mLat;if(Math.hypot(dx,dy)<2)return;ssRotSet(-Math.atan2(dy,dx)*180/PI)});
     info.push("ПС "+S.ss.mv+"/"+S.ss.hv+" kV: "+nf(M.n)+" × "+nf(M.mva)+" MVA"+(M.auto?" (авто – за "+nf(M.need,1)+" MW от PV и BESS)":"")+" · "+nf(w,0)+" × "+nf(l,0)+" m");
     if(out&&S.plots.length)info.push(S.ssMan?"Подстанцията е извън площите на подобекта (по твой избор).":"⚠ Подстанцията е извън площта или в забранена зона – влачи етикета „ПС“.");
   }
@@ -5536,14 +5539,17 @@ function calcInfra(final){
     S.subs[S.subIdx].state=subSnap();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}subUI();rptCache();
   }
 }
-function ssRotate(){var w=+S.ss.w||SSI_DEF.w,l=+S.ss.l||SSI_DEF.l;S.ss.w=l;S.ss.l=w;save();try{buildForm("fSS",SPEC_SS)}catch(_){}try{infraForm()}catch(_){}if(S.noPV)calcInfra(true);else schedule(true)}
+function ssRotPts(w,l,r){var a=(+r||0)*Math.PI/180,cs=Math.cos(a),sn=Math.sin(a);return[[-1,-1],[1,-1],[1,1],[-1,1]].map(function(d){var du=d[0]*w/2,dv=d[1]*l/2;return[du*cs+dv*sn,-du*sn+dv*cs]})}
+function ssBB(w,l,r){var a=(+r||0)*Math.PI/180,cs=Math.abs(Math.cos(a)),sn=Math.abs(Math.sin(a));return[w/2*cs+l/2*sn,w/2*sn+l/2*cs]}
+function ssRotSet(deg){deg=Math.round(deg)%360;if(deg<0)deg+=360;if(deg%180===0)deg=0;S.ss.rot=deg;save();try{buildForm("fSS",SPEC_SS)}catch(_){}try{infraForm()}catch(_){}if(S.noPV)calcInfra(true);else schedule(true)}
+function ssRotate(){ssRotSet((+S.ss.rot||0)+90)}
 document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest(".ssRot");if(b)ssRotate()});
 function infraClear(){if(infraOnly){map.removeLayer(infraOnly);infraOnly=null}}
 function infraForm(){
   var box=$("infraForm");if(!box)return;
   function f(id,lab,v,step){return'<label>'+lab+'<input type="number" step="'+(step||"any")+'" data-k="'+id+'" value="'+v+'"></label>'}
   box.innerHTML='<label>Подстанция в подобект<select class="ssSel"></select></label>'+
-    (S.ss.on?'<div class="grid2">'+f("mva","MVA на трансформатор (0 = авто)",S.ss.mva||0,1)+f("nTr","Брой трансформатори (0 = авто)",S.ss.nTr||0,1)+f("w","Ширина ПС (m)",S.ss.w||SSI_DEF.w,1)+f("l","Дължина ПС (m)",S.ss.l||SSI_DEF.l,1)+'</div><button type="button" class="ssRot" style="width:100%" title="Завърти двора на ПС на 90°">⟳ Завърти ПС на 90°</button><p class="note">Влачи етикета „ПС“ на картата.</p>':'')+
+    (S.ss.on?'<div class="grid2">'+f("mva","MVA на трансформатор (0 = авто)",S.ss.mva||0,1)+f("nTr","Брой трансформатори (0 = авто)",S.ss.nTr||0,1)+f("w","Ширина ПС (m)",S.ss.w||SSI_DEF.w,1)+f("l","Дължина ПС (m)",S.ss.l||SSI_DEF.l,1)+f("rot","Ъгъл на ПС (°)",S.ss.rot||0,1)+'</div><button type="button" class="ssRot" style="width:100%" title="Завърти двора на подстанцията с 90°. Може и с дръжката ⟳ на картата.">⟳ Завърти ПС +90°</button><p class="note">Влачи етикета „ПС“ на картата.</p>':'')+
     (S.bessOn?'<button type="button" id="goBess" class="primary" style="width:100%;margin-top:8px">Настрой BESS ›</button>':'');
   Array.prototype.forEach.call(box.querySelectorAll("input[data-k]"),function(e){e.onchange=function(){var v=parseFloat(e.value);if(!isFinite(v))return;S.ss[e.dataset.k]=Math.max(0,v);save();calcInfra(true)}});
   if($("goBess"))$("goBess").onclick=function(){setTab("bess")};
@@ -5683,9 +5689,9 @@ function rptStep(txt,add){if(!rptPlan)return;rptPlan.done+=add||0;rptBusy(true,t
 function shapesPV(){
   var o=subShapes(),f=last&&last.plan&&last.plan.infra;if(!f)return o;
   var ctx=last.ctx,LL=function(p){return[ctx.lat0+p.y/ctx.mLat,ctx.lng0+p.x/ctx.mLng]},pc=last.plan.c,ps=last.plan.s;
-  function box(cx,cy,u,v,w,l){return[[-1,-1],[1,-1],[1,1],[-1,1]].map(function(d){var uu=u+d[0]*w/2,vv=v+d[1]*l/2;return LL({x:uu*pc-vv*ps,y:uu*ps+vv*pc})})}
+  function box(cx,cy,u,v,w,l,rot){return(rot?ssRotPts(w,l,rot):[[-1,-1],[1,-1],[1,1],[-1,1]].map(function(d){return[d[0]*w/2,d[1]*l/2]})).map(function(d){var uu=u+d[0],vv=v+d[1];return LL({x:uu*pc-vv*ps,y:uu*ps+vv*pc})})}
   (f.tps||[]).forEach(function(t){o.polys.push({r:box(0,0,t.u,t.v,S.elec.tpW,S.elec.tpL),c:"#ff3df5",a:1})});
-  if(f.ss)o.polys.push({r:box(0,0,f.ss.u,f.ss.v,f.ss.w,f.ss.l),c:"#ef4444",a:.6});
+  if(f.ss)o.polys.push({r:box(0,0,f.ss.u,f.ss.v,f.ss.w,f.ss.l,f.ss.rot),c:"#ef4444",a:.6});
   return o;
 }
 function rptItem(){
@@ -6369,7 +6375,7 @@ function build3D(){
       inf.roads.forEach(function(r){road(r.a,r.b)});
       if(inf.ss){
         var sg=new THREE.Group(),ssX=inf.ss.x,ssY=inf.ss.y,sh=-1e9;
-        [[-1,-1],[1,-1],[-1,1],[1,1],[0,0]].forEach(function(d){var du3=d[0]*inf.ss.w/2,dv3=d[1]*inf.ss.l/2,cA3=Math.cos(ang),sA3=Math.sin(ang);sh=Math.max(sh,H(ssX+du3*cA3-dv3*sA3,ssY+du3*sA3+dv3*cA3))});
+        [[-1,-1],[1,-1],[-1,1],[1,1],[0,0]].forEach(function(d){var rr3=(inf.ss.rot||0)*PI/180,du3=d[0]*inf.ss.w/2*Math.cos(rr3)+d[1]*inf.ss.l/2*Math.sin(rr3),dv3=-d[0]*inf.ss.w/2*Math.sin(rr3)+d[1]*inf.ss.l/2*Math.cos(rr3),cA3=Math.cos(ang),sA3=Math.sin(ang);sh=Math.max(sh,H(ssX+du3*cA3-dv3*sA3,ssY+du3*sA3+dv3*cA3))});
         var yard=new THREE.Mesh(new THREE.BoxGeometry(inf.ss.w,1.2,inf.ss.l),new THREE.MeshStandardMaterial({color:0xb9b6ae,roughness:1}));yard.position.y=-0.45;yard.receiveShadow=true;sg.add(yard);
         var fm=new THREE.MeshStandardMaterial({color:0x8a8f96,metalness:.3,roughness:.6});
         [[0,-inf.ss.l/2,inf.ss.w,0.08],[0,inf.ss.l/2,inf.ss.w,0.08],[-inf.ss.w/2,0,0.08,inf.ss.l],[inf.ss.w/2,0,0.08,inf.ss.l]].forEach(function(q){var fe=new THREE.Mesh(new THREE.BoxGeometry(q[2],2.2,q[3]),fm);fe.position.set(q[0],1.25,q[1]);sg.add(fe)});
@@ -6385,7 +6391,7 @@ function build3D(){
         var be=new THREE.Mesh(new THREE.BoxGeometry(16.5,0.5,0.5),pm2);be.position.set(0,11.9,z0);sg.add(be);
         var cb=new THREE.Mesh(new THREE.BoxGeometry(12,3.5,7),new THREE.MeshStandardMaterial({color:0xf1efe8,roughness:.8}));cb.position.set(0,1.9,inf.ss.l/2-6);cb.castShadow=true;cb.receiveShadow=true;sg.add(cb);
         var cr=new THREE.Mesh(new THREE.BoxGeometry(12.4,0.25,7.4),new THREE.MeshStandardMaterial({color:0x2a6fb0}));cr.position.set(0,3.75,inf.ss.l/2-6);sg.add(cr);
-        sg.position.set(ssX-ox,sh,-(ssY-oy));sg.rotation.y=ang;scene.add(sg);
+        sg.position.set(ssX-ox,sh,-(ssY-oy));sg.rotation.y=ang-(inf.ss.rot||0)*Math.PI/180;scene.add(sg);
         var sc2=document.createElement("canvas");sc2.width=384;sc2.height=96;var sx2=sc2.getContext("2d");sx2.fillStyle="rgba(255,210,61,.95)";sx2.fillRect(0,0,384,96);sx2.fillStyle="#222";sx2.font="bold 46px sans-serif";sx2.textAlign="center";sx2.textBaseline="middle";sx2.fillText("ПС "+S.ss.mv+"/"+S.ss.hv+" kV",192,52);
         var sl2=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(sc2),depthTest:false}));sl2.renderOrder=11;var ls2=Math.max(12,R/14);sl2.scale.set(ls2,ls2/4,1);sl2.position.set(ssX-ox,sh+16+ls2*.2,-(ssY-oy));scene.add(sl2);
       }
@@ -6875,7 +6881,7 @@ var SPEC_TERR=[{p:"terr.max",l:"Максимален наклон (%)",min:1,ste
   {p:"terr.yld",adv:1,t:"check",l:"Отчитай наклона в добива",full:true},{p:"terr.show",adv:1,t:"check",l:"Оцвети наклона върху площта",full:true},
   {p:"terr.vslope",adv:1,t:"check",l:"„Само терен“: цветове по наклон",full:true},{p:"terr.cont",adv:1,t:"check",l:"„Само терен“: хоризонтали",full:true},
   {p:"terr.on3d",adv:1,t:"check",l:"Релеф в 3D",full:true},{p:"terr.exag",adv:1,t:"select",num:1,l:"Преувеличение в 3D",full:true,o:[[1,"1× (реален)"],[1.5,"1,5×"],[2,"2×"],[2.5,"2,5×"],[3,"3×"]]}];
-var SPEC_SS=[{p:"ss.on",t:"check",l:"Собствена подстанция СН/ВН",full:true},{p:"ss.hv",when:function(){return S.ss.on},t:"select",num:1,l:"ВН (kV)",o:[[110,"110"],[220,"220"],[400,"400"]]},{p:"ss.mv",t:"select",num:1,l:"СН (kV)",o:[[6,"6"],[10,"10"],[20,"20"],[22,"22"],[33,"33"],[35,"35"]]},{p:"ss.mva",adv:1,when:function(){return S.ss.on},l:"Трансформатор (MVA), 0 = авто",min:0},{p:"ss.nTr",adv:1,when:function(){return S.ss.on},t:"select",num:1,l:"Брой трансформатори",o:[[0,"Авто"],[1,"1"],[2,"2"],[3,"3"],[4,"4"],[5,"5"],[6,"6"]]},{p:"ss.buses",adv:1,when:function(){return S.ss.on},t:"select",num:1,l:"Секции на шината СН",o:[[0,"По една на трансформатор"],[1,"1 обща шина"],[2,"2"],[3,"3"],[4,"4"],[5,"5"],[6,"6"]]},{p:"ss.w",adv:1,when:function(){return S.ss.on},l:"Двор ширина (m)",min:10},{p:"ss.l",adv:1,when:function(){return S.ss.on},l:"Двор дължина (m)",min:10}];
+var SPEC_SS=[{p:"ss.on",t:"check",l:"Собствена подстанция СН/ВН",full:true},{p:"ss.hv",when:function(){return S.ss.on},t:"select",num:1,l:"ВН (kV)",o:[[110,"110"],[220,"220"],[400,"400"]]},{p:"ss.mv",t:"select",num:1,l:"СН (kV)",o:[[6,"6"],[10,"10"],[20,"20"],[22,"22"],[33,"33"],[35,"35"]]},{p:"ss.mva",adv:1,when:function(){return S.ss.on},l:"Трансформатор (MVA), 0 = авто",min:0},{p:"ss.nTr",adv:1,when:function(){return S.ss.on},t:"select",num:1,l:"Брой трансформатори",o:[[0,"Авто"],[1,"1"],[2,"2"],[3,"3"],[4,"4"],[5,"5"],[6,"6"]]},{p:"ss.buses",adv:1,when:function(){return S.ss.on},t:"select",num:1,l:"Секции на шината СН",o:[[0,"По една на трансформатор"],[1,"1 обща шина"],[2,"2"],[3,"3"],[4,"4"],[5,"5"],[6,"6"]]},{p:"ss.w",adv:1,when:function(){return S.ss.on},l:"Двор ширина (m)",min:10},{p:"ss.l",adv:1,when:function(){return S.ss.on},l:"Двор дължина (m)",min:10},{p:"ss.rot",when:function(){return S.ss.on},l:"Ъгъл на двора (° по часовниковата стрелка, 0 = по редовете)",min:0,max:359}];
 var SPEC_BIF=[
   {p:"prm.alb",t:"select",num:1,l:"Албедо на терена",full:true,o:[[0.12,"0,12 – тъмна или влажна почва"],[0.17,"0,17 – обработваема земя"],[0.2,"0,20 – зелена трева (стандарт)"],[0.25,"0,25 – суха трева"],[0.3,"0,30 – светъл пясък или чакъл"],[0.45,"0,45 – бял чакъл"],[0.6,"0,60 – бяла мембрана"]]},
   {p:"prm.bifM",t:"select",l:"Двулицеви: как се смята задната страна",full:true,o:[["model","Модел: албедо, височина и стъпка (почасово)"],["flat","Фиксиран процент от шаблона за загуби"]],when:function(){return bifOn()}},
@@ -7422,15 +7428,15 @@ function buildInfra(ctx,rects,o){
     });
     if(poi&&utilSS()){
       /* ПС навътре от границата с половината двор и отстъпа */
-      var nx0=-poi.ey,ny0=poi.ex,dd=S.ss.l/2+S.prm.margin+S.roads.width+2;
+      var nx0=-poi.ey,ny0=poi.ex,dd=ssBB(S.ss.w,S.ss.l,S.ss.rot)[1]+S.prm.margin+S.roads.width+2;
       if(!pipXY(poi.pts,poi.x+nx0,poi.y+ny0)){nx0=-nx0;ny0=-ny0}
       poi={x:poi.x+nx0*dd,y:poi.y+ny0*dd};
     }
   }
   var ssO=null;
   if(poi&&utilSS()){
-    ssO={x:poi.x,y:poi.y,w:S.ss.w,l:S.ss.l};
-    var pu=poi.x*c0+poi.y*s0,pv=-poi.x*s0+poi.y*c0,ew=S.ss.w/2+3,el=S.ss.l/2+3;
+    ssO={x:poi.x,y:poi.y,w:S.ss.w,l:S.ss.l,rot:+S.ss.rot||0};
+    var pu=poi.x*c0+poi.y*s0,pv=-poi.x*s0+poi.y*c0,bbE=ssBB(S.ss.w,S.ss.l,S.ss.rot),ew=bbE[0]+3,el=bbE[1]+3;
     keep=keep.filter(function(r){return!(r[0]+o.du>pu-ew&&r[0]<pu+ew&&r[1]+o.fp>pv-el&&r[1]<pv+el)});
     ssO.u=pu;ssO.v=pv;
   }
@@ -7650,8 +7656,12 @@ function drawInfra(plan,ctx){
     if(t.extra!=null)m.on("click",function(){if(confirm("Да изтрия ли ТП"+(t.i+1)+"?")){S.tpExtra.splice(t.extra,1);save();schedule(true)}});
   });
   if(f.ss){
-    var sw=f.ss.w/2,sl=f.ss.l/2,yc=[[-sw,-sl],[sw,-sl],[sw,sl],[-sw,sl]].map(function(d){var u=f.ss.u+d[0],v=f.ss.v+d[1];return ll({x:u*plan.c-v*plan.s,y:u*plan.s+v*plan.c})});
+    var sw=f.ss.w/2,sl=f.ss.l/2,yc=ssRotPts(f.ss.w,f.ss.l,f.ss.rot).map(function(d){var u=f.ss.u+d[0],v=f.ss.v+d[1];return ll({x:u*plan.c-v*plan.s,y:u*plan.s+v*plan.c})});
     L.polygon(yc,{color:"#ffd23d",weight:2,fillColor:"#ffd23d",fillOpacity:.25,dashArray:"5 4",interactive:false}).addTo(infraGroup);
+    var sr0=(+f.ss.rot||0)*PI/180,sd=Math.max(ssBB(f.ss.w,f.ss.l,f.ss.rot)[0],ssBB(f.ss.w,f.ss.l,f.ss.rot)[1])+10,hu=f.ss.u+Math.cos(sr0)*sd,hv=f.ss.v-Math.sin(sr0)*sd;
+    var sm2=L.marker(ll({x:hu*plan.c-hv*plan.s,y:hu*plan.s+hv*plan.c}),{draggable:true,icon:L.divIcon({className:"rdm rdrot",html:"⟳",iconSize:[22,22],iconAnchor:[11,11]}),keyboard:false,title:"Влачи за завъртане на подстанцията"}).addTo(infraGroup);
+    sm2.on("dragend",function(){var q=sm2.getLatLng(),dx=(q.lng-ctx.lng0)*ctx.mLng-f.ss.x,dy=(q.lat-ctx.lat0)*ctx.mLat-f.ss.y;if(Math.hypot(dx,dy)<2)return;
+      var du=dx*plan.c+dy*plan.s,dv=-dx*plan.s+dy*plan.c;ssRotSet(-Math.atan2(dv,du)*180/PI)});
   }
   (f.gates||[]).forEach(function(g){
     var gm=L.marker(ll(g),{draggable:true,icon:L.divIcon({className:"gatem",html:"Вход"+(f.gates.length>1?" "+(g.i+1):""),iconSize:[48,20],iconAnchor:[-8,26]}),keyboard:false,title:"Вход: влачи за местене"}).addTo(infraGroup);
@@ -8301,7 +8311,7 @@ function buildKML(){
       var ring=[[-w2,-l2],[w2,-l2],[w2,l2],[-w2,l2]].map(function(d){var u=t.u+d[0],v=t.v+d[1];return ll({x:u*pc-v*ps,y:u*ps+v*pc})});
       poly("ТП"+(t.i+1)+" (сграда)",ring,"zone");
     });
-    if(f.ss){var sw=f.ss.w/2,sl=f.ss.l/2;poly("Подстанция "+S.ss.mv+"/"+S.ss.hv+" kV",[[-sw,-sl],[sw,-sl],[sw,sl],[-sw,sl]].map(function(d){var u=f.ss.u+d[0],v=f.ss.v+d[1];return ll({x:u*pc-v*ps,y:u*ps+v*pc})}),"zone",f.ss.nTr+" × "+f.ss.mva+" MVA")}
+    if(f.ss){var sw=f.ss.w/2,sl=f.ss.l/2;poly("Подстанция "+S.ss.mv+"/"+S.ss.hv+" kV",ssRotPts(f.ss.w,f.ss.l,f.ss.rot).map(function(d){var u=f.ss.u+d[0],v=f.ss.v+d[1];return ll({x:u*pc-v*ps,y:u*ps+v*pc})}),"zone",f.ss.nTr+" × "+f.ss.mva+" MVA")}
     (f.gates||[]).forEach(function(g){var q=ll(g);L2.push("<Placemark><name>Вход "+(g.i+1)+"</name><Point><coordinates>"+q[1].toFixed(7)+","+q[0].toFixed(7)+",0</coordinates></Point></Placemark>")});
     if(f.poi){var q=ll(f.poi);L2.push("<Placemark><name>ПС (точка на присъединяване)</name><Point><coordinates>"+q[1].toFixed(7)+","+q[0].toFixed(7)+",0</coordinates></Point></Placemark>")}
     L2.push("</Folder>");
@@ -8345,11 +8355,11 @@ function buildDXF(crs){
     var f=!lst.roof&&lst.plan.infra,ctx=lst.ctx;
     if(f){
       var ll=function(p){return[ctx.lat0+p.y/ctx.mLat,ctx.lng0+p.x/ctx.mLng]},pc=lst.plan.c,ps=lst.plan.s;
-      var box=function(o,w,l){return[[-w/2,-l/2],[w/2,-l/2],[w/2,l/2],[-w/2,l/2]].map(function(dd){var u=o.u+dd[0],v=o.v+dd[1];return ll({x:u*pc-v*ps,y:u*ps+v*pc})})};
+      var box=function(o,w,l,rot){return(rot?ssRotPts(w,l,rot):[[-w/2,-l/2],[w/2,-l/2],[w/2,l/2],[-w/2,l/2]]).map(function(dd){var u=o.u+dd[0],v=o.v+dd[1];return ll({x:u*pc-v*ps,y:u*ps+v*pc})})};
       f.roads.forEach(function(r){pl("PV_PATISHTA",[ll(r.a),ll(r.b)],false)});
       f.perims.forEach(function(pm){pl("PV_PATISHTA",pm.map(ll))});
       f.tps.forEach(function(t){pl("PV_TP",box(t,S.elec.tpW,S.elec.tpL));txt(ll(t),"ТП"+(t.i+1)+" "+nf(t.kva||f.tpK)+" kVA",3)});
-      if(f.ss){pl("PV_PODSTANCIA",box(f.ss,f.ss.w,f.ss.l));txt(ll(f.ss),"ПС "+S.ss.mv+"/"+S.ss.hv+" kV",5)}
+      if(f.ss){pl("PV_PODSTANCIA",box(f.ss,f.ss.w,f.ss.l,f.ss.rot));txt(ll(f.ss),"ПС "+S.ss.mv+"/"+S.ss.hv+" kV",5)}
       (f.gates||[]).forEach(function(g){pt("PV_VHODOVE",ll(g),"Вход "+(g.i+1))});
       if(f.poi)pt("PV_PRISAEDINYAVANE",ll(f.poi),"Точка на присъединяване");
     }
@@ -8618,7 +8628,7 @@ function rptMap(cb){
         g.fillStyle="#ff3df5";g.beginPath();path(ring,true);g.fill();
         var p=P(LL(t));g.fillStyle="#fff";g.strokeStyle="#000";g.lineWidth=lw;g.strokeText("ТП"+(t.i+1),p[0],p[1]-lw*10);g.fillText("ТП"+(t.i+1),p[0],p[1]-lw*10);
       });
-      if(f.ss){var sw3=f.ss.w/2,sl3=f.ss.l/2,ring3=[[-sw3,-sl3],[sw3,-sl3],[sw3,sl3],[-sw3,sl3]].map(function(d){var u=f.ss.u+d[0],v=f.ss.v+d[1];return LL({x:u*pc-v*ps,y:u*ps+v*pc})});g.fillStyle="rgba(255,210,61,.6)";g.strokeStyle="#ffd23d";g.lineWidth=lw*1.5;g.beginPath();path(ring3,true);g.fill();g.stroke()}
+      if(f.ss){var sw3=f.ss.w/2,sl3=f.ss.l/2,ring3=ssRotPts(f.ss.w,f.ss.l,f.ss.rot).map(function(d){var u=f.ss.u+d[0],v=f.ss.v+d[1];return LL({x:u*pc-v*ps,y:u*ps+v*pc})});g.fillStyle="rgba(255,210,61,.6)";g.strokeStyle="#ffd23d";g.lineWidth=lw*1.5;g.beginPath();path(ring3,true);g.fill();g.stroke()}
       (f.gates||[]).forEach(function(gg){var p3=P(LL(gg)),s3=lw*8;g.fillStyle="#39ff88";g.fillRect(p3[0]-s3*1.4,p3[1]-s3*.7,2.8*s3,1.4*s3);g.fillStyle="#062";g.fillText("Вход",p3[0],p3[1])});
       if(f.poi){var p2=P(LL(f.poi)),s2=lw*8;g.fillStyle="#ffd23d";g.fillRect(p2[0]-s2,p2[1]-s2*.7,2*s2,1.4*s2);g.fillStyle="#222";g.fillText("ПС",p2[0],p2[1])}
     }
