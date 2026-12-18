@@ -844,6 +844,13 @@ table.cmp{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px;font
 .frow b{color:var(--accent2);text-shadow:0 0 8px rgba(255,61,245,.6)}
 .frow small{grid-column:1/-1;color:var(--muted);font-size:12px}
 #v3attr{position:absolute;left:8px;bottom:6px;z-index:2;font-size:11px;color:#fff;text-shadow:0 0 3px #000;pointer-events:none}
+/* PVsyst */
+.pvsrow{display:flex;gap:8px;align-items:flex-start;padding:6px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.pvsrow input{margin-top:3px;flex:none}.pvsrow span{display:flex;flex-direction:column;gap:2px}.pvsrow small{opacity:.75;font-size:12px;line-height:1.35}
+.pvsrow.on b{text-decoration:line-through;opacity:.6}
+.pvshead{display:flex;justify-content:space-between;align-items:center;margin-top:10px}
+.pvsbar{height:6px;border-radius:3px;background:var(--line);margin:6px 0 4px;overflow:hidden}.pvsbar i{display:block;height:100%;width:0;background:var(--accent2)}
+#pvsCard .chk{display:flex;gap:6px;align-items:center;margin:8px 0}
 /* 3D */
 #v3d{position:fixed;inset:0;z-index:5000;background:#04070d;display:flex;flex-direction:column}
 #v3top{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 12px;background:var(--panel-solid);border-bottom:1px solid var(--line)}
@@ -1687,6 +1694,19 @@ html.ui2 #mapwrap:not(:has(#map.drawing)) #btnDraw{display:none!important}
       </div>
       <input id="pFileIn" type="file" accept=".json,application/json" hidden>
       <p class="note" id="offInfo"></p>
+    </section>
+    <section class="card" data-tab="file" id="pvsCard">
+      <h2>Експорт към PVsyst</h2>
+      <div class="explist">
+        <button id="btnPvsDae" type="button"><b>3D .dae</b><span>Сцена за PVsyst: панели, ТП, релеф (по избор)</span></button>
+        <button id="btnPvsPvc" type="button"><b>3D .pvc</b><span>PV Collada с таблици (опитно, само земя)</span></button>
+        <button id="btnPvsXlsx" type="button"><b>Excel</b><span>Данни за въвеждане, загуби, сравнение</span></button>
+      </div>
+      <label class="chk"><input type="checkbox" id="pvsTer" checked> С релеф (ако е зареден)</label>
+      <p class="note" id="pvsMsg">Сцената е в метри (X изток, Y север, Z нагоре). Изнася се текущият подобект.</p>
+      <div class="pvshead"><b id="pvsProg"></b><button type="button" id="pvsReset">Нулирай</button></div>
+      <div class="pvsbar"><i id="pvsBar"></i></div>
+      <div id="pvsList"></div>
     </section>
     <div id="stepnav"><button type="button" id="stPrev">‹ Назад</button><button type="button" id="stNext" class="primary">Напред ›</button></div>
   </aside>
@@ -2864,7 +2884,7 @@ var DEF_INV=[
 ];
 S.sys="ground";S.tab="site";S.src="pvgis";
 S.invLib=DEF_INV.map(function(x){return Object.assign({},x)});
-S.elec={invId:"s100",ratio:1.2,tpKVA:2500,tpW:3.5,tpL:9,tmin:-15,tcmax:70,ns:0,nsi:0,nInvMan:0,nTPMan:0,blkCols:0,invPos:"center",tpPos2:"center"};S.gridLim=0;
+S.elec={invId:"s100",ratio:1.2,tpKVA:2500,tpW:3.5,tpL:9,tmin:-15,tcmax:70,ns:0,nsi:0,nInvMan:0,nTPMan:0,blkCols:0,invPos:"center",tpPos2:"center"};S.gridLim=0;S.pvs={done:{}};
 S.roads={perim:false,width:4,spacing:150,manual:{},gates:0,dir:"edge",ang:0,rot:{},del:{}};
 S.cons={m:[1500,1400,1300,1200,1200,1300,1500,1500,1200,1200,1400,1600],pDay:0.15,pNight:0.09,pExp:0.05,profile:"day",nf:22,nt:6};
 S.bat={on:false,cap:200,pwr:100,eta:90,life:12,cost:150,mode:"both",buy:50,sell:120,cyc:1};
@@ -2899,7 +2919,7 @@ try{
     if(Array.isArray(raw.zones))S.zones=raw.zones;
     if(Array.isArray(raw.plotInfo))S.plotInfo=raw.plotInfo;
     if(typeof raw.pname==="string")S.pname=raw.pname;
-    if(+raw.gridLim>0)S.gridLim=+raw.gridLim;if(raw.gridRes&&raw.gridRes.sig)S.gridRes=raw.gridRes;
+    if(+raw.gridLim>0)S.gridLim=+raw.gridLim;if(raw.pvs&&raw.pvs.done&&typeof raw.pvs.done==='object')S.pvs={done:raw.pvs.done};if(raw.gridRes&&raw.gridRes.sig)S.gridRes=raw.gridRes;
     if(Array.isArray(raw.robs))S.robs=raw.robs;if(Array.isArray(raw.facets)){S.facets=raw.facets;S.facets.forEach(function(f){if(f.auto===undefined)f.auto=false})}
     if(raw.prm){S.prm=Object.assign({},DEF_PRM,raw.prm);if(!raw.prm.shMode)S.prm.shMode=raw.prm.pitch?"pitch":(raw.prm.shAng?"angle":"time")}
     if(raw.view)S.view=raw.view;
@@ -4628,7 +4648,7 @@ function sheetXML(rows){
   function col(i){var s="";i++;while(i>0){var m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=Math.floor((i-1)/26)}return s}
   var x='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols><col min="1" max="1" width="42" customWidth="1"/><col min="2" max="12" width="16" customWidth="1"/></cols><sheetData>';
   rows.forEach(function(r,ri){x+='<row r="'+(ri+1)+'">';r.forEach(function(v,ci){var ref=col(ci)+(ri+1);if(v==null||v==="")return;
-    if(typeof v==="number"&&isFinite(v))x+='<c r="'+ref+'"'+(ri===0?' s="1"':'')+'><v>'+v+'</v></c>';else x+='<c r="'+ref+'" t="inlineStr"'+(ri===0?' s="1"':'')+'><is><t>'+xEsc(v)+'</t></is></c>'});x+='</row>'});
+    if(typeof v==="string"&&v.charAt(0)==="="&&v.length>1)x+='<c r="'+ref+'"><f>'+xEsc(v.slice(1))+'</f></c>';else if(typeof v==="number"&&isFinite(v))x+='<c r="'+ref+'"'+(ri===0?' s="1"':'')+'><v>'+v+'</v></c>';else x+='<c r="'+ref+'" t="inlineStr"'+(ri===0?' s="1"':'')+'><is><t>'+xEsc(v)+'</t></is></c>'});x+='</row>'});
   return x+'</sheetData></worksheet>';
 }
 function buildXlsx(sheets){
@@ -6717,7 +6737,7 @@ function stepLabels(){var u=isUi2(),st=stepsNow();Array.prototype.forEach.call(d
   cs=cs.filter(function(e){return key(e)<99});
   var sorted=cs.map(function(e,i){return{e:e,k:key(e),i:i}}).sort(function(a,b){return a.k-b.k||a.i-b.i}).map(function(o){return o.e});
   var ph=cs.map(function(e){var c=document.createComment("");e.parentNode.replaceChild(c,e);return c});ph.forEach(function(c,i){c.parentNode.replaceChild(sorted[i],c)})})();
-function stepUI(){try{stepLabels()}catch(_){}var STEPS=stepsNow(),t=S.tab,a=$("app");STEPS.concat(["res"]).forEach(function(k){a.classList.toggle("st-"+k,k===t)});a.classList.toggle("hasplots",S.plots.length>0||S.facets.length>0);
+function stepUI(){try{stepLabels()}catch(_){}try{pvsRender()}catch(_){}var STEPS=stepsNow(),t=S.tab,a=$("app");STEPS.concat(["res"]).forEach(function(k){a.classList.toggle("st-"+k,k===t)});a.classList.toggle("hasplots",S.plots.length>0||S.facets.length>0);
   var i=STEPS.indexOf(t),n=$("stepnav");n.hidden=i<0;if(i<0)return;var lb=function(k){var b=document.querySelector('#tabs [data-go="'+k+'"]');return b?b.textContent.replace(/^\d/,"").trim():k};
   $("stPrev").hidden=i===0;$("stPrev").textContent="‹ "+(i>0?lb(STEPS[i-1]):"");$("stNext").hidden=i===STEPS.length-1;$("stNext").textContent=(i<STEPS.length-1?lb(STEPS[i+1]):"")+" ›"}
 $("stPrev").onclick=function(){var STEPS=stepsNow(),i=STEPS.indexOf(S.tab);if(i>0)setTab(STEPS[i-1])};$("stNext").onclick=function(){var STEPS=stepsNow(),i=STEPS.indexOf(S.tab);if(i<STEPS.length-1)setTab(STEPS[i+1])};
@@ -8367,6 +8387,195 @@ function dxfForm(){
   };
 }
 $("btnDxf").onclick=dxfForm;
+
+/* ---------- Експорт към PVsyst: 3D сцена (.dae / .pvc), Excel с данни и чеклист ---------- */
+var PVS_STEPS=[
+  ["loc","Проект и място","PVsyst: Project → New → Grid-connected. Въведи координатите, надморската височина и часовата зона от лист „Данни“. Метеоданни: PVGIS или Meteonorm (PV Planer смята с PVGIS и Open-Meteo)."],
+  ["ori","Ориентация","Orientation: фиксирана равнина (наклон/азимут), «Unlimited sheds» при редове, или «Single-axis tracker». Стойностите са в лист „Данни“ (азимут по PVsyst: 0 = юг, изток = минус)."],
+  ["hor","Хоризонт (по желание)","Horizon: ако има планина наблизо, внеси хоризонт от PVGIS или Meteonorm. Иначе пропусни."],
+  ["scene","Импорт на 3D сцената","Near shadings → Construction/Perspective → File → Import → избери .dae (или .pvc). Мерна единица: метри. Отбележи материала «ModulePV» като PV панели."],
+  ["check","Проверка на сцената","Погледни дали полетата са с правилен азимут и наклон и броят маси е като в лист „Данни“. При грешка за пресичане: Tools → «Deactivate verification of field interpenetration»."],
+  ["sys","Система: модул и инвертор","System: избери модул (PAN) и инвертор (OND) близки до тези в лист „Данни“. Задай панели в стринг, брой стрингове и мощност на инверторите."],
+  ["loss","Загуби","Detailed losses: замърсяване, LID, качество, mismatch, омични загуби (кабели), недостъпност, собствено потребление. Стойностите са в лист „Загуби“."],
+  ["alb","Албедо и двулицеви модули","Албедо на земята (лист „Данни“). Ако модулът е двулицев, включи Bifacial system и въведи височина на масата и бифациалност."],
+  ["lim","Ограничение към мрежата","Ако в PV Planer има лимит за изнасяне, въведи го в Grid power limitation (лист „Данни“). Иначе пропусни."],
+  ["run","Симулация","Run simulation. После виж отчета и запази резултатите (Results → Export)."],
+  ["cmp","Сравнение с PV Planer","Попълни колона „PVsyst“ в лист „Сравнение“. Разлика до около 5 % е нормална; по-голяма – провери загубите, засенчването и метеоданните."]
+];
+function pvsDone(){if(!S.pvs||typeof S.pvs!=="object"||!S.pvs.done)S.pvs={done:{}};return S.pvs.done}
+function pvsRender(){
+  var el=$("pvsList");if(!el)return;var d=pvsDone(),n=0;
+  var h=PVS_STEPS.map(function(s,i){var on=!!d[s[0]];if(on)n++;
+    return'<label class="pvsrow'+(on?" on":"")+'"><input type="checkbox" data-pvs="'+s[0]+'"'+(on?" checked":"")+'><span><b>'+(i+1)+". "+esc(s[1])+'</b><small>'+esc(s[2])+'</small></span></label>'}).join("");
+  if(el.getAttribute("data-h")!==h){el.innerHTML=h;el.setAttribute("data-h",h)}
+  $("pvsProg").textContent="Минати стъпки: "+n+" от "+PVS_STEPS.length;
+  $("pvsBar").style.width=Math.round(100*n/PVS_STEPS.length)+"%";
+}
+function pvsInit(){
+  var el=$("pvsList");if(!el)return;
+  el.onchange=function(e){var t=e.target;if(!t||!t.getAttribute("data-pvs"))return;pvsDone()[t.getAttribute("data-pvs")]=t.checked?1:0;if(!t.checked)delete pvsDone()[t.getAttribute("data-pvs")];save();pvsRender()};
+  $("pvsReset").onclick=function(){S.pvs={done:{}};save();pvsRender()};
+  $("btnPvsDae").onclick=function(){pvsExport("dae")};
+  $("btnPvsPvc").onclick=function(){pvsExport("pvc")};
+  $("btnPvsXlsx").onclick=pvsXlsx;
+  pvsRender();
+}
+/* геометрия на сцената: метри, X изток, Y север, Z нагоре, начало = център на площта */
+function pvsScene(opt){
+  var L=last,ctx=L.ctx,roof=!!L.roof,pts=roof?[].concat.apply([],L.facets.map(function(f){return f.pts})):ctx.pts;
+  var mnx=1e9,mxx=-1e9,mny=1e9,mxy=-1e9;
+  pts.forEach(function(p){mnx=Math.min(mnx,p.x);mxx=Math.max(mxx,p.x);mny=Math.min(mny,p.y);mxy=Math.max(mxy,p.y)});
+  var ox=(mnx+mxx)/2,oy=(mny+mxy)/2,TER=!roof&&opt.terr&&demReady(ctx),base=0;
+  if(TER){base=1e9;var hb=Math.max(mxx-mnx,mxy-mny)/2*1.7+10;for(var bi=0;bi<=24;bi++)for(var bj=0;bj<=24;bj++)base=Math.min(base,elevXY(ctx,ox-hb+2*hb*bi/24,oy-hb+2*hb*bj/24))}
+  var H=TER?function(x,y){return elevXY(ctx,x,y)-base}:function(){return 0};
+  var tables=[],boxes=[],terr=null,warn=[],cnt=0,MAX=opt.max||20000;
+  function box(cx,cy,z0,u,v,w,l,h){var c=[[-1,-1],[1,-1],[1,1],[-1,1]].map(function(d){return[cx+u[0]*w/2*d[0]+v[0]*l/2*d[1]-ox,cy+u[1]*w/2*d[0]+v[1]*l/2*d[1]-oy]});
+    var V=[];c.forEach(function(p){V.push([p[0],p[1],z0])});c.forEach(function(p){V.push([p[0],p[1],z0+h])});
+    boxes.push({v:V,t:[[0,2,1],[0,3,2],[4,5,6],[4,6,7],[0,1,5],[0,5,4],[1,2,6],[1,6,5],[2,3,7],[2,7,6],[3,0,4],[3,4,7]]})}
+  if(!roof){
+    var M=L.plan,th=M.angle*Math.PI/180,c2=Math.cos(th),s2=Math.sin(th),cb=Math.cos(M.beta),sb=Math.sin(M.beta),Lt=M.Ltab,h0=M.mode==="ew"?0.6:0.8,AX=1.6;
+    var gp={};M.rects.forEach(function(r){var k=(r[2]||0)+"_"+Math.round(r[1]*100);(gp[k]=gp[k]||[]).push(r)});
+    var strips=[];
+    Object.keys(gp).forEach(function(k){var a=gp[k].sort(function(x,y){return x[0]-y[0]}),cur=null;
+      a.forEach(function(r){if(cur&&r[0]-cur.u1<=M.gu+0.05){cur.u1=r[0]+M.du;cur.ncol++}else{cur={u0:r[0],u1:r[0]+M.du,v0:r[1],ncol:1};strips.push(cur)}})});
+    var W=function(u,v,h,off){var x=u*c2-v*s2,y=u*s2+v*c2;return[x-ox,y-oy,h+off]};
+    var offOf=function(u0,u1,v0,v1){if(!TER)return 0;var m=-1e9;[[u0,v0],[u1,v0],[u1,v1],[u0,v1],[(u0+u1)/2,(v0+v1)/2]].forEach(function(q){m=Math.max(m,H(q[0]*c2-q[1]*s2,q[0]*s2+q[1]*c2))});return m};
+    strips.forEach(function(t){
+      var halves=M.mode==="ew"?2:1;
+      if(M.mode==="track"){
+        var off=offOf(t.u0,t.u1,t.v0,t.v0+Lt),va=t.v0+Lt/2;
+        tables.push({q:[W(t.u0,t.v0,AX,off),W(t.u1,t.v0,AX,off),W(t.u1,t.v0+Lt,AX,off),W(t.u0,t.v0+Lt,AX,off)],trk:[W(t.u0,va,AX,off),W(t.u1,va,AX,off)],ncol:t.ncol});return}
+      for(var q=0;q<halves;q++){
+        var va0=q===0?t.v0:t.v0+M.half,off2=offOf(t.u0,t.u1,va0,va0+Lt*cb),ha,hb2;
+        if(q===0){ha=h0;hb2=h0+Lt*sb}else{ha=h0+Lt*sb;hb2=h0}
+        tables.push({q:[W(t.u0,va0,ha,off2),W(t.u1,va0,ha,off2),W(t.u1,va0+Lt*cb,hb2,off2),W(t.u0,va0+Lt*cb,hb2,off2)],ncol:t.ncol});
+      }
+    });
+    var inf=M.infra;
+    if(inf&&inf.tps)inf.tps.forEach(function(t){box(t.x,t.y,H(t.x,t.y)-0.15,[M.c,M.s],[-M.s,M.c],S.elec.tpW,S.elec.tpL,2.75)});
+    if(TER){
+      var st=Math.max(4,Math.max(mxx-mnx,mxy-mny)/90),nx=Math.max(1,Math.ceil((mxx-mnx)/st)),ny=Math.max(1,Math.ceil((mxy-mny)/st)),V=[],T=[];
+      for(var j=0;j<=ny;j++)for(var i=0;i<=nx;i++){var x=mnx+(mxx-mnx)*i/nx,y=mny+(mxy-mny)*j/ny;V.push([x-ox,y-oy,H(x,y)])}
+      for(var j2=0;j2<ny;j2++)for(var i2=0;i2<nx;i2++){var a=j2*(nx+1)+i2,b=a+1,c=a+nx+1,d=c+1;T.push([a,b,d],[a,d,c])}
+      terr={v:V,t:T};
+    }
+  }else{
+    L.facets.forEach(function(f){
+      var cb3=Math.cos(f.beta),sb3=Math.sin(f.beta),c=f.c,s=f.s,U=[c,0,-s],Vd=[-s,0,-c];
+      var wd=f.du;
+      function cross(a,b){return[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]}
+      function mk(Nv,ln,uc,vc,ht){var x=uc*c-vc*s,y=uc*s+vc*c,Zv=cross(U,Nv),C=[x-ox,ht,-(y-oy)],P=[];
+        [[-1,1],[1,1],[1,-1],[-1,-1]].forEach(function(d){var p=[C[0]+U[0]*wd/2*d[0]+Zv[0]*ln/2*d[1],C[1]+U[1]*wd/2*d[0]+Zv[1]*ln/2*d[1],C[2]+U[2]*wd/2*d[0]+Zv[2]*ln/2*d[1]];P.push([p[0],-p[2],p[1]])});
+        tables.push({q:P,ncol:1,roofPanel:1})}
+      var NN=[0,cb3,0];NN[0]+=Vd[0]*-sb3;NN[1]+=Vd[1]*-sb3;NN[2]+=Vd[2]*-sb3;
+      if(f.mt){
+        var cr=Math.cos(f.rb),sr=Math.sin(f.rb),N1=[Vd[0]*-sr,cr+Vd[1]*-sr,Vd[2]*-sr],N2=[Vd[0]*sr,cr+Vd[1]*sr,Vd[2]*sr];
+        f.rects.forEach(function(r){var uc=r[0]+f.du/2;
+          if(f.mt==="ew"){mk(N1,f.fp/2/cr,uc,r[1]+f.fp/4,roofH(f,uc*c-(r[1]+f.fp/4)*s,uc*s+(r[1]+f.fp/4)*c)+0.15+f.rH/2);mk(N2,f.fp/2/cr,uc,r[1]+3*f.fp/4,roofH(f,uc*c-(r[1]+3*f.fp/4)*s,uc*s+(r[1]+3*f.fp/4)*c)+0.15+f.rH/2)}
+          else{var vv=r[1]+f.fp/2;mk(N1,f.fp/cr,uc,vv,roofH(f,uc*c-vv*s,uc*s+vv*c)+0.15+f.rH/2)}});
+      }else f.rects.forEach(function(r){var uc=r[0]+f.du/2,vc=r[1]+f.dv/2,vp=vc*cb3,x=uc*c-vp*s,y=uc*s+vp*c;mk(NN,f.dv,uc,vp,roofH(f,x,y)+0.04)});
+    });
+    /* roof facets/walls are not exported; only panels and obstacles */
+    (S.robs||[]).forEach(function(r){if(!r.poly||r.poly.length<3)return;var q=r.poly.map(function(p){return{x:(p[1]-ctx.lng0)*ctx.mLng,y:(p[0]-ctx.lat0)*ctx.mLat}}),cx=0,cy=0;q.forEach(function(p){cx+=p.x;cy+=p.y});cx/=q.length;cy/=q.length;
+      var bz=S.prm.eave;L.facets.forEach(function(f){var E=f.pts.map(function(a,k){var b=f.pts[(k+1)%f.pts.length];return[a.x,a.y,b.x,b.y]});if(pip(E,cx,cy))bz=roofH(f,cx,cy)});
+      var hh=Math.max(0.05,+r.h||1),V=[];q.forEach(function(p){V.push([p.x-ox,p.y-oy,bz])});q.forEach(function(p){V.push([p.x-ox,p.y-oy,bz+hh])});var n=q.length,T=[];
+      for(var i=1;i<n-1;i++){T.push([0,i+1,i],[n,n+i,n+i+1])}for(var k=0;k<n;k++){var k2=(k+1)%n;T.push([k,k2,n+k2],[k,n+k2,n+k])}boxes.push({v:V,t:T})});
+  }
+  if(tables.length>MAX){warn.push("Масите са "+tables.length+" – над лимита "+MAX+". Изнесени са първите "+MAX+".");tables.length=MAX}
+  return{tables:tables,boxes:boxes,terr:terr,warn:warn,ter:TER,origin:{ox:ox,oy:oy}};
+}
+function pvsFmt(a){return a.map(function(v){return Math.round(v*1000)/1000}).join(" ")}
+function pvsDae(sc,kind){
+  var pvc=kind==="pvc",pn=curPanel(),M=last.roof?null:last.plan,now=new Date().toISOString().replace(/\.\d+Z$/,"Z");
+  var o=['<?xml version="1.0" encoding="utf-8"?>\n<COLLADA xmlns="http://www.collada.org/'+(pvc?"2008/03":"2005/11")+'/COLLADASchema" version="'+(pvc?"1.5.0":"1.4.1")+'">\n',
+    '<asset><contributor><authoring_tool>PV Planer</authoring_tool></contributor><created>'+now+'</created><modified>'+now+'</modified><unit name="meter" meter="1"/><up_axis>Z_UP</up_axis></asset>\n'];
+  var mats=[["ModulePV","0.1 0.2 0.5"],["Objects","0.8 0.8 0.75"],["Terrain","0.45 0.55 0.35"]];
+  if(!pvc){
+    o.push("<library_effects>");mats.forEach(function(m){o.push('<effect id="'+m[0]+'-fx"><profile_COMMON><technique sid="common"><lambert><diffuse><color>'+m[1]+' 1</color></diffuse></lambert></technique></profile_COMMON></effect>')});o.push("</library_effects>\n<library_materials>");
+    mats.forEach(function(m){o.push('<material id="'+m[0]+'" name="'+m[0]+'"><instance_effect url="#'+m[0]+'-fx"/></material>')});o.push("</library_materials>\n");
+  }
+  var geo=[],nodes=[],id=0;
+  function geom(name,V,T,matName,extra){
+    id++;var g="g"+id,flat=[];V.forEach(function(p){flat.push(pvsFmt(p))});
+    var s='<geometry id="'+g+'" name="'+xEsc(name)+'"><mesh><source id="'+g+'-p"><float_array id="'+g+'-a" count="'+V.length*3+'">'+flat.join(" ")+'</float_array><technique_common><accessor source="#'+g+'-a" count="'+V.length+'" stride="3"><param name="X" type="float"/><param name="Y" type="float"/><param name="Z" type="float"/></accessor></technique_common></source>'+
+      '<vertices id="'+g+'-v"><input semantic="POSITION" source="#'+g+'-p"/></vertices><triangles count="'+T.length+'"'+(pvc?"":' material="'+matName+'-m"')+'><input semantic="VERTEX" source="#'+g+'-v" offset="0"/><p>'+T.map(function(t){return t.join(" ")}).join(" ")+'</p></triangles>'+(extra||"")+'</mesh></geometry>';
+    geo.push(s);
+    nodes.push('<node id="n'+id+'" name="'+xEsc(name)+'"><instance_geometry url="#'+g+'">'+(pvc?"":'<bind_material><technique_common><instance_material symbol="'+matName+'-m" target="#'+matName+'"/></technique_common></bind_material>')+'</instance_geometry></node>');
+  }
+  var mm=function(v){return Math.round(v*1000)};
+  if(!pvc){
+    /* всички маси в една мрежа с материал ModulePV */
+    var V=[],T=[];sc.tables.forEach(function(t){var b=V.length;t.q.forEach(function(p){V.push(p)});T.push([b,b+1,b+2],[b,b+2,b+3])});
+    if(V.length)geom("PV tables",V,T,"ModulePV");
+  }else sc.tables.forEach(function(t,i){
+    var par;
+    if(t.trk)par='<tracker_parameters><module_manufacturer>'+xEsc(pn.name)+'</module_manufacturer><module_name>'+xEsc(pn.name)+'</module_name><module_width>'+mm(M.du)+'</module_width><module_height>'+mm(M.dv)+'</module_height><module_x_spacing>'+mm(M.gu)+'</module_x_spacing><module_y_spacing>'+mm(M.gv)+'</module_y_spacing><tracker_type>single_axis_trackers</tracker_type><axis_vertices><float_array count="3">'+pvsFmt(t.trk[0])+'</float_array><float_array count="3">'+pvsFmt(t.trk[1])+'</float_array></axis_vertices><min_phi>-60</min_phi><max_phi>60</max_phi><min_theta>0</min_theta><max_theta>0</max_theta></tracker_parameters>';
+    else par='<frame_parameters><module_manufacturer>'+xEsc(pn.name)+'</module_manufacturer><module_name>'+xEsc(pn.name)+'</module_name><module_width>'+mm(M?M.du:pn.w/1000)+'</module_width><module_height>'+mm(M?M.dv:pn.l/1000)+'</module_height><module_x_spacing>'+mm(M?M.gu:0.02)+'</module_x_spacing><module_y_spacing>'+mm(M?M.gv:0.02)+'</module_y_spacing></frame_parameters>';
+    geom("Table "+(i+1),t.q,[[0,1,2],[0,2,3]],"ModulePV",par);
+  });
+  sc.boxes.forEach(function(b,i){geom("Object "+(i+1),b.v,b.t,"Objects")});
+  if(sc.terr)geom("Terrain",sc.terr.v,sc.terr.t,"Terrain");
+  o.push("<library_geometries>"+geo.join("\n")+"</library_geometries>\n<library_visual_scenes><visual_scene id=\"Scene\" name=\"Scene\">"+nodes.join("\n")+"</visual_scene></library_visual_scenes>\n<scene><instance_visual_scene url=\"#Scene\"/></scene>\n</COLLADA>\n");
+  return o.join("");
+}
+function pvsExport(kind){
+  if(!last){toast("Първо начертай площ.");return}
+  if(last.roof&&kind==="pvc"){toast("За покрив използвай .dae – .pvc е само за наземни маси.");return}
+  var go=function(){
+    try{
+      var sc=pvsScene({terr:$("pvsTer")&&$("pvsTer").checked}),txt=pvsDae(sc,kind);
+      download(new Blob([txt],{type:"model/vnd.collada+xml"}),safeName()+"-pvsyst."+kind);
+      var n=sc.tables.length;
+      $("pvsMsg").textContent="Готово: "+nf(n)+(last.roof?" панела":" маси")+", "+sc.boxes.length+" обекта"+(sc.ter?", релеф":"")+(sc.warn.length?". "+sc.warn.join(" "):"")+".";
+    }catch(e){$("pvsMsg").textContent="Грешка: "+e.message}
+  };
+  var wantT=$("pvsTer")&&$("pvsTer").checked&&!last.roof;
+  if(wantT&&!demReady(last.ctx)){$("pvsMsg").textContent="Зареждам релефа…";demLoad(last.ctx,function(){go()})}else go();
+}
+function pvsXlsx(){
+  if(!last){toast("Първо начертай площ.");return}
+  recalcFin();
+  var E=energyInfo(),roof=!!last.roof,M=roof?last:last.plan,pn=curPanel(),iv=curInv(),r=strSize(pn,iv),ctx=last.ctx,L=S.loss,d=pvsDone();
+  var rd=function(v,k){return v==null||!isFinite(v)?"":Math.round(v*Math.pow(10,k||0))/Math.pow(10,k||0)};
+  var az=function(a){a=((a-180)%360+540)%360-180;return rd(a,1)};
+  var cc=countryOf(ctx.lat0,ctx.lng0),tz={"България":2,"Румъния":2,"Унгария":1,"Гърция":2,"Сърбия":1,"Полша":1}[cc];
+  var alt="";try{if(demReady(ctx)){alt=rd(elevLL(ctx.lat0,ctx.lng0),0)}}catch(e){}
+  var steps=[["№","Стъпка","Готово (✓)","Какво да направиш в PVsyst"]];
+  PVS_STEPS.forEach(function(s,i){steps.push([i+1,s[1],d[s[0]]?"✓":"",s[2]])});
+  var data=[["Параметър","Стойност","Единица","Къде в PVsyst"]],A=function(){data.push([].slice.call(arguments))};
+  A("Проект",S.pname||"","","Project name");
+  A("Географска ширина",rd(ctx.lat0,5),"°","Site and weather → Geographical coordinates");
+  A("Географска дължина",rd(ctx.lng0,5),"°","Site and weather");
+  A("Надморска височина",alt,"m","Site and weather (ако е празно – виж картата)");
+  A("Часова зона (UTC+)",tz==null?"":tz,"h","Site and weather");
+  A("Метеоданни","PVGIS / Meteonorm","","Site and weather → Meteo source");
+  A("Вид система",roof?"Покрив":MODE_NAME[S.prm.mode],"","Orientation");
+  if(!roof){
+    if(S.prm.mode==="track"){A("Азимут на оста (0 = Север–Юг)",rd(((90-M.angle+90)%180+180)%180-90,1),"°","Orientation → Single-axis tracker → Axis azimuth");A("Наклон на оста",0,"°","");A("Ъгъл на въртене ±",60,"°","Phi min/max");A("Backtracking","да","","");A("Разстояние между редовете (pitch)",rd(M.pitch,2),"m","Trackers spacing");A("Ширина на тракера",rd(M.Ltab,2),"m","Tracker width")}
+    else{A("Наклон",rd(M.tiltDeg,1),"°","Orientation → Fixed tilted plane / Unlimited sheds");A("Азимут по PVsyst",az(180-M.angle),"°","0 = юг, изток = минус");A("Разстояние между редовете (pitch)",rd(M.pitch,2),"m","Unlimited sheds → Pitch");A("Ширина на колектора (по наклона)",rd(M.Ltab,2),"m","Sheds → Collector width")}
+  }else last.facets.forEach(function(f,i){A("Скат "+(i+1)+": наклон",rd(f.tilt,1),"°","Orientation (отделна ориентация)");A("Скат "+(i+1)+": азимут по PVsyst",az(f.az),"°","0 = юг")});
+  A("Албедо",S.prm.alb,"","Bifacial / Albedo");
+  A("Панел",pn.name,"","System → PV module");A("Мощност на панела",pn.wp,"Wp","");A("Размер на панела (дължина × ширина)",pn.l+" × "+pn.w,"mm","");
+  A("Voc",pn.voc,"V","");A("Isc",pn.isc,"A","");A("Vmpp",pn.vmp,"V","");A("Impp",pn.imp,"A","");A("Температурен коеф. Voc",pn.muVoc==null?-0.27:pn.muVoc,"%/°C","");A("Температурен коеф. Pmpp",pn.muPmp==null?-0.35:pn.muPmp,"%/°C","");
+  if(pn.bif)A("Бифациалност",pn.bif,"","Bifacial system");
+  A("Брой панели",roof?last.total:M.count,"бр.","System → Number of modules");A("Инсталирана мощност DC",rd(E.kwp,1),"kWp","");
+  A("Инвертор",iv.name,"","System → Inverter");A("Номинална мощност",iv.kw,"kW AC","");A("Брой инвертори",E.nInv,"бр.","");A("Обща мощност AC",rd(E.acKW,1),"kW","");A("MPPT диапазон",iv.vmin+" – "+iv.vmax,"V","");A("Макс. DC напрежение",iv.vdcmax,"V","");A("Макс. ток на MPPT",iv.imppt,"A","");A("Брой MPPT входове",iv.nmppt||1,"бр.","");
+  if(r&&r.ok){A("Панели в стринг",r.n,"бр.","System → Array design");A("Стрингове (общо)",r.nStr,"бр.","");A("Стрингове на инвертор (средно)",rd(r.avg,2),"бр.","");A("DC/AC",rd(r.dcac,2),"","")}
+  if(+S.gridLim>0)A("Лимит за изнасяне към мрежата",+S.gridLim,"MW AC","Grid power limitation");
+  var lo=[["Загуба","PV Planer, %","Къде в PVsyst"]];
+  [["Замърсяване",L.soil,"Detailed losses → Soiling"],["Ниско лъчение",L.lowirr,"PV module → Low-light (в PAN файла)"],["LID / LeTID",L.lid,"Module quality, LID, mismatch → LID"],["Качество на модула",L.qual,"Module quality (отрицателно = бонус)"],["Mismatch",L.mism,"Mismatch losses"],["Омични загуби DC",L.dcw,"Ohmic losses (ако не е сметнато по сечение)"],["Омични загуби AC",L.acw,"Ohmic losses AC"],["Трансформатор",L.trf,"Transformer (ако се моделира)"],["Недостъпност",L.avail,"Unavailability"],["Собствено потребление",L.aux,"Auxiliaries"]].forEach(function(x){lo.push([x[0],x[1],x[2]])});
+  var t=M.tree||(roof&&last.facets[0]&&last.facets[0].tree),mn=["Яну","Фев","Мар","Апр","Май","Юни","Юли","Авг","Сеп","Окт","Ное","Дек"];
+  var cmp=[["Показател","PV Planer","PVsyst","Разлика, %"]];
+  function row(nm,v){var n=cmp.length+1;cmp.push([nm,v,"",'=IF(AND(ISNUMBER(C'+n+'),ISNUMBER(B'+n+'),B'+n+'<>0),(C'+n+'-B'+n+')/B'+n+'*100,"")'])}
+  row("Годишен добив, MWh",rd(E.annual/1000,1));row("Специфичен добив, kWh/kWp",rd(E.annual/E.kwp,0));row("Лъчение в равнината POA, kWh/m²",rd(M.poa,0));
+  row("Performance ratio, %",M.poa?rd(E.annual/E.kwp/M.poa*100,1):"");if(t)row("GHI, kWh/m²",rd(t.ghi,0));
+  var mm2=roof?null:(M.monthly||null);if(mm2&&mm2.length===12)mm2.forEach(function(v,i){row("Добив "+mn[i]+", kWh/kWp",rd(v,1))});
+  var sh=[{name:"Стъпки",rows:steps},{name:"Данни",rows:data},{name:"Загуби",rows:lo},{name:"Сравнение",rows:cmp}];
+  download(buildXlsx(sh),safeName()+"-pvsyst.xlsx");
+  $("pvsMsg").textContent="Excel файлът е изтеглен: стъпки, данни за въвеждане, загуби и сравнение.";
+}
+
+pvsInit();window.pvsDbg={scene:pvsScene,plan:function(){return last&&last.plan}};
 
 /* ---------- PDF отчет (печат) ---------- */
 var lastFinHtml="",lastFin=null,lastTerrHTML="",lastTerrSum="",rptAddr="";
