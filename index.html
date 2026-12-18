@@ -3841,7 +3841,7 @@ function planMode(mode,ctx,final,single){
   else pitch=Ltab/Math.max(0.1,Math.min(0.9,prm.gcr));
   var warn="";
   if(pitch<fp+0.005){pitch=fp+0.005;warn="Стъпката е по-малка от дълбочината на масата и е коригирана."}
-  var g={du:du,gu:gu,fp:fp,pitch:pitch,margin:prm.margin,zones:ctx.zones,tk:prm.tk||0,tg:prm.tk>0?Math.max(gu,prm.tgap||0):gu};
+  var g={du:du,gu:gu,fp:fp,pitch:pitch,margin:prm.margin,zones:ctx.zones,tk:effTk(prm,mode),tg:prm.tk>0?Math.max(gu,prm.tgap||0):gu};
   /* стъпка по наклона: за фиксиран монтаж с авто стъпка същото правило без сянка, но спрямо наклона на терена зад реда */
   var vp=null;
   if(mode==="fixed"&&beta>0&&src!=="ръчна"&&S.terr.vpitch!==false&&S.prm.mode!=="roof"){
@@ -4362,7 +4362,7 @@ function trDefault(kva){
 /* мини лейаут: типичен блок от маси с B стринга и инвертор/кутия в центъра */
 function strBlock(p,r,B){
   var pn=curPanel(),ew=p.mode==="ew",n=p.n||1,du=p.du,gu=p.gu||0.02,per=ew?2:1;
-  var k=S.prm.tk>0?S.prm.tk:Math.max(1,Math.ceil(r.n/(n*per)));
+  var k=S.prm.tk>0?effTk(S.prm,p.mode):Math.max(1,Math.ceil(r.n/(n*per)));
   var tlen=k*du+(k-1)*gu,tg=S.prm.tk>0?Math.max(gu,S.prm.tgap||0.5):1,M=n*k*per,colsPer=Math.max(1,Math.ceil(r.n/(n*per)));
   var T=Math.max(1,Math.ceil(B*r.n/M)),cols=+S.elec.blkCols>0?Math.min(T,Math.round(+S.elec.blkCols)):Math.max(1,Math.round(Math.sqrt(T*p.pitch/(tlen+tg)))),rows=Math.ceil(T/cols);
   var Xc=S.elec.invPos==="edge"?-tg/2:Math.round(cols/2)*(tlen+tg)-tg/2,Yc=rows*p.pitch/2,strs=[],j=0,tot=0;
@@ -6018,6 +6018,13 @@ function writePrm(){
 /* настройки по подразбиране (пазят се в този браузър) */
 var SET_DEF={ratio:{fixed:1.35,track:1.25,ew:1.45,roof:1.3},ssMin:50};
 function appSet(){var o={};try{o=JSON.parse(localStorage.getItem("pvplaner.settings")||"{}")||{}}catch(_){}o.ratio=Object.assign({},SET_DEF.ratio,o.ratio||{});if(!(o.ssMin>=0))o.ssMin=SET_DEF.ssMin;return o}
+/* кратност на масата към стринга: "full" (по подразбиране) – цял стринг, "half" – ½ стринг, "off" – без кратност */
+function strMultMode(){var m=appSet().strMult;return m==="half"||m==="off"?m:"full"}
+function effTk(prm,mode){var tk=prm.tk||0,mm=strMultMode();if(!(tk>0)||mm==="off")return tk;
+  var r=null;try{r=strSize(curPanel(),curInv())}catch(_){}if(!r||!r.ok||!(r.n>0))return tk;
+  var unit=r.n;if(mm==="half"&&unit%2===0)unit=unit/2;
+  var per=(prm.n||1)*((mode||prm.mode)==="ew"?2:1),g=function(a,b){return b?g(b,a%b):a},st=unit/g(unit,per);
+  return Math.max(st,Math.round(tk/st)*st)}
 function ratioDef(m){var r=appSet().ratio[m];return r>0?+r:1.3}
 function applyRatioDef(){S.elec.ratio=ratioDef(S.prm.mode);try{buildForms()}catch(_){}}
 /* още стойности по подразбиране от Настройки (разположение, загуби, финанси, батерия) – важат за нов проект */
@@ -6038,6 +6045,7 @@ function setPanel2(){var o=$("lossv"),A=appSet(),LY=Object.assign({},DEF_PRM,A.l
   '<h2 style="margin-top:14px">Език / Language</h2><div class="seg" id="setLang" data-notr><button type="button" data-l="bg">Български</button><button type="button" data-l="en">English</button></div>'+
   '<h2 style="margin-top:14px">DC/AC съотношение по тип монтаж</h2><div class="grid2">'+MN.map(function(m){return'<label>'+m[1]+'<input type="number" step="0.01" min="0.8" max="2.5" data-r="'+m[0]+'" value="'+A.ratio[m[0]]+'"></label>'}).join("")+
   '</div><p class="note">Прилага се при смяна на типа монтаж (избор на конструкция) и при нов проект. Ръчно зададеното DC/AC в „4 Ел. част“ остава, докато не смениш монтажа.</p>'+
+  '<h2 style="margin-top:14px">Размер на масите</h2><div class="grid2"><label>Кратност на панелите в масата<select id="setStrMult"><option value="full">Цял стринг (по подразбиране)</option><option value="half">½ стринг</option><option value="off">Без кратност (както е зададено)</option></select></label></div><p class="note">Дължината на масата се закръглява, така че панелите в нея да са кратни на панелите в стринг (Ел. част). Важи веднага за всички проекти в този браузър.</p>'+
   '<h2 style="margin-top:14px">Подстанция</h2><div class="grid2"><label>Собствена подстанция СН/ВН над (MW AC за целия проект)<input type="number" step="1" min="0" id="setSsMin" value="'+A.ssMin+'"></label></div><p class="note">Под прага централата се присъединява на СН без собствена ПС, над него – с ПС. Важи, докато не включиш или изключиш подстанцията на ръка в проекта.</p>'+
   '<h2 style="margin-top:14px">Разположение</h2><div class="grid2"><label>Отстъп от границата (m)<input type="number" step="0.5" min="0" data-ly="margin" value="'+LY.margin+'"></label>'+
   '<label>Отстояние между редовете (юг)<select data-ly="shMode">'+$("shMode").innerHTML+'</select></label>'+
@@ -6054,7 +6062,7 @@ function setPanel2(){var o=$("lossv"),A=appSet(),LY=Object.assign({},DEF_PRM,A.l
   '<h2 style="margin-top:14px">Имоти</h2><label class="chk"><input type="checkbox" id="setAutoM"'+(A.autoMerge?" checked":"")+'> Сливай автоматично съседните имоти при добавяне от кадастъра</label><p class="note">Слетите имоти се виждат като една площ с описание от кои имоти е съставена и могат да се разделят обратно от „Площи и зони“.</p>'+
   '<div class="row" style="margin-top:8px"><button type="button" class="primary" id="setSave">Запази</button><button type="button" id="setNow">Запази и приложи към текущия подобект (DC/AC, сливане на имоти)</button><button type="button" id="setRst">Върни стандартните</button></div></div>'+
   '<p class="note">Оборудването по подразбиране (панел, конструкция, инвертор, ТП, батерия, PCS) се задава със ☆ в библиотеката.</p>';
-  function read(){var r={};Array.prototype.forEach.call(document.querySelectorAll("#lossBody [data-r]"),function(e){var v=parseFloat(e.value);if(v>0)r[e.dataset.r]=v});var a=appSet();a.ratio=Object.assign(a.ratio,r);var sm=parseFloat($("setSsMin").value);if(sm>=0)a.ssMin=sm;a.autoMerge=!!$("setAutoM").checked;
+  function read(){var r={};Array.prototype.forEach.call(document.querySelectorAll("#lossBody [data-r]"),function(e){var v=parseFloat(e.value);if(v>0)r[e.dataset.r]=v});var a=appSet();a.ratio=Object.assign(a.ratio,r);var sm=parseFloat($("setSsMin").value);if(sm>=0)a.ssMin=sm;a.autoMerge=!!$("setAutoM").checked;a.strMult=$("setStrMult").value;
     var q=function(s){return document.querySelectorAll("#lossBody "+s)},nv=function(e){var v=e.value.trim();return v===""?null:parseFloat(v)};
     a.lay={};Array.prototype.forEach.call(q("[data-ly]"),function(e){var k=e.dataset.ly;if(e.tagName==="SELECT")a.lay[k]=e.value;else if(k==="shAng"||k==="pitch")a.lay[k]=e.value.trim();else{var v=nv(e);if(v!=null&&v>=0)a.lay[k]=v}});
     a.loss={};Array.prototype.forEach.call(q("[data-ls]"),function(e){var v=nv(e);if(v!=null&&!isNaN(v))a.loss[e.dataset.ls]=v});
@@ -6065,6 +6073,7 @@ function setPanel2(){var o=$("lossv"),A=appSet(),LY=Object.assign({},DEF_PRM,A.l
   $("setSave").onclick=function(){read();toast("Настройките са запазени.");o.hidden=true;try{ssAuto()}catch(_){}};
   $("setNow").onclick=function(){read();if(appSet().autoMerge&&S.plots.length>1){if(autoMergeNew(0)){angCache={};renderPoly();renderShapeList()}}applyRatioDef();save();schedule(true);toast("DC/AC "+nf(S.elec.ratio,2)+" е приложено.");o.hidden=true};
   $("setRst").onclick=function(){var lg=appSet().lang;localStorage.removeItem("pvplaner.settings");if(lg)localStorage.setItem("pvplaner.settings",JSON.stringify({lang:lg}));setPanel2()};
+  $("setStrMult").value=strMultMode();
   var lyUI=function(){var m=document.querySelector('#lossBody [data-ly="shMode"]');if(!m)return;Array.prototype.forEach.call(document.querySelectorAll("#lossBody [data-lyw]"),function(e){e.style.display=e.dataset.lyw===m.value?"":"none"})};
   Array.prototype.forEach.call(document.querySelectorAll("#lossBody select[data-ly]"),function(e){e.value=LY[e.dataset.ly]||e.value});
   document.querySelector('#lossBody [data-ly="shMode"]').onchange=lyUI;lyUI();
@@ -6090,7 +6099,7 @@ function shUI(){var m=$("shMode").value,fx=S.prm.mode==="fixed";$("lShT").style.
 function tblInfo(){
   var p=S.prm,MN={fixed:"фиксирана",ew:"изток–запад",track:"тракер"},nm=p.tbl||((p.n||1)+(p.orient==="landscape"?"L":"P")+(p.tk?" × "+p.tk:" непрекъсната"));
   if($("tblName"))$("tblName").textContent=nm;
-  if($("tblInfo"))$("tblInfo").textContent=(MN[p.mode]||"")+" · "+(p.n||1)+" "+(p.orient==="landscape"?"пейзаж":"портрет")+" по височина"+(p.tk?" × "+p.tk+" по дължина = "+(p.tk*p.n*(p.mode==="ew"?2:1))+" панела · "+nf(p.tgap,1)+" m между масите":", непрекъснат ред")+" · междини "+p.gu+"/"+p.gv+" mm";
+  if($("tblInfo"))$("tblInfo").textContent=(MN[p.mode]||"")+" · "+(p.n||1)+" "+(p.orient==="landscape"?"пейзаж":"портрет")+" по височина"+(p.tk?" × "+effTk(p)+" по дължина"+(effTk(p)!==p.tk?" (по стринга, зададено "+p.tk+")":"")+" = "+(effTk(p)*p.n*(p.mode==="ew"?2:1))+" панела · "+nf(p.tgap,1)+" m между масите":", непрекъснат ред")+" · междини "+p.gu+"/"+p.gv+" mm";
 }
 ["orient","tilt","nrows","gu","gv","margin","eave","pitch","shAng","shMode","shT","tk","tgap","angle","auto","gcr","ewgap","loss","corr","yover"].forEach(function(id){
   var h=function(){readPrm();save();schedule(true)};
@@ -8883,7 +8892,7 @@ function reportHTML(mapOk,RS){
     ["Темп. коефициент Pmax",nf(pan.muPmp!=null?pan.muPmp:-0.35,2)+" %/°C"],pan.bif?["Бифациалност",nf(pan.bif,2)]:null,["Брой / мощност",nf(cnt)+" бр. · "+P(kwp)]],"rsm");
   if(!roof){
     var M=last.plan,gcr=M.mode==="track"?trackGCR(M):(M.pitch>0?(M.mode==="ew"?2*M.half:M.Ltab*Math.cos(M.beta))/M.pitch:null);
-    h+=H3("Конструкция и разположение")+tbl([["Монтаж",mount],S.prm.tbl?["Маса",S.prm.tbl]:null,["Маса: панели",M.n+" "+(S.prm.orient==="landscape"?"пейзаж":"портрет")+" напречно"+(S.prm.tk?" × "+S.prm.tk+" по дължина, "+nf(S.prm.tgap,1)+" m между масите":", непрекъснат ред")],
+    h+=H3("Конструкция и разположение")+tbl([["Монтаж",mount],S.prm.tbl?["Маса",S.prm.tbl]:null,["Маса: панели",M.n+" "+(S.prm.orient==="landscape"?"пейзаж":"портрет")+" напречно"+(S.prm.tk?" × "+effTk(S.prm)+" по дължина, "+nf(S.prm.tgap,1)+" m между масите":", непрекъснат ред")],
       ["Наклон на панелите",M.mode==="track"?"тракер ±60°, бактракинг":nf(M.tiltDeg,0)+"°"],["Ъгъл на редовете",nf(M.angle,1)+"°"],["Стъпка между редовете",nf(M.pitch,2)+" m ("+M.src+")"+(gcr?" · GCR "+nf(gcr,2):"")],
       M.mode==="fixed"&&M.pitch>M.fp?["Ъгъл на засенчване",nf(Math.atan(M.Ltab*Math.sin(M.beta)/(M.pitch-M.fp))*180/PI,1)+"°"]:null,["Отстъп от границата",nf(S.prm.margin,1)+" m"],["Плътност",nf(kwp/(area/10000),0)+" kWp/ха · заетост "+nf(M.modArea/area*100,1)+" %"]],"rsm");
   }else h+='<table class="rt rsm"><tr><th>Скат</th><th>Наклон</th><th>Посока</th><th>Панели</th><th>kWp</th></tr>'+last.facets.map(function(p,i){return"<tr><td>"+(i+1)+"</td><td>"+p.tilt+"°</td><td>"+p.az+"°</td><td>"+nf(p.count)+"</td><td>"+nf(p.kwp,1)+"</td></tr>"}).join("")+"</table>";
