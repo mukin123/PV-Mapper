@@ -1384,7 +1384,7 @@ html.ui2 #mapwrap:not(:has(#map.drawing)) #btnDraw{display:none!important}
       <div class="projbar"><input id="pName" type="text" placeholder="Име на проекта, напр. Варна 5 MW"><button id="pSave" class="primary" type="button" title="Запази на сървъра" aria-label="Запази на сървъра">💾</button></div>
       <p class="note" id="pStatus"></p>
       <div class="projbar" style="margin-top:6px"><select id="pList" aria-label="Проекти"></select><button id="pLoad" type="button">Отвори</button></div>
-      <div class="row" style="margin-top:6px"><button id="pNew" type="button">Нов проект</button><button id="pDel" type="button">Изтрий избрания</button></div>
+      <div class="row" style="margin-top:6px"><button id="pNew" type="button">Нов проект</button><button id="pRen" type="button" title="Преименувай избрания проект">✎ Преименувай</button><button id="pDel" type="button">Изтрий избрания</button></div>
     </section>
     <section class="card" data-tab="site" id="subCfg">
       <h2>Подобект</h2>
@@ -6817,8 +6817,8 @@ function projWin(){var o=$("lossv");o.hidden=false;o.classList.remove("side");o.
   $("lossBody").innerHTML='<div class="row"><input id="pwQ" type="search" placeholder="Търси проект…" style="flex:1"><button type="button" class="primary" id="pwNew">+ Нов проект</button></div>'+
     '<div class="row" style="margin-top:8px"><input id="pwName" type="text" placeholder="Име на текущия проект" value="'+esc($("pName").value)+'" style="flex:1"><button type="button" id="pwSave">💾 Запази</button><button type="button" id="pwFile">Отвори JSON файл</button></div><p class="note" id="pwSt">'+esc($("pStatus").textContent)+'</p><div id="pwList"></div>';
   function list(){var q=$("pwQ").value.trim().toLowerCase(),L=Array.prototype.filter.call($("pList").options,function(op){return op.value&&(!q||op.textContent.toLowerCase().indexOf(q)>=0)});
-    $("pwList").innerHTML=L.length?L.map(function(op){var t=op.textContent.split(" · ");return'<div class="pwrow" data-v="'+esc(op.value)+'"><span><b>'+esc(t[0])+'</b><small>'+esc(t.slice(1).join(" · "))+'</small></span><button type="button" data-del="'+esc(op.value)+'" title="Изтрий">🗑</button></div>'}).join(""):'<p class="note">Няма намерени проекти.</p>';
-    Array.prototype.forEach.call($("pwList").querySelectorAll(".pwrow"),function(r){r.onclick=function(e){if(e.target.dataset.del){$("pList").value=e.target.dataset.del;$("pDel").click();setTimeout(function(){try{renderProjList()}catch(_){}list()},800);return}$("pList").value=r.dataset.v;$("pLoad").click();o.hidden=true}})}
+    $("pwList").innerHTML=L.length?L.map(function(op){var t=op.textContent.split(" · ");return'<div class="pwrow" data-v="'+esc(op.value)+'"><span><b>'+esc(t[0])+'</b><small>'+esc(t.slice(1).join(" · "))+'</small></span><button type="button" data-ren="'+esc(op.value)+'" title="Преименувай">✎</button><button type="button" data-del="'+esc(op.value)+'" title="Изтрий">🗑</button></div>'}).join(""):'<p class="note">Няма намерени проекти.</p>';
+    Array.prototype.forEach.call($("pwList").querySelectorAll(".pwrow"),function(r){r.onclick=function(e){if(e.target.dataset.ren){$("pList").value=e.target.dataset.ren;$("pRen").click();setTimeout(function(){try{renderProjList()}catch(_){}list()},1500);return}if(e.target.dataset.del){$("pList").value=e.target.dataset.del;$("pDel").click();setTimeout(function(){try{renderProjList()}catch(_){}list()},800);return}$("pList").value=r.dataset.v;$("pLoad").click();o.hidden=true}})}
   $("pwQ").oninput=list;list();setTimeout(function(){$("pwQ").focus()},50);
   $("pwNew").onclick=function(){o.hidden=true;$("pNew").click()};
   $("pwSave").onclick=function(){var n=$("pwName").value.trim();if(!n){$("pwName").focus();return}$("pName").value=n;try{$("pName").dispatchEvent(new Event("input"))}catch(_){}$("pSave").click();setTimeout(function(){$("pwSt").textContent=$("pStatus").textContent;try{renderProjList()}catch(_){}list()},1500)};
@@ -8242,6 +8242,32 @@ $("pDel").onclick=function(){
   var m=SRVP.filter(function(x){return x.id===v.slice(2)})[0];
   if(!m||!confirm("Да изтрия ли „"+m.name+"“ от сървъра? Проектите там са общи и ще изчезне за всички."))return;
   fetch(API_P+"?id="+encodeURIComponent(m.id),{method:"DELETE"}).then(function(r){if(!r.ok)return r.json().catch(function(){return{}}).then(function(j){toast("Не е изтрит: "+(j.error||r.status),5000)});toast("Изтрит.");loadSrvProjects()}).catch(function(){toast("Сървърът не отговаря.")});
+};
+$("pRen").onclick=function(){
+  var v=$("pList").value;if(!v)return;
+  var isL=v.slice(0,2)==="l:",old,P=loadProjects();
+  if(isL)old=v.slice(2);else{var m0=SRVP.filter(function(x){return x.id===v.slice(2)})[0];if(!m0)return;old=m0.name}
+  var n=prompt("Ново име на проекта:",old);if(!n||!(n=n.trim().slice(0,200))||n===old)return;
+  if(isL){
+    if(!P[old])return;
+    if(P[n]&&!confirm("В браузъра има проект „"+n+"“. Да го презапиша ли?"))return;
+    P[n]=P[old];delete P[old];try{localStorage.setItem(PKEY,JSON.stringify(P))}catch(e){}
+    renderProjList();$("pList").value="l:"+n;toast("Преименуван.");return;
+  }
+  if(SRVP.some(function(m){return m.name.toLowerCase()===n.toLowerCase()&&m.id!==v.slice(2)})){toast("На сървъра вече има проект с това име.",4000);return}
+  toast("Преименувам…");
+  var id=v.slice(2);
+  fetch(API_P+"?id="+encodeURIComponent(id),{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){
+    if(!j||!j.state)throw new Error("не е намерен");
+    j.state.pname=n;
+    return fetch(API_P,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:n,state:j.state,kwp:j.kwp,lat:j.lat,lng:j.lng,sys:j.sys})})
+      .then(function(r){return r.json().then(function(k){if(!r.ok)throw new Error(k.error||r.status);return k})})
+      .then(function(k){
+        if(k.meta.id===id){loadSrvProjects();toast("Преименуван.");return}
+        return fetch(API_P+"?id="+encodeURIComponent(id),{method:"DELETE"}).then(function(r){if(!r.ok)throw new Error("старият не е изтрит");toast("Преименуван.");loadSrvProjects();$("pList").value="s:"+k.meta.id});
+      });
+  }).catch(function(e){toast("Не е преименуван: "+e.message,5000);loadSrvProjects()});
+  if(S.pname===old){S.pname=n;$("pName").value=n;save();topbarUI()}
 };
 function download(blob,name){
   var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;
