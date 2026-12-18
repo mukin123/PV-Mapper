@@ -1151,6 +1151,8 @@
 "⟳ Завърти ПС +90°":"⟳ Rotate substation +90°",
 "Ъгъл на двора (° по часовниковата стрелка, 0 = по редовете)":"Yard angle (° clockwise, 0 = along the rows)",
 "Ъгъл на ПС (°)":"Substation angle (°)",
+"Свободен отстъп около ПС (m)":"Free offset around substation (m)",
+"Незастроен отстъп около ПС (m) – без панели, ТП и контейнери":"Free offset around substation (m) – no panels, transformer stations or containers",
 "Влачи за завъртане на подстанцията":"Drag to rotate the substation",
 "Завърти двора на подстанцията с 90°. Може и с дръжката ⟳ на картата или с ъгъл отдолу.":"Rotate the substation yard by 90°. You can also use the ⟳ handle on the map or the angle below.",
 "Завърти двора на ПС с 90°. Може и с дръжката ⟳ на картата.":"Rotate the substation yard by 90°. You can also use the ⟳ handle on the map.",
