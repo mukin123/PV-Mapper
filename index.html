@@ -6847,6 +6847,7 @@ var SPEC_ROAD=[
   {p:"roads.narrow",adv:1,t:"select",l:"Тесни масиви (по-тесни от 1,5 × разстоянието между пътищата)",full:true,o:[["edge","Път и ТП покрай оградата"],["mid","Път през средата"]]},
   {p:"roads.width",adv:1,l:"Ширина на пътя (m)",min:2},
   {p:"roads.spacing",l:"Вътрешни пътища през (m), 0 = без",min:0},
+  {p:"roads.snap",t:"check",l:"Пътищата да се прилепят към масите (цели маси или междуредие)",full:true},
   {p:"roads.ang",l:"Завъртане на вътрешните пътища (°)",step:1},
   {p:"roads.dir",adv:1,t:"select",l:"Посока на вътрешните пътища",full:true,o:[["edge","Успоредно на най-дългата граница"],["rows","Перпендикулярно на редовете"]]},
   {p:"roads.gates",t:"select",l:"Входове",num:1,full:true,o:[[0,"Автоматично (2 при над 100 ха)"],[1,"1 вход"],[2,"2 входа"],[3,"3 входа"],[4,"4 входа"]]},
@@ -7241,6 +7242,37 @@ function roadSplit(a,b,obst,inside){
   if(st&&prev!==st)out.push([st,prev]);
   return out;
 }
+/* прилепване на път към мрежата от маси: път през цели маси или в междуредието (coordinate = u в рамката на пътя) */
+function roadSnapFn(R,rects,o,rc,rs){
+  if(!R.snap||!rects||!rects.length)return null;
+  var c=o.c,s=o.s,tol=Math.cos(0.5*PI/180),ax,sg,ext;
+  var d1=rc*c+rs*s,d2=-rc*s+rs*c;
+  if(Math.abs(d1)>=tol){ax=0;sg=d1>0?1:-1;ext=o.du}
+  else if(Math.abs(d2)>=tol){ax=1;sg=d2>0?1:-1;ext=o.fp}
+  else return null;
+  var seen={},sl=[];
+  rects.forEach(function(r){var v=r[ax],k=Math.round(v*100);if(!seen[k]){seen[k]=1;sl.push(v)}});
+  sl.sort(function(a,b){return a-b});
+  if(sl.length<2)return null;
+  var need=R.width+0.6;
+  return function(t){
+    var tr=sg*t,best=null,n=sl.length;
+    for(var j=0;j<=n;j++){
+      var lo=j>0?sl[j-1]+ext:sl[0]-need,i2=j;
+      /* най-малкият брой цели маси/редове, които правят свободна ивица поне колкото пътя */
+      for(var q=j;q<=n;q++){
+        var hi=q<n?sl[q]:sl[n-1]+ext+need;
+        if(hi-lo>=need-1e-9){i2=q;break}
+        i2=q+1;
+      }
+      var hi2=i2<n?sl[i2]:sl[n-1]+ext+need;
+      if(hi2-lo<need-1e-9)continue;
+      var cen=(lo+hi2)/2,d=Math.abs(cen-tr);
+      if(!best||d<best.d)best={d:d,c:cen};
+    }
+    return best?sg*best.c:t;
+  };
+}
 function infraPlot(ctx,pts,rects,o){
   var R=S.roads,prm=S.prm,inv=curInv(),c=o.c,s=o.s,i,j;
   function xy(u,v){return{x:u*c-v*s,y:u*s+v*c}}
@@ -7264,7 +7296,7 @@ function infraPlot(ctx,pts,rects,o){
   function xyR(u,v){return{x:u*rc-v*rs,y:u*rs+v*rc}}
   var mnU=1e18,mxU=-1e18,ROT=R.rot||{},DEL=R.del||{};
   pts.forEach(function(p){var u=p.x*rc+p.y*rs;if(u<mnU)mnU=u;if(u>mxU)mxU=u});
-  var roads=[],us=[];
+  var roads=[],us=[],snapF=roadSnapFn(R,rects,o,rc,rs);
   /* тесен и дълъг масив: един път покрай оградата (от страната към ПС/центъра), без да се разцепва масивът */
   var narrow=R.spacing>0&&(mxU-mnU)<1.5*R.spacing&&R.narrow!=="mid";
   if(narrow){
@@ -7276,6 +7308,7 @@ function infraPlot(ctx,pts,rects,o){
     for(var k=1;mnU+R.spacing*k<mxU-R.spacing*0.35;k++){
       var key=o.pi+"_"+(k-1),u=mnU+R.spacing*k+(R.manual[key]||0);
       if(DEL[key])continue;
+      if(snapF&&!(+ROT[key]))u=snapF(u);
       us.push(u);
       var rot=+ROT[key]||0;
       if(!rot)clipLineU(clipRing,rc,rs,u).forEach(function(sg){roads.push({k:k-1,pi:o.pi,mnU:mnU,u:u,rc:rc,rs:rs,rot:0,a:xyR(u,sg[0]),b:xyR(u,sg[1]),len:sg[1]-sg[0],vm:(sg[0]+sg[1])/2})});
