@@ -8243,6 +8243,7 @@ $("pDel").onclick=function(){
   if(!m||!confirm("Да изтрия ли „"+m.name+"“ от сървъра? Проектите там са общи и ще изчезне за всички."))return;
   fetch(API_P+"?id="+encodeURIComponent(m.id),{method:"DELETE"}).then(function(r){if(!r.ok)return r.json().catch(function(){return{}}).then(function(j){toast("Не е изтрит: "+(j.error||r.status),5000)});toast("Изтрит.");loadSrvProjects()}).catch(function(){toast("Сървърът не отговаря.")});
 };
+function renamedCur(o,n){if(S.pname===o){S.pname=n;$("pName").value=n;save();topbarUI()}}
 $("pRen").onclick=function(){
   var v=$("pList").value;if(!v)return;
   var isL=v.slice(0,2)==="l:",old,P=loadProjects();
@@ -8252,7 +8253,7 @@ $("pRen").onclick=function(){
     if(!P[old])return;
     if(P[n]&&!confirm("В браузъра има проект „"+n+"“. Да го презапиша ли?"))return;
     P[n]=P[old];delete P[old];try{localStorage.setItem(PKEY,JSON.stringify(P))}catch(e){}
-    renderProjList();$("pList").value="l:"+n;toast("Преименуван.");return;
+    renamedCur(old,n);renderProjList();$("pList").value="l:"+n;toast("Преименуван.");return;
   }
   if(SRVP.some(function(m){return m.name.toLowerCase()===n.toLowerCase()&&m.id!==v.slice(2)})){toast("На сървъра вече има проект с това име.",4000);return}
   toast("Преименувам…");
@@ -8263,11 +8264,10 @@ $("pRen").onclick=function(){
     return fetch(API_P,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:n,state:j.state,kwp:j.kwp,lat:j.lat,lng:j.lng,sys:j.sys})})
       .then(function(r){return r.json().then(function(k){if(!r.ok)throw new Error(k.error||r.status);return k})})
       .then(function(k){
-        if(k.meta.id===id){loadSrvProjects();toast("Преименуван.");return}
-        return fetch(API_P+"?id="+encodeURIComponent(id),{method:"DELETE"}).then(function(r){if(!r.ok)throw new Error("старият не е изтрит");toast("Преименуван.");loadSrvProjects();$("pList").value="s:"+k.meta.id});
+        if(k.meta.id===id){renamedCur(old,n);loadSrvProjects();toast("Преименуван.");return}
+        return fetch(API_P+"?id="+encodeURIComponent(id),{method:"DELETE"}).then(function(r){if(!r.ok)throw new Error("старият не е изтрит");renamedCur(old,n);toast("Преименуван.");loadSrvProjects();$("pList").value="s:"+k.meta.id});
       });
   }).catch(function(e){toast("Не е преименуван: "+e.message,5000);loadSrvProjects()});
-  if(S.pname===old){S.pname=n;$("pName").value=n;save();topbarUI()}
 };
 function download(blob,name){
   var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;
