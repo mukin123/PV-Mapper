@@ -1263,6 +1263,7 @@ html.ui2 dd{color:var(--ink)}
 html.ui2 #hud{font:500 13px var(--mono);color:var(--ink);box-shadow:none;background:var(--panel)}
 html.ui2 #kpi,html.ui2 #dockMini,html.ui2 #sumline{font-family:var(--mono);color:var(--ink)}
 html.ui2 #drawhint{color:var(--ink);border-color:var(--accent)}
+#tCalc{border-color:#ffb020;color:#ffb020}#tCalc[hidden]{display:none}
 html.ui2 #qSave.dirty{border-color:var(--accent)!important;color:var(--accent)!important;box-shadow:none}
 html.ui2 .leaflet-bar{box-shadow:none;border-color:var(--line)}
 html.ui2 .leaflet-bar a,html.ui2 .leaflet-bar a:hover{background:var(--panel-solid);color:var(--ink);border-bottom-color:var(--line)}
@@ -3800,6 +3801,7 @@ function calcBar(){
   b.hidden=!(S.calcPause||big||S.calcAsked||(S.subs&&S.subs.length>1));
   $("calcTgl").textContent=S.calcPause?"▶ Авто: изкл.":"⏸ Авто: вкл.";
   $("calcTgl").title=S.calcPause?"Включи автоматичното преизчисляване":"Спри автоматичното преизчисляване (за големи обекти)";
+  if($("tCalc"))$("tCalc").hidden=!(S.calcPause&&calcStale);
   $("calcGo").hidden=!S.calcPause;$("calcGo").classList.toggle("primary",calcStale);
   $("calcGo").textContent=calcStale?"Изчисли промените":"Изчисли";
   $("calcMsg").textContent=S.calcPause?(calcStale?"Има неизчислени промени":"Автоматичното изчисление е спряно"):(big?"Голям обект":"Автоматично изчисление");
@@ -6768,6 +6770,7 @@ var FULLT={mount:1,elec:1,yield:1,fin:1,energy:1,file:1};
   $("tSub").appendChild($("subSel"));$("tSub").appendChild($("subAdd"));
   $("tSteps").appendChild($("tabs"));
   (function(){var k=document.createElement("button");k.type="button";k.id="tKpi";k.title="Резултат: покажи / скрий подробностите";k.setAttribute("aria-expanded","false");$("tRight").appendChild(k);k.onclick=function(){dockShow(!ui2Dock);if(ui2Dock)dockSeg(S.subs&&S.subs.length>1?"tot":"sub")}})();
+  (function(){var c=document.createElement("button");c.type="button";c.id="tCalc";c.hidden=true;c.textContent="⟳ Изчисли";c.title="Има неизчислени промени – изчисли сега";c.onclick=calcNow;$("tRight").insertBefore(c,$("tKpi"))})();
   ["qSave","btnSet","btnTheme"].forEach(function(id){if($(id))$("tRight").appendChild($(id))});
   var sc=$("subCfgBody");["subKind","subFit","subCopy","subRen","subDel"].forEach(function(id){if($(id))sc.appendChild($(id))});
   $("dockCalc").appendChild($("calcbar"));

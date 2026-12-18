@@ -705,6 +705,8 @@
 "Изтрито.":"Deleted.",
 "Изчисли":"Calculate",
 "Изчисли промените":"Calculate changes",
+"⟳ Изчисли":"⟳ Calculate",
+"Има неизчислени промени – изчисли сега":"Uncalculated changes – calculate now",
 "Изчислявам":"Calculating",
 "Изчислявам подобектите за схемата:":"Calculating the sub-sites for the diagram:",
 "Изчислявам подобектите, които още нямат данни за схемата…":"Calculating the sub-sites that have no diagram data yet…",
