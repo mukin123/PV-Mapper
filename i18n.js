@@ -474,6 +474,7 @@
 "Върни стандартните":"Restore defaults",
 "Въртене на камерата":"Camera rotation",
 "Вътрешни пътища през (m), 0 = без":"Internal roads every (m), 0 = none",
+"Пътищата да се прилепят към масите (цели маси или междуредие)":"Snap roads to the table grid (whole tables or row gap)",
 "Германия":"Germany",
 "Глобално хоризонтално лъчение (GHI)":"Global horizontal irradiation (GHI)",
 "Година":"Year",
