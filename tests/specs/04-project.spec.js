@@ -47,3 +47,14 @@ test('save as JSON file and open it again', async ({ page }, info) => {
   await waitForLayout(page);
   expect(await tileNum(page, 'sCount')).toBe(count);
 });
+
+test('rename a project saved on the server', async ({ page }) => {
+  await page.locator('#tProj').click();
+  await page.fill('#pwName', 'Стар проект');
+  await page.locator('#pwSave').click();
+  await expect(page.locator('#toast')).toContainText('записан на сървъра');
+  await page.evaluate(() => { window.prompt = () => 'Нов проект 2'; });
+  await page.locator('.pwrow[data-v^="s:"]', { hasText: 'Стар проект' }).locator('[data-ren]').click();
+  await expect(page.locator('.pwrow[data-v^="s:"]', { hasText: 'Нов проект 2' })).toHaveCount(1, { timeout: 8000 });
+  await expect(page.locator('.pwrow[data-v^="s:"]', { hasText: 'Стар проект' })).toHaveCount(0);
+});
