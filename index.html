@@ -1012,6 +1012,11 @@ html.light #tabbar{box-shadow:0 4px 12px rgba(0,0,0,.08)}
 .ltree .lr{display:grid;grid-template-columns:minmax(0,46%) 1fr auto;gap:8px;align-items:center;padding:3px 0}
 .ltree .lr i{display:block;height:8px;background:rgba(128,149,184,.15);border-radius:3px;overflow:hidden}.ltree .lr em{display:block;height:100%}
 .ltree .lsub{color:var(--muted);font-size:11px;margin:-2px 0 2px}
+.chk{font-size:12.5px}.chk .ch{font-weight:600;margin-bottom:6px}
+.chk .cr{display:grid;grid-template-columns:18px 1fr auto;gap:2px 8px;padding:5px 0;border-bottom:1px solid var(--line)}
+.chk .cr .ci{font-weight:700}.chk .cr .cv{font-weight:600;white-space:nowrap}.chk .cr .cm{grid-column:2/4;color:var(--muted);font-size:11.5px}
+.chk .cr .cf{grid-column:2/4;font-size:12px}
+.chk .cr.ok .ci{color:var(--good)}.chk .cr.warn .ci{color:var(--warn)}.chk .cr.bad .ci{color:var(--bad,#ff6b6b)}.chk .cr.bad .cv{color:var(--bad,#ff6b6b)}
 h3.mini{font-size:12px;margin:12px 0 4px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
 #finv{position:fixed;inset:0;z-index:5000;background:#f4f6fa;color:#111;overflow:auto;font:14px/1.45 system-ui,sans-serif}
 #finv .rbar{position:sticky;top:0;z-index:2;display:flex;justify-content:space-between;align-items:center;padding:10px 20px;background:#162033;color:#fff}
@@ -1570,6 +1575,10 @@ html.ui2 #mapwrap:not(:has(#map.drawing)) #btnDraw{display:none!important}
     <section class="card" data-tab="res" id="plotCard" style="display:none">
       <h2>Резултат по парцели</h2>
       <div id="plotRes"></div>
+    </section>
+    <section class="card" data-tab="yield" id="chkCard">
+      <h2>Проверка за разумност</h2>
+      <div id="chkOut"><p class="note">Начертай площ.</p></div>
     </section>
     <section class="card" data-tab="yield">
       <h2>Дърво на загубите</h2>
@@ -4458,6 +4467,82 @@ function dcLossParam(){
   var f=(1-L.soil/100)*(1-(L.lowirr||0)/100)*(1-L.lid/100)*(1-L.qual/100)*(1-L.mism/100)*(1+bif);
   return 1-f;
 }
+/* ---------- проверка за разумност: дали проектът е в нормални граници + предложения ---------- */
+var CHK={yld:{fixed:[1000,1500],ew:[950,1400],track:[1200,1800],roof:[900,1500]},pr:[0.78,0.88],dcac:[1.1,1.4],
+  gcr:{fixed:[0.25,0.5,0.6],ew:[0.45,0.85,0.92],track:[0.2,0.45,0.55]},dens:{fixed:[0.5,1.4],ew:[0.7,1.8],track:[0.4,1.1]}};
+/* оценка: вътре в [lo,hi] = ok; до 10 % извън = warn; повече = bad */
+function chkRange(v,lo,hi){if(v>=lo&&v<=hi)return"ok";var d=v<lo?(lo-v)/lo:(v-hi)/hi;return d<=0.1?"warn":"bad"}
+function sanityList(o){
+  var L=[],m=o.mode,fx=m==="fixed",ew=m==="ew",tk=m==="track",roof=m==="roof";
+  function add(s,t,v,msg,fix){L.push({s:s,t:t,v:v,m:msg,f:fix||""})}
+  var T=o.tree||{};
+  /* специфичен добив */
+  if(o.spec>0){
+    var r=CHK.yld[roof?"roof":m]||CHK.yld.fixed,s1=chkRange(o.spec,r[0],r[1]);
+    add(s1,"Специфичен добив",nf(o.spec,0)+" kWh/kWp","Обичайно за този тип и ширина: "+nf(r[0],0)+"–"+nf(r[1],0)+" kWh/kWp.",
+      s1==="ok"?"":(o.spec<r[0]?"Под очакваното: провери източника на метеоданни, засенчването, загубите и клипинга.":"Над очакваното: провери източника на метеоданни и дали не са занижени загубите (или е въведен собствен добив)."));
+    var pr=o.pr,s2=chkRange(pr,CHK.pr[0],CHK.pr[1]);
+    add(s2,"Performance ratio",nf(pr*100,1)+" %","Обичайно 78–88 %.",
+      s2==="ok"?"":(pr<CHK.pr[0]?"Ниско PR: виж Дървото на загубите кое звено е най-голямо.":"Необичайно високо PR: провери албедото/двулицевите панели и колко са загубите."));
+  }
+  /* DC/AC и клипинг */
+  if(o.acKW>0&&o.kwp>0){
+    var q=o.kwp/o.acKW,s3=chkRange(q,CHK.dcac[0],CHK.dcac[1]);if(q<1||q>1.55)s3="bad";
+    var cl=(T.clip||0);if(cl>0.06)s3="bad";else if(cl>0.03&&s3==="ok")s3="warn";
+    var fx3=q<CHK.dcac[0]?"Малък DC/AC: инверторите са наддимензионирани – намали броя им или добави панели.":(q>CHK.dcac[1]||cl>0.03?"Голям DC/AC / клипинг: добави инвертор(и) или намали DC мощността.":"");
+    add(s3,"DC/AC съотношение",nf(q,2)+" · клипинг "+nf(cl*100,1)+" %","Обичайно 1,1–1,4; клипинг до 3 %.",s3==="ok"?"":fx3);
+  }
+  /* GCR и засенчване */
+  if(!roof&&o.gcr>0&&CHK.gcr[m]){
+    var g=CHK.gcr[m],s4=o.gcr<g[0]?"warn":(o.gcr<=g[1]?"ok":(o.gcr<=g[2]?"warn":"bad")),fx4="";
+    if(o.gcr>g[1]&&o.Ltab>0){var pit=fx?o.Ltab*Math.cos(o.beta||0)/0.4:(tk?o.Ltab/0.35:0);if(pit>0)fx4="Гъсто: за GCR ≈ 0,40 увеличи отстоянието между редовете (стъпка) до ≈ "+nf(pit,1)+" м."}
+    else if(o.gcr<g[0])fx4="Рехаво: земята се ползва слабо – намали стъпката между редовете, ако целта е повече MWp.";
+    add(s4,"GCR (покритие на терена)",nf(o.gcr,2),"Обичайно "+nf(g[0],2)+"–"+nf(g[1],2)+" за този монтаж.",s4==="ok"?"":fx4);
+  }
+  if(!roof&&T.sh!=null&&(fx||ew||tk)){
+    var sh=T.sh,s5=sh<=(tk?0.04:0.05)?"ok":(sh<=(tk?0.07:0.08)?"warn":"bad");
+    add(s5,tk?"Загуба от бактракинг":"Загуба от засенчване между редовете",nf(sh*100,1)+" %","Обичайно до "+(tk?4:5)+" %.",s5==="ok"?"":"Увеличи стъпката между редовете (по-малко GCR) или намали наклона.");
+  }
+  /* наклон на фиксирана конструкция */
+  if((fx||ew)&&o.tiltDeg>0&&o.lat>0){
+    var opt=Math.round(o.lat*0.76+3.1),dv=Math.abs(o.tiltDeg-opt),lim=fx?10:0,s6;
+    if(fx){s6=dv<=lim?"ok":(dv<=15?"warn":"bad");add(s6,"Наклон на панелите",nf(o.tiltDeg,0)+"°","За ширина "+nf(o.lat,1)+"° оптималният годишен наклон е ≈ "+opt+"°.",s6==="ok"?"":"Наклон около "+opt+"° дава най-много kWh/kWp; по-стръмен = повече разстояние между редовете.")}
+    else{s6=o.tiltDeg<=20?"ok":"warn";add(s6,"Наклон (изток–запад)",nf(o.tiltDeg,0)+"°","Обичайно 5–15°.",s6==="ok"?"":"При изток–запад по-малък наклон дава по-плътно разполагане.")}
+  }
+  /* общи електрически загуби */
+  if(o.steps&&o.steps.length){
+    var tot=0,mx=null;o.steps.forEach(function(x){if(x.k==="exp")return;tot+=x.v;if(!mx||x.v>mx.v)mx=x});
+    var s7=tot<=0.07?"ok":(tot<=0.1?"warn":"bad");
+    add(s7,"Електрически загуби (кабели, инвертор, ТП…)",nf(tot*100,1)+" %","Обичайно 5–7 %.",s7==="ok"||!mx?"":"Най-голямо: "+mx.l+" ("+nf(mx.v*100,1)+" %) – увеличи сечението/скъси трасето или смени оборудването.");
+  }
+  /* ограничение към мрежата */
+  if(o.ex&&o.ex.rel>0){
+    var s8=o.ex.rel<=0.02?"ok":(o.ex.rel<=0.06?"warn":"bad");
+    add(s8,"Отрязване по лимит към мрежата",nf(o.ex.rel*100,1)+" % от енергията","Обичайно до 2 %.",s8==="ok"?"":"Лимитът реже много: намали DC/AC или добави BESS, за да събереш отрязаната енергия.");
+  }
+  /* терен */
+  if(T.terr!=null&&T.terr<-0.03){var s9=T.terr<-0.06?"bad":"warn";add(s9,"Ефект на наклона на терена",nf(T.terr*100,1)+" %","Склонът намалява добива.","Терен с наклон на север е неизгоден: изключи тези зони (Терен → Изключване по наклон).")}
+  /* плътност на мощността */
+  if(!roof&&o.areaHa>0&&CHK.dens[m]&&o.kwp>0){
+    var dn=o.kwp/1000/o.areaHa,dr=CHK.dens[m],s10=dn>=dr[0]&&dn<=dr[1]?"ok":"warn";
+    add(s10,"Мощност на хектар",nf(dn,2)+" MWp/ха","Обичайно "+nf(dr[0],1)+"–"+nf(dr[1],1)+" MWp/ха при този монтаж.",s10==="ok"?"":(dn<dr[0]?"Малко MWp на ха: провери отстъпите, пътищата и изключените зони.":"Много плътно: провери дали стъпката и пътищата са реални."));
+  }
+  return L;
+}
+function renderSanity(o){
+  var box=$("chkOut");if(!box)return[];
+  var L=o?sanityList(o):[];
+  if(!L.length){box.innerHTML='<p class="note">'+(o?"Няма достатъчно данни (добивът още не е изчислен).":"Начертай площ.")+'</p>';return L}
+  var n={ok:0,warn:0,bad:0};L.forEach(function(x){n[x.s]++});
+  var ic={ok:"✔",warn:"⚠",bad:"✖"},h='<div class="chk"><div class="ch">'+(n.bad+n.warn?"Има "+(n.bad+n.warn)+" "+(n.bad+n.warn===1?"точка":"точки")+" за внимание":"Всичко е в нормални граници")+' · '+n.ok+" от "+L.length+' в норма</div>';
+  L.forEach(function(x){h+='<div class="cr '+x.s+'" data-chk="'+x.s+'"><span class="ci">'+ic[x.s]+'</span><span>'+esc(x.t)+'</span><span class="cv">'+esc(x.v)+'</span><span class="cm">'+esc(x.m)+'</span>'+(x.f?'<span class="cf">→ '+esc(x.f)+'</span>':'')+'</div>'});
+  box.innerHTML=h+'</div>';return L;
+}
+function sanityPlan(p){
+  var c=last&&last.ctx,e=p.lc?p.lc.e:null,t=p.tree||{};
+  return{mode:p.mode,kwp:p.kwp,acKW:e?e.acKW:0,spec:p.spec,pr:t.pr,tree:t,steps:t.steps,ex:p.lc?p.lc.ex:null,
+    gcr:p.mode==="track"?trackGCR(p):p.gcrBT,Ltab:p.Ltab,beta:p.beta,tiltDeg:p.tiltDeg,lat:c?c.lat0:0,areaHa:c&&c.area>0?c.area/10000:0}
+}
 /* дърво на загубите */
 function renderTree(p,box,light){
   box=box||$("lossTree");if(!box)return"";
@@ -5849,7 +5934,7 @@ function refreshYield(){
     if(W.state==="ok")$("yStatus").textContent=srcStatus();
     renderBars(ov>0||!has?null:mon.map(function(v){return v/R.kwp}));
     setTimeout(subStore,0);
-    if(has&&R.facets[0]&&R.facets[0].tree){var tf=Object.assign({},R.facets[0].tree,{spec:E/R.kwp,poa:R.poa,pr:R.poa>0?E/R.kwp/R.poa:0});renderTree({tree:tf,mode:"roof"})}
+    if(has&&R.facets[0]&&R.facets[0].tree){var tf=Object.assign({},R.facets[0].tree,{spec:E/R.kwp,poa:R.poa,pr:R.poa>0?E/R.kwp/R.poa:0});renderTree({tree:tf,mode:"roof"});renderSanity({mode:"roof",kwp:R.kwp,acKW:(last.nInv||0)*curInv().kw,spec:E/R.kwp,pr:tf.pr,tree:tf,steps:tf.steps})}
     renderCompare();renderElec();recalcFin();return;
   }
   if(!plans)return;
@@ -5895,7 +5980,7 @@ function refreshYield(){
     p.tree={ghi:y.ghi,poa:p.poa,sh:p.btLoss||0,iam:ir.gS>0?1-ir.gI/ir.gS:0,temp:ir.gI>0?1-ir.eT/ir.gI:0,bif:!bifOn()?0:(S.prm.bifM==="flat"?(+S.loss.bifg||0)/100:(ir.gI>0&&ir.bR?ir.bR/ir.gI:0)),terr:p.terrEff,clip:y.clipLoss||0,steps:lc.steps,spec:p.spec,pr:p.poa>0?p.spec/p.poa:0};
   });
   var cur=plans[prm.mode];if(!cur)return;/* типът монтаж е сменен, а разполагането още не е преизчислено */
-  renderTree(cur);setTimeout(renderPlots,0);setTimeout(subStore,0);
+  renderTree(cur);renderSanity(sanityPlan(cur));setTimeout(renderPlots,0);setTimeout(subStore,0);
   setYieldTiles(cur.kwp,ov>0?ov:cur.spec,ov>0);
   setRad(W.data?cur.ghi:null,W.data?cur.poa:null,ov>0?ov:cur.spec);
   if(W.state==="ok")$("yStatus").textContent=srcStatus()+(S.src==="pvgis"&&cur.mode==="track"&&Math.abs(((cur.angle%180)+180)%180-90)>20?" Внимание: PVGIS смята тракера с ос север–юг, а твоите редове са завъртени.":"");
