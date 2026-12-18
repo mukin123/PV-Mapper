@@ -1103,6 +1103,8 @@
 "Подготвям отчета: карта, релеф, хоризонт, 3D…":"Preparing the report: map, terrain, horizon, 3D…",
 "Подготвям отчета…":"Preparing the report…",
 "Подобект":"Sub-site",
+"Копирай настройки от…":"Copy settings from…",
+"Копирай настройките (конфигурация, оборудване, загуби, BESS) от друг подобект. Площите и чертежът не се променят.":"Copy settings (layout, equipment, losses, BESS) from another sub-site. Plots and drawing are not changed.",
 "Подобект 1":"Sub-site 1",
 "Подобект 2, 3, …":"Sub-site 2, 3, …",
 "Подобект без панели":"Sub-site without panels",
