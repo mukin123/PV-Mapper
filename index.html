@@ -1325,7 +1325,7 @@ html.ui2 #mapwrap:not(:has(#map.drawing)) #btnDraw{display:none!important}
     <div id="sidehead"><div id="grip" role="button" aria-label="Размер на панела"></div><b>PV Планер</b><span><button id="btnSet" type="button" title="Настройки по подразбиране" aria-label="Настройки">⚙</button><button id="btnTheme" type="button" title="Светла / тъмна тема" aria-label="Смени темата">☀</button> <button id="btnFull2" type="button" title="Цял екран">⛶ Цял екран</button> <button id="btnHide" type="button">Скрий ›</button></span><div id="sumline"></div></div>
 
     <div id="tabbar">
-      <div id="subbar"><select id="subSel" aria-label="Подобект"></select><div id="subTot" hidden></div><select id="subKind" title="Вид на подобекта"><option value="pv">PV (панели)</option><option value="bess">BESS</option><option value="empty">Празно</option><option value="roof" hidden>Покрив</option></select><button type="button" id="subAdd" title="Нов подобект с отделна конфигурация">+<span class="lbl"> Подобект</span></button><button type="button" id="subFit" title="Покажи подобекта на картата">⌖</button><button type="button" id="subRen" title="Преименувай">✎</button><button type="button" id="subDel" title="Изтрий подобекта">×</button></div>
+      <div id="subbar"><select id="subSel" aria-label="Подобект"></select><div id="subTot" hidden></div><select id="subKind" title="Вид на подобекта"><option value="pv">PV (панели)</option><option value="bess">BESS</option><option value="empty">Празно</option><option value="roof" hidden>Покрив</option></select><button type="button" id="subAdd" title="Нов подобект с отделна конфигурация">+<span class="lbl"> Подобект</span></button><button type="button" id="subFit" title="Покажи подобекта на картата">⌖</button><select id="subCopy" title="Копирай настройките (конфигурация, оборудване, загуби, BESS) от друг подобект. Площите и чертежът не се променят." hidden></select><button type="button" id="subRen" title="Преименувай">✎</button><button type="button" id="subDel" title="Изтрий подобекта">×</button></div>
       <div id="calcbar" hidden><span id="calcMsg"></span><button type="button" id="calcGo">Изчисли</button><button type="button" id="calcTgl"></button></div>
       <button type="button" id="kpi" title="Към пълните резултати"><span id="kpiTxt">Начертай терен, за да видиш резултата</span><i>›</i></button>
       <div id="tabs">
@@ -4946,6 +4946,7 @@ function subUI(){
   if(isUi2()){var on=document.createElement("option");on.value="new";on.textContent="+ Нов подобект";sel.appendChild(on)}
   sel.value=S.subIdx||0;
   $("subRen").hidden=$("subDel").hidden=!has;
+  var cp=$("subCopy");if(cp){cp.innerHTML="";cp.hidden=!has;if(has){var o0=document.createElement("option");o0.value="";o0.textContent="Копирай настройки от…";cp.appendChild(o0);S.subs.forEach(function(sb,j){if(j===S.subIdx)return;var o=document.createElement("option");o.value=j;o.textContent=sb.name;cp.appendChild(o)})}}
   renderSubSum();subTotLine();try{dockTotUI();cmpAllRender();$("btnSldAll").hidden=!(S.subs&&S.subs.length>1);$("cmpAllBox").hidden=!(S.subs&&S.subs.length>1)}catch(_){}drawOtherSubs();if(typeof ssSelUI==="function")ssSelUI();
 }
 function subSwitch(i){
@@ -4963,6 +4964,15 @@ function subAdd(){
   S.subs.push({name:"Подобект "+(S.subs.length+1),state:st});
   subSwitch(S.subs.length-1);
   toast("Нов подобект. Начертай или избери площите му и задай конфигурацията.",4000);
+}
+var SUBCFG=["prm","sel","elec","loss","terr","bP","bE","bTarget","bBorder"];
+function subCopyFrom(j){
+  var src=S.subs&&S.subs[j];if(!src||j===S.subIdx||!src.state)return;
+  if(!confirm("Да копирам ли настройките от „"+src.name+"“ в текущия подобект? Площите и чертежът остават, а конфигурацията, оборудването, загубите и BESS параметрите се заменят."))return;
+  SUBCFG.forEach(function(k){if(src.state[k]!==undefined)S[k]=JSON.parse(JSON.stringify(src.state[k]));else if(SUBOPT.indexOf(k)>=0)delete S[k]});
+  S.subs[S.subIdx].state=subSnap();
+  var cf=calcForce;calcForce=true;writePrm();buildForms();renderLib();renderPoly();renderFacetUI();applyModeUI();save();schedule(true);calcForce=cf;calcStale=false;subUI();
+  toast("Настройките са копирани от „"+src.name+"“",3000);
 }
 function subStore(){
   try{var Mp=last&&!last.roof&&last.plan;if(Mp&&Mp.series&&Mp.kwp>0&&Mp.spec>0&&W.data){var ss=0,sr=Mp.series;for(var q=0;q<sr.length;q++)ss+=sr[q];if(ss>0){var k=Mp.spec*W.data.years/ss,pf=new Float32Array(sr.length);for(q=0;q<sr.length;q++)pf[q]=sr[q]*k;PVPROF={s:pf}}}}catch(_){}
@@ -6730,7 +6740,7 @@ var FULLT={mount:1,elec:1,yield:1,fin:1,energy:1,file:1};
   $("tSteps").appendChild($("tabs"));
   (function(){var k=document.createElement("button");k.type="button";k.id="tKpi";k.title="Резултат: покажи / скрий подробностите";k.setAttribute("aria-expanded","false");$("tRight").appendChild(k);k.onclick=function(){dockShow(!ui2Dock);if(ui2Dock)dockSeg(S.subs&&S.subs.length>1?"tot":"sub")}})();
   ["qSave","btnSet","btnTheme"].forEach(function(id){if($(id))$("tRight").appendChild($(id))});
-  var sc=$("subCfgBody");["subKind","subFit","subRen","subDel"].forEach(function(id){if($(id))sc.appendChild($(id))});
+  var sc=$("subCfgBody");["subKind","subFit","subCopy","subRen","subDel"].forEach(function(id){if($(id))sc.appendChild($(id))});
   $("dockCalc").appendChild($("calcbar"));
   var rc=document.querySelector('#side section[data-tab="res"][aria-live]');if(rc){rc.setAttribute("data-tab","dock");$("dockSub").appendChild(rc)}
   ["subCard","plotCard"].forEach(function(id){var e=$(id);if(e){e.setAttribute("data-tab","dock");$("dockTbl").appendChild(e)}});
@@ -6990,6 +7000,7 @@ $("subKind").onchange=function(){var v=this.value,cur=S.noPV?(S.bessOn?"bess":"e
   setKind(v)};
 $("subFit").onclick=subFit;setTimeout(infraUI,250);
 $("subSel").onchange=function(){if(this.value==="new"){this.value=S.subIdx||0;subAdd();return}subSwitch(+this.value)};$("subAdd").onclick=subAdd;$("subAll").onclick=subRecalcAll;
+$("subCopy").onchange=function(){var v=this.value;this.value="";if(v!=="")subCopyFrom(+v)};
 $("subRen").onclick=function(){var sb=S.subs&&S.subs[S.subIdx];if(!sb)return;var n=prompt("Име на подобекта",sb.name);if(n&&n.trim()){sb.name=n.trim().slice(0,60);save();subUI()}};
 $("subDel").onclick=function(){if(!S.subs||S.subs.length<2)return;var sb=S.subs[S.subIdx];if(!confirm("Да изтрия ли подобект „"+sb.name+"“?"))return;S.subs.splice(S.subIdx,1);SUB3={};RPTC={};S.subIdx=0;subLoad(S.subs[0].state);if(S.subs.length===1){S.subs[0].state=subSnap()}writePrm();buildForms();renderLib();renderPoly();renderFacetUI();save();schedule(true);subUI()};
 setTimeout(subUI,200);$("btnImp").onclick=impForm;$("btnRoadReset").onclick=function(){S.roads.manual={};S.roads.rot={};S.roads.del={};S.roads.ang=0;buildForm("fRoad",SPEC_ROAD);save();schedule(true);toast("Пътищата са върнати в автоматично положение.")};
