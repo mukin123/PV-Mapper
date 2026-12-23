@@ -855,8 +855,12 @@ table.cmp{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px;font
 #v3d{position:fixed;inset:0;z-index:5000;background:#04070d;display:flex;flex-direction:column}
 #v3top{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 12px;background:var(--panel-solid);border-bottom:1px solid var(--line)}
 #v3top b{font:700 15px var(--display);letter-spacing:.14em;text-transform:uppercase;color:var(--accent);text-shadow:0 0 10px rgba(39,230,255,.8)}
+#v3d.v3min #v3ctl{display:none}
 #v3canvas{flex:1;min-height:0;position:relative}
 #v3canvas canvas{display:block}
+#v3nav{position:absolute;right:10px;bottom:14px;display:flex;flex-direction:column;gap:6px;z-index:2}
+#v3nav button{width:40px;height:40px;padding:0;border-radius:8px;font:600 20px/1 var(--display,sans-serif);display:flex;align-items:center;justify-content:center;background:var(--panel-solid);color:var(--accent);border:1px solid var(--line);box-shadow:0 2px 8px rgba(0,0,0,.5);touch-action:manipulation}
+#v3nav #v3comp span{display:block;font-size:22px;transition:transform .1s}
 #v3ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px 14px;align-items:end;padding:10px 12px;background:var(--panel-solid);border-top:1px solid var(--line)}
 #v3ctl input[type=range]{accent-color:var(--accent);padding:0}
 #v3info{grid-column:1/-1;font-size:13px;font-variant-numeric:tabular-nums;color:var(--accent)}
@@ -1754,8 +1758,8 @@ html.ui2 #mapwrap:not(:has(#map.drawing)) #btnDraw{display:none!important}
 </div>
 
 <div id="v3d" hidden>
-  <div id="v3top"><b>3D преглед</b><button id="v3close" type="button">Затвори</button></div>
-  <div id="v3canvas"><div id="v3attr">Изображения: Esri, Maxar, Earthstar Geographics</div></div>
+  <div id="v3top"><b>3D преглед</b><span style="display:flex;gap:8px"><button id="v3menu" type="button">▾ Скрий менюто</button><button id="v3close" type="button">Затвори</button></span></div>
+  <div id="v3canvas"><div id="v3nav"><button id="v3comp" type="button" title="Север горе"><span>▲</span></button><button id="v3tilt" type="button" title="Отгоре / под наклон">2D</button><button id="v3zin" type="button" title="Приближи">+</button><button id="v3zout" type="button" title="Отдалечи">−</button></div><div id="v3attr">Изображения: Esri, Maxar, Earthstar Geographics</div></div>
   <div id="v3ctl">
     <label>Ден от годината<input id="v3day" type="range" min="1" max="365" step="1"></label>
     <label>Час (слънчево време)<input id="v3hr" type="range" min="4" max="20" step="0.05"></label>
@@ -1765,7 +1769,7 @@ html.ui2 #mapwrap:not(:has(#map.drawing)) #btnDraw{display:none!important}
     </div>
     <label class="check"><input id="v3auto" type="checkbox"> Въртене на камерата</label>
     <label class="check"><input id="v3sat" type="checkbox" checked> Сателитна основа</label>
-    <label class="check" id="v3allL" hidden><input id="v3all" type="checkbox" checked> Всички подобекти</label>
+    <label id="v3allL" hidden>Подобект<select id="v3sub"></select><input id="v3all" type="checkbox" checked hidden></label>
     <label id="v3exL">Релеф ×<select id="v3ex"><option value="1">1 (реален)</option><option value="1.5">1,5</option><option value="2">2</option><option value="2.5">2,5</option><option value="3">3</option></select></label>
     <div id="v3info"></div>
     <div id="v3note" class="note" style="grid-column:1/-1;margin:0"></div>
@@ -5644,7 +5648,7 @@ function subsReport(h,data){
 }
 
 /* ---------- 3D: всички подобекти ---------- */
-var SUB3={},I3=[],L3=null;
+var SUB3={},I3=[],L3=null,L3base=null;
 function getLast(){return last}
 function anchor3D(){if(getLast()&&!S.noPV)return S.subIdx||0;var r=-1;Object.keys(SUB3).forEach(function(k){if(r<0&&SUB3[k]&&SUB3[k].plan)r=+k});return r}
 function others3DPts(ctx,skip,only){var o=[];if((!S.subs||S.subs.length<2)&&skip!==-1)return o;
@@ -6290,6 +6294,7 @@ function open3D(){
     else if(k<0||!SUB3[k]){toast("3D: няма изчислен подобект. Натисни „Преизчисли всички“ в Резултат.",5000);return}
     else L3={plan:SUB3[k].plan,ctx:SUB3[k].ctx,idx:k}}
   if(!window.THREE||!THREE.OrbitControls){$("msg").className="note warn";$("msg").textContent="3D библиотеката не се зареди. Нужен е интернет.";return}
+  L3base=L3;
   $("v3d").hidden=false;
   setTimeout(build3D,30);
 }
@@ -6309,8 +6314,11 @@ function build3D(){
   var D=roof?last.facets[0]:M;
   var pts=roof?[].concat.apply([],last.facets.map(function(f){return f.pts})):ctx.pts;
   var skip3=L3?L3.idx:(S.subIdx||0),multi=S.subs&&S.subs.length>1,ALL=!multi||!$("v3all")||$("v3all").checked;
-  var hideA=multi&&!ALL&&!!L3,only3=ALL?null:(hideA?[S.subIdx||0]:[]);
+  var hideA=multi&&!ALL&&!!L3,only3=ALL?null:(hideA?[L3&&L3.sel?L3.idx:(S.subIdx||0)]:[]);
   if($("v3allL"))$("v3allL").hidden=!multi;
+  if(multi){var sl=$("v3sub");sl.innerHTML="";var o0=document.createElement("option");o0.value="all";o0.textContent="Всички подобекти";sl.appendChild(o0);
+    S.subs.forEach(function(sb,i){var o=document.createElement("option");o.value=i;o.textContent=sb.name;if(i!==(S.subIdx||0)&&!(SUB3[i]&&SUB3[i].plan))o.disabled=true;sl.appendChild(o)});
+    sl.value=L3&&L3.sel?String(L3.idx):(ALL?"all":String(S.subIdx||0))}
   if(!roof){var op=others3DPts(ctx,skip3,only3);pts=hideA&&op.length?op:pts.concat(op)}
   var box=$("v3canvas"),w=box.clientWidth,h=box.clientHeight;
   var mnx=1e9,mxx=-1e9,mny=1e9,mxy=-1e9;
@@ -6335,6 +6343,8 @@ function build3D(){
   camera.position.set(R*0.9,R*0.85,R*1.6);
   var controls=new THREE.OrbitControls(camera,renderer.domElement);
   controls.maxPolarAngle=PI/2-0.03;controls.enableDamping=true;controls.autoRotateSpeed=1.2;
+  /* като Google Maps: влачене = местене, десен бутон/Ctrl/два пръста = завъртане и наклон, колелце/щипка = zoom */
+  controls.screenSpacePanning=false;controls.mouseButtons={LEFT:THREE.MOUSE.PAN,MIDDLE:THREE.MOUSE.ROTATE,RIGHT:THREE.MOUSE.ROTATE};controls.touches={ONE:THREE.TOUCH.PAN,TWO:THREE.TOUCH.DOLLY_ROTATE};
   var ground=new THREE.Mesh(new THREE.PlaneGeometry(R*60,R*60),new THREE.MeshStandardMaterial({color:0x5f6f4c,roughness:1}));
   ground.rotation.x=-PI/2;ground.receiveShadow=true;scene.add(ground);var nA0=scene.children.length;
   var site=null;
@@ -6584,6 +6594,7 @@ function build3D(){
   scene.add(sun);scene.add(sun.target);
   var ball=new THREE.Mesh(new THREE.SphereGeometry(R*0.05,16,12),new THREE.MeshBasicMaterial({color:0xffe27a}));scene.add(ball);
   var dayC=new THREE.Color(0x9cc6ee),nightC=new THREE.Color(0x0a1020),tmpC=new THREE.Color();
+  controls.addEventListener("change",function(){if(window.v3navSync)v3navSync()});
   V3={renderer:renderer,scene:scene,camera:camera,controls:controls,day:80,hr:15,play:false,raf:0,site:site,sat:null,note:note};
   function sunVec(day,hr){
     var dec=d2r(23.44*Math.sin(2*PI*(284+day)/365)),H=d2r((hr-12)*15),ph=d2r(ctx.lat0);
@@ -6667,6 +6678,22 @@ $("v3hr").addEventListener("input",function(){if(V3){V3.hr=+$("v3hr").value;V3.a
 $("v3play").onclick=function(){if(V3)setPlay(!V3.play)};
 $("v3ex").addEventListener("change",function(){S.terr.exag=+this.value;save();if(V3)build3D()});
 $("v3all").addEventListener("change",function(){if(V3)build3D()});
+$("v3sub").addEventListener("change",function(){
+  var v=this.value;
+  if(v==="all"||(+v===(S.subIdx||0))){L3=L3base;$("v3all").checked=v==="all"}
+  else{var c=SUB3[+v];if(!c||!c.plan)return;L3={plan:c.plan,ctx:c.ctx,idx:+v,sel:1};$("v3all").checked=false}
+  if(V3)build3D();
+});
+(function(){
+  function sph(){var c=V3.controls,v=V3.camera.position.clone().sub(c.target);return{r:v.length(),th:Math.acos(Math.max(-1,Math.min(1,v.y/v.length()))),az:Math.atan2(v.x,v.z)}}
+  function put(r,th,az){var c=V3.controls,t=c.target;V3.camera.position.set(t.x+r*Math.sin(th)*Math.sin(az),t.y+r*Math.cos(th),t.z+r*Math.sin(th)*Math.cos(az));c.update()}
+  function zoom(f){if(!V3)return;var c=V3.controls,s=sph(),r=Math.max(c.minDistance||1,Math.min(c.maxDistance||1e9,s.r*f));put(r,s.th,s.az)}
+  $("v3zin").onclick=function(){zoom(0.75)};$("v3zout").onclick=function(){zoom(1.33)};
+  $("v3comp").onclick=function(){if(!V3)return;var s=sph();put(s.r,s.th,0)};
+  $("v3tilt").onclick=function(){if(!V3)return;var s=sph(),flat=s.th<0.2;put(s.r,flat?0.95:0.01,s.az);this.textContent=flat?"2D":"3D"};
+  window.v3navSync=function(){if(!V3)return;var s=sph();$("v3comp").firstChild.style.transform="rotate("+(s.az*180/PI)+"deg)";$("v3tilt").textContent=s.th<0.2?"3D":"2D"};
+})();
+$("v3menu").onclick=function(){var d=$("v3d");d.classList.toggle("v3min");this.textContent=d.classList.contains("v3min")?"▴ Покажи менюто":"▾ Скрий менюто";window.dispatchEvent(new Event("resize"))};
 $("v3sat").addEventListener("change",function(){
   if(!V3||!V3.sat)return;
   var on=$("v3sat").checked;V3.sat.visible=on;if(V3.site)V3.site.visible=!on;
