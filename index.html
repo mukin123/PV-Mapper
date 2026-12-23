@@ -14,7 +14,7 @@
 <title>PV Планер</title>
 <script>/* Ключ за запис на сървъра: добавя X-PV-Key към записите и триенията в /api/lib, /api/proj и /api/prefs, при 401 пита за ключа и опитва отново */
 (function(){var KK="pvplaner.key",F=window.fetch.bind(window);
-  function isW(u,o){var m=((o&&o.method)||"GET").toUpperCase();return m!=="GET"&&m!=="HEAD"&&/pv-planer\.netlify\.app\/api\/(lib|proj|prefs)/.test(String(u&&u.url||u))}
+  function isW(u,o){var m=((o&&o.method)||"GET").toUpperCase();return m!=="GET"&&m!=="HEAD"&&/pv-planer\.netlify\.app\/api\/(lib|proj|prefs|ai)/.test(String(u&&u.url||u))}
   function withKey(o,k){var h=new Headers((o&&o.headers)||{});h.set("X-PV-Key",k);return Object.assign({},o,{headers:h})}
   window.fetch=function(u,o){
     if(!isW(u,o))return F(u,o);
@@ -1016,6 +1016,7 @@ html.light #tabbar{box-shadow:0 4px 12px rgba(0,0,0,.08)}
 .chk .cr{display:grid;grid-template-columns:18px 1fr auto;gap:2px 8px;padding:5px 0;border-bottom:1px solid var(--line)}
 .chk .cr .ci{font-weight:700}.chk .cr .cv{font-weight:600;white-space:nowrap}.chk .cr .cm{grid-column:2/4;color:var(--muted);font-size:11.5px}
 .chk .cr .cf{grid-column:2/4;font-size:12px}
+.ai .ah{font-weight:600;margin:8px 0 4px}.ai ul{margin:0;padding-left:18px}.ai li{margin:3px 0}.ai .ae{color:var(--bad,#ff6b6b)}
 .chk .cr.ok .ci{color:var(--good)}.chk .cr.warn .ci{color:var(--warn)}.chk .cr.bad .ci{color:var(--bad,#ff6b6b)}.chk .cr.bad .cv{color:var(--bad,#ff6b6b)}
 h3.mini{font-size:12px;margin:12px 0 4px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
 #finv{position:fixed;inset:0;z-index:5000;background:#f4f6fa;color:#111;overflow:auto;font:14px/1.45 system-ui,sans-serif}
@@ -1579,6 +1580,12 @@ html.ui2 #mapwrap:not(:has(#map.drawing)) #btnDraw{display:none!important}
     <section class="card" data-tab="yield" id="chkCard">
       <h2>Проверка за разумност</h2>
       <div id="chkOut"><p class="note">Начертай площ.</p></div>
+    </section>
+    <section class="card" data-tab="yield" id="aiCard">
+      <h2>AI анализ на проекта</h2>
+      <p class="note">Изпраща обобщение на резултатите (без координати и имена) към AI, който търси грешки и предлага оптимизации. Нужен е ключът за запис.</p>
+      <button type="button" id="aiRun" class="primary" style="width:100%">Анализирай с AI</button>
+      <div id="aiOut"></div>
     </section>
     <section class="card" data-tab="yield">
       <h2>Дърво на загубите</h2>
@@ -4531,6 +4538,7 @@ function sanityList(o){
 }
 function renderSanity(o){
   var box=$("chkOut");if(!box)return[];
+  aiSum=o||null;
   var L=o?sanityList(o):[];
   if(!L.length){box.innerHTML='<p class="note">'+(o?"Няма достатъчно данни (добивът още не е изчислен).":"Начертай площ.")+'</p>';return L}
   var n={ok:0,warn:0,bad:0};L.forEach(function(x){n[x.s]++});
@@ -4538,6 +4546,33 @@ function renderSanity(o){
   L.forEach(function(x){h+='<div class="cr '+x.s+'" data-chk="'+x.s+'"><span class="ci">'+ic[x.s]+'</span><span>'+esc(x.t)+'</span><span class="cv">'+esc(x.v)+'</span><span class="cm">'+esc(x.m)+'</span>'+(x.f?'<span class="cf">→ '+esc(x.f)+'</span>':'')+'</div>'});
   box.innerHTML=h+'</div>';return L;
 }
+var aiSum=null;
+function aiSummary(){
+  if(!aiSum)return null;var o=aiSum,T=o.tree||{},rd=function(v,n){return v==null||isNaN(v)?null:+(+v).toFixed(n==null?2:n)};
+  return{mode:o.mode,kwp:rd(o.kwp,0),acKW:rd(o.acKW,0),dcac:o.acKW>0?rd(o.kwp/o.acKW):null,spec_kWh_kWp:rd(o.spec,0),pr:rd(o.pr,3),gcr:rd(o.gcr),tilt:rd(o.tiltDeg,0),lat:rd(o.lat,1),areaHa:rd(o.areaHa),
+    tree:{ghi:rd(T.ghi,0),poa:rd(T.poa,0),shading:rd(T.sh,3),iam:rd(T.iam,3),temp:rd(T.temp,3),clip:rd(T.clip,3),terrain:rd(T.terr,3),bifacial:rd(T.bif,3)},
+    losses:(o.steps||[]).map(function(x){return{n:x.l,v:rd(x.v,3)}}),
+    exportLimit:o.ex?{rel:rd(o.ex.rel,3),hours:rd(o.ex.hrs,0)}:null,
+    checks:sanityList(o).map(function(x){return{status:x.s,name:x.t,value:x.v}})};
+}
+function renderAI(t){
+  var box=$("aiOut");if(!box)return;var h='<div class="ai">',open=false;
+  String(t).split(/\r?\n/).forEach(function(l){l=l.trim();if(!l)return;
+    if(/^-\s/.test(l)){if(!open){h+="<ul>";open=true}h+="<li>"+esc(l.replace(/^-\s+/,""))+"</li>"}
+    else{if(open){h+="</ul>";open=false}h+='<div class="ah">'+esc(l)+"</div>"}});
+  box.innerHTML=h+(open?"</ul>":"")+"</div>";
+}
+(function(){var b=$("aiRun");if(!b)return;
+  b.addEventListener("click",function(){
+    var sm=aiSummary(),box=$("aiOut");
+    if(!sm){box.innerHTML='<p class="note">Начертай площ и изчакай добива.</p>';return}
+    b.disabled=true;box.innerHTML='<p class="note">Анализирам…</p>';
+    fetch("https://pv-planer.netlify.app/api/ai",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({summary:sm})})
+      .then(function(r){return r.json().catch(function(){return{}}).then(function(d){if(!r.ok||!d.text)throw new Error(d.error||"Грешка "+r.status);return d.text})})
+      .then(renderAI).catch(function(e){box.innerHTML='<p class="note ae">'+esc(e.message||"Грешка")+"</p>"})
+      .then(function(){b.disabled=false});
+  });
+})();
 function sanityPlan(p){
   var c=last&&last.ctx,e=p.lc?p.lc.e:null,t=p.tree||{};
   return{mode:p.mode,kwp:p.kwp,acKW:e?e.acKW:0,spec:p.spec,pr:t.pr,tree:t,steps:t.steps,ex:p.lc?p.lc.ex:null,
