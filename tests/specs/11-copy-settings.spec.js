@@ -14,6 +14,8 @@ test('copy settings from another sub-site', async ({ page }) => {
     const B = JSON.parse(JSON.stringify(A)); B.prm.gcr = 0.123; B.plots = [[[42.6, 25.1], [42.6, 25.101], [42.601, 25.101]]]; B.plotInfo = [null];
     s.subs = [{ name: 'A', state: A }, { name: 'B', state: B }]; s.subIdx = 0;
     localStorage.setItem('pvplaner.v2', JSON.stringify(s));
+    // the old page may still save its own state before it unloads; keep the seeded state
+    { const o = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { return k === 'pvplaner.v2' ? undefined : o.call(this, k, v); }; }
   });
   await page.reload();
   await waitForLayout(page);

@@ -50,6 +50,8 @@ test('with two PV subobjects the limit is one for the whole project', async ({ p
     const st = {}; SUBK.forEach(k => { if (s[k] !== undefined) st[k] = JSON.parse(JSON.stringify(s[k])); });
     s.subs = [{ name: 'A', state: st }, { name: 'B', state: JSON.parse(JSON.stringify(st)) }]; s.subIdx = 0;
     localStorage.setItem('pvplaner.v2', JSON.stringify(s));
+    // the old page may still save its own state before it unloads; keep the seeded state
+    { const o = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { return k === 'pvplaner.v2' ? undefined : o.call(this, k, v); }; }
   }, { SUBK });
   await page.reload(); await waitForLayout(page); await expect(page.locator('#sSpec')).toHaveText(/\d/);
   }

@@ -40,6 +40,8 @@ async function addBessSub(page, mode) {
       { name: 'BESS', state: bst, res: { t: Date.now(), infra: true, kwp: 0, annual: 0, spec: null, acKW: 0, nInv: 0, count: 0, area: 20000, mode: 'BESS', bessMW: BESS.mw, bessMWh: BESS.mwh, nCont: 8, nPcs: 4 } }];
     s.subIdx = 0;
     localStorage.setItem('pvplaner.v2', JSON.stringify(s));
+    // the old page may still save its own state before it unloads; keep the seeded state
+    { const o = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { return k === 'pvplaner.v2' ? undefined : o.call(this, k, v); }; }
   }, { SUBK, BESS, mode });
   await page.reload();
   await waitForLayout(page);
@@ -57,7 +59,7 @@ test.afterEach(async ({ page }) => { expect(page.errors).toEqual([]); });
 for (const mode of ['shift', 'arb']) {
   test(`placed BESS (${mode}) is added to CAPEX and revenue, PV part unchanged`, async ({ page }) => {
     // reference: same project as utility, without BESS
-    await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('pvplaner.v2')); s.sys = 'utility'; localStorage.setItem('pvplaner.v2', JSON.stringify(s)); });
+    await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('pvplaner.v2')); s.sys = 'utility'; localStorage.setItem('pvplaner.v2', JSON.stringify(s)); const o = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { return k === 'pvplaner.v2' ? undefined : o.call(this, k, v); }; });
     await page.reload(); await waitForLayout(page); await expect(page.locator('#sSpec')).toHaveText(/\d/);
     const base = await finTiles(page);
     const yld0 = await tileNum(page, 'sYield');
