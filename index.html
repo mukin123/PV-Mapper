@@ -1001,6 +1001,7 @@ html.light #tabbar{box-shadow:0 4px 12px rgba(0,0,0,.08)}
 #lossv .rbar{position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;padding:10px 20px;background:#162033;color:#fff;z-index:2}
 #lossBody{max-width:900px;margin:0 auto;padding:18px}
 #plotsExtra h3:has(+#shapeList:empty){display:none}
+body.nopv .pvOnly{display:none!important}
 #lossv.side{inset:0 auto 0 0;width:min(580px,100vw);box-shadow:6px 0 30px rgba(0,0,0,.45)}
 #lossv.side #lossBody{padding:12px 14px}#lossv.side .rbar{padding:10px 14px}
 #iaTblW{max-height:calc(100vh - 300px);overflow:auto}
@@ -1379,7 +1380,7 @@ html.ui2 #mapwrap:not(:has(#map.drawing)) #btnDraw{display:none!important}
       </ol>
     </section>
 
-    <section class="card" data-tab="file" id="cmpCard">
+    <section class="card pvOnly" data-tab="file" id="cmpCard">
       <h2 id="cmpTitle">Юг, изток–запад или тракер?</h2>
       <table class="cmp" id="cmp"><thead><tr><th>Монтаж</th><th>Панели</th><th>MWp</th><th>kWh/kWp</th><th>MWh/год</th></tr></thead><tbody><tr><td colspan="5" style="text-align:left;color:var(--muted)">Начертай полигон.</td></tr></tbody></table>
       <p class="note" id="cmpNote">Всеки монтаж е разположен със същия панел, отстъп и междини. Най-доброто е в зелено.</p>
@@ -1433,7 +1434,7 @@ html.ui2 #mapwrap:not(:has(#map.drawing)) #btnDraw{display:none!important}
       <p class="note">Начертай всеки скат поотделно. Посока = накъде гледа ската: 0 север, 90 изток, 180 юг, 270 запад. Посоката се определя автоматично по стрехата: най-дългият ръб, който не е общ с друг скат (затова чертай скатовете долепени, с прилепване). Синята линия е стрехата, стрелката сочи надолу по ската. Високата част е червена: линия „било“ при трапец или правоъгълник, точка „връх“ при триъгълен скат на четирискатен покрив. Ако е грешно, натисни „Посочи стрехата“ и кликни върху ниския ръб, или „↻180°“. Панелите лягат по наклона и посоката на всеки скат и се редят успоредно на стрехата. Височината на стрехата е само за 3D.</p>
     </section>
 
-    <section class="card" data-tab="terrain" data-m="fixed ew track">
+    <section class="card pvOnly" data-tab="terrain" data-m="fixed ew track">
       <h2>Релеф и наклон</h2>
       <div class="grid2" id="fTerr"></div>
       <p class="note" id="terrInfo"></p>
@@ -1447,7 +1448,7 @@ html.ui2 #mapwrap:not(:has(#map.drawing)) #btnDraw{display:none!important}
       <p class="note">Пътищата: ⇆ влачи за местене, ⟳ влачи за завъртане, клик върху ⇆ за ±5°, „направо“ и изтриване. Входът по подразбиране е до ПС. Входовете се влачат, клик върху вход го изтрива. Всеки ТП и ПС се свързват с път до входа; свързващите пътища вървят покрай оградата.</p>
     </section>
 
-    <section class="card" data-tab="terrain">
+    <section class="card pvOnly" data-tab="terrain">
       <h2>Хоризонт и засенчване от околността</h2>
       <div id="hzOut"><p class="note">Начертай площ, за да се покаже хоризонтът.</p></div>
       <p class="note">Профилът на хоризонта е от PVGIS: изчислен от модела на релефа, с околните хълмове и планини, без сгради и дървета. Сивото е закритото небе. Оранжевото е пътят на слънцето на 21 юни, синьото на 21 декември. Където пътят на слънцето е в сивото, слънцето е зад хоризонта. Добивът по PVGIS вече отчита това.</p>
@@ -1490,7 +1491,7 @@ html.ui2 #mapwrap:not(:has(#map.drawing)) #btnDraw{display:none!important}
       <div hidden><select id="panelSel"></select><div id="libList"></div><input id="fName"><input id="fWp"><input id="fL"><input id="fW"><button id="fSave" type="button"></button><button id="fNew" type="button"></button><button id="fReset" type="button"></button></div>
     </section>
 
-    <section class="card" data-tab="terrain">
+    <section class="card pvOnly" data-tab="terrain">
       <h2>Маси и разположение</h2>
       <div class="selbox only" data-m="fixed ew track"><b id="tblName"></b><p class="note" id="tblInfo"></p></div>
       <button type="button" class="openLib primary only" data-m="fixed ew track" data-k="tbl" style="width:100%;margin:6px 0 10px">Избери маса от библиотеката</button>
@@ -1690,7 +1691,7 @@ html.ui2 #mapwrap:not(:has(#map.drawing)) #btnDraw{display:none!important}
       <p class="note">Всички стойности са примерни и редактируеми, не са оферта. Заложи реалните цени от оферти. Анализът е без данъци и без финансиране. Приходът през годините расте с „Ръст на цената“ и спада с деградацията.</p>
     </section>
 
-    <section class="card" data-tab="file" id="anaCard">
+    <section class="card pvOnly" data-tab="file" id="anaCard">
       <h2>Анализ</h2>
       <div id="anaBody"></div>
       <div id="cmpAllBox" style="margin-top:10px"><button type="button" id="btnCmpAll" style="width:100%">Юг, изток–запад или тракер – за целия обект</button><div id="cmpAllOut" style="margin-top:8px"></div></div>
@@ -1712,7 +1713,7 @@ html.ui2 #mapwrap:not(:has(#map.drawing)) #btnDraw{display:none!important}
       <input id="pFileIn" type="file" accept=".json,application/json" hidden>
       <p class="note" id="offInfo"></p>
     </section>
-    <section class="card" data-tab="file" id="pvsCard">
+    <section class="card pvOnly" data-tab="file" id="pvsCard">
       <h2>Експорт към PVsyst</h2>
       <div class="explist">
         <button id="btnPvsDae" type="button"><b>3D .dae</b><span>Сцена за PVsyst: панели, ТП, релеф (по избор)</span></button>
@@ -5542,6 +5543,28 @@ var tplCur=0;
 function bessUI(){
   var box=$("bessBox");if(!box||!S.bessOn)return;setTimeout(function(){try{bOpsRender()}catch(_){}},0);
   var T=btpls(),reg=bregion(),R=bregAll()[reg]||(bregAll()[reg]={});tplCur=Math.min(tplCur,T.length-1);var t=T[tplCur];
+  var sm='<section class="card"><h2>Типови лейаути</h2>'+T.map(function(x){var B=tplBlock(x);return'<div class="selbox"><b><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:'+x.color+';margin-right:6px"></span>'+esc(x.name)+'</b><p class="note">'+nf(B.n)+' × '+nf(x.bat.mwh,2)+' MWh = '+nf(B.mwh,1)+' MWh · '+nf(B.nP)+' PCS = '+nf(B.mw,2)+' MW · блок '+nf(B.W,0)+' × '+nf(B.H,0)+' m'+(tplWarn(x).length?' · <span style="color:#f87171">⚠ под изискванията</span>':'')+'</p></div>'}).join('')+
+    '<button type="button" id="tplWin" class="primary" style="width:100%;margin-top:4px">⚙ Типови лейаути и отстояния…</button><p class="note">Батерия и PCS, подредба на контейнерите, отстояния, пътеки и регионални изисквания се настройват в отделен прозорец.</p></section>';
+  var h=sm+'<section class="card"><h2>Зони и подреждане</h2><div class="grid2"><label>Мощност на системата (MW)<input type="number" min="0" step="1" id="bP" value="'+(+S.bP||0)+'"></label><label>Енергия (MWh)<input type="number" min="0" step="1" id="bE" value="'+(+S.bE||+S.bTarget||0)+'"></label><label>Часове (h)<input type="number" min="0" step="0.5" id="bH" value="'+(+S.bP>0&&+S.bE>0?Math.round(S.bE/S.bP*100)/100:0)+'"></label><label>До границата (m)<input type="number" min="0" step="0.5" id="bBorder" value="'+(S.bBorder!=null?S.bBorder:(R.toBorder!=null?R.toBorder:5))+'"></label><label>До ПС (m)<input type="number" min="0" step="0.5" id="bToSS" value="'+(S.bToSS!=null?S.bToSS:(R.toSS!=null?R.toSS:10))+'"></label></div>';
+  if(!S.plots.length)h+='<p class="note">Начертай или импортирай площ (масив) в 1 Обект. Всеки масив е зона с отделен типов лейаут.</p>';
+  else h+='<table class="tbl" style="width:100%;margin-top:6px"><tr><th>Зона</th><th>ха</th><th>Типов лейаут</th></tr>'+S.plots.map(function(p,i){var inf=S.plotInfo[i]||{};return'<tr><td>'+esc(inf.id||("Зона "+(i+1)))+'</td><td>'+nf(areaLL(p)/1e4,2)+'</td><td><select class="zSel" data-i="'+i+'">'+T.map(function(x){return'<option value="'+x.id+'"'+(inf.bt===x.id?" selected":"")+'>'+esc(x.name)+'</option>'}).join("")+'</select></td></tr>'}).join("")+'</table>';
+  h+='<p class="note">Задай две от трите: мощност, енергия, часове. Те определят точно колко PCS и контейнери се слагат – не повече. 0 = колкото се събира. Контейнерите може да се ползват за повече часове от номиналните. Нарежда блоковете от входа навътре. Влачи „Вход“ на картата. За смесени конфигурации (напр. фази) начертай отделни масиви и им дай различни лейаути.</p><div id="bessOut" class="note"></div>'+(+S.bP>0&&+S.bE>0?'<button type="button" id="bFit" style="width:100%;margin-top:6px">Нагласи броя контейнери в лейаутите по часовете</button>':'')+'<div id="bessTbl" style="margin-top:8px"></div></section>';
+  box.innerHTML=h;
+  function redo(){save();bessUI();calcInfra(true)}
+  $("tplWin").onclick=bessTplWin;
+  Array.prototype.forEach.call(box.querySelectorAll(".zSel"),function(e){e.onchange=function(){var i=+e.dataset.i;S.plotInfo[i]=S.plotInfo[i]||{id:"Зона "+(i+1)};S.plotInfo[i].bt=e.value;redo()}});
+  if($("bFit"))$("bFit").onclick=function(){T.forEach(function(t2){var rec=S.bE/S.bP*(t2.pcs.kw/1000)/t2.bat.mwh,nb=Math.max(1,Math.round(rec*t2.nPcs));t2.cols=Math.max(1,Math.ceil(nb/Math.max(1,t2.rows)));if(t2.grp>t2.cols)t2.grp=t2.cols});tplSaveGlobal();toast("Лейаутите са нагласени за "+nf(S.bE/S.bP,2)+" h",3500);redo()};
+  $("bP").onchange=function(){S.bP=Math.max(0,parseFloat(this.value)||0);var hh=parseFloat($("bH").value)||0;if(S.bP>0&&hh>0&&!(+S.bE>0))S.bE=S.bP*hh;redo()};
+  $("bE").onchange=function(){S.bE=Math.max(0,parseFloat(this.value)||0);delete S.bTarget;redo()};
+  $("bH").onchange=function(){var hh=Math.max(0,parseFloat(this.value)||0);if(+S.bP>0)S.bE=S.bP*hh;delete S.bTarget;redo()};
+  $("bBorder").onchange=function(){S.bBorder=Math.max(0,parseFloat(this.value)||0);redo()};
+  $("bToSS").onchange=function(){S.bToSS=Math.max(0,parseFloat(this.value)||0);redo()};
+  bessTplRender();
+}
+function bessTplWin(){var o=$("lossv");o.hidden=false;o.classList.remove("side");o.querySelector(".rbar b").textContent="BESS – типови лейаути и отстояния";$("lossBody").innerHTML='<div id="bessTplBox"></div>';bessTplRender()}
+function bessTplRender(){
+  var box=$("bessTplBox");if(!box||!S.bessOn)return;
+  var T=btpls(),reg=bregion(),R=bregAll()[reg]||(bregAll()[reg]={});tplCur=Math.min(tplCur,T.length-1);var t=T[tplCur];
   var h='<section class="card"><h2>Регионални изисквания</h2><label>Държава / наредба<select id="bReg">'+Object.keys(BREG_N).map(function(k){return'<option value="'+k+'"'+(k===reg?" selected":"")+'>'+BREG_N[k]+'</option>'}).join("")+'</select></label>'+
     '<div class="grid2">'+BREG_F.map(function(f){return'<label>'+f[1]+' (m)<input type="number" step="0.1" min="0" data-rg="'+f[0]+'" value="'+(R[f[0]]!=null?R[f[0]]:"")+'" placeholder="не е зададено"></label>'}).join("")+'</div>'+
     '<p class="note">Попълни по наредбата. Важи за всички проекти на това устройство. Използва се по-голямото от наредбата и изискването на производителя.</p></section>';
@@ -5567,10 +5590,6 @@ function bessUI(){
     '<button type="button" id="tReq" style="width:100%;margin-top:6px">Задай минималните отстъпи</button>'+tplSVG(t);
   var w=tplWarn(t);if(w.length)h+='<div class="note" style="color:#f87171">'+w.map(function(x){return"⚠ "+esc(x)}).join("<br>")+'</div>';
   h+='</section>';
-  h+='<section class="card"><h2>Зони и подреждане</h2><div class="grid2"><label>Мощност на системата (MW)<input type="number" min="0" step="1" id="bP" value="'+(+S.bP||0)+'"></label><label>Енергия (MWh)<input type="number" min="0" step="1" id="bE" value="'+(+S.bE||+S.bTarget||0)+'"></label><label>Часове (h)<input type="number" min="0" step="0.5" id="bH" value="'+(+S.bP>0&&+S.bE>0?Math.round(S.bE/S.bP*100)/100:0)+'"></label><label>До границата (m)<input type="number" min="0" step="0.5" id="bBorder" value="'+(S.bBorder!=null?S.bBorder:(R.toBorder!=null?R.toBorder:5))+'"></label><label>До ПС (m)<input type="number" min="0" step="0.5" id="bToSS" value="'+(S.bToSS!=null?S.bToSS:(R.toSS!=null?R.toSS:10))+'"></label></div>';
-  if(!S.plots.length)h+='<p class="note">Начертай или импортирай площ (масив) в 1 Обект. Всеки масив е зона с отделен типов лейаут.</p>';
-  else h+='<table class="tbl" style="width:100%;margin-top:6px"><tr><th>Зона</th><th>ха</th><th>Типов лейаут</th></tr>'+S.plots.map(function(p,i){var inf=S.plotInfo[i]||{};return'<tr><td>'+esc(inf.id||("Зона "+(i+1)))+'</td><td>'+nf(areaLL(p)/1e4,2)+'</td><td><select class="zSel" data-i="'+i+'">'+T.map(function(x){return'<option value="'+x.id+'"'+(inf.bt===x.id?" selected":"")+'>'+esc(x.name)+'</option>'}).join("")+'</select></td></tr>'}).join("")+'</table>';
-  h+='<p class="note">Задай две от трите: мощност, енергия, часове. Те определят точно колко PCS и контейнери се слагат – не повече. 0 = колкото се събира. Контейнерите може да се ползват за повече часове от номиналните. Нарежда блоковете от входа навътре. Влачи „Вход“ на картата. За смесени конфигурации (напр. фази) начертай отделни масиви и им дай различни лейаути.</p><div id="bessOut" class="note"></div>'+(+S.bP>0&&+S.bE>0?'<button type="button" id="bFit" style="width:100%;margin-top:6px">Нагласи броя контейнери в лейаутите по часовете</button>':'')+'<div id="bessTbl" style="margin-top:8px"></div></section>';
   box.innerHTML=h;
   function redo(){save();bessUI();calcInfra(true)}
   $("bReg").onchange=function(){S.bregion=this.value;redo()};
@@ -5584,13 +5603,6 @@ function bessUI(){
   Array.prototype.forEach.call(box.querySelectorAll("[data-t]"),function(e){e.onchange=function(){var k=e.dataset.t;t[k]=["pcsPos","cOr","pOr","color"].indexOf(k)>=0?e.value:Math.max(k==="ang"?-360:0,parseFloat(e.value)||0);tplSaveGlobal();redo()}});
   Array.prototype.forEach.call(box.querySelectorAll("[data-c]"),function(e){e.onchange=function(){t[e.dataset.c]=e.checked;tplSaveGlobal();redo()}});
   $("tPre").onclick=function(){var p2=tplNew("pairs");p2.id=t.id;p2.color=t.color;T[tplCur]=p2;tplSaveGlobal();redo()};
-  Array.prototype.forEach.call(box.querySelectorAll(".zSel"),function(e){e.onchange=function(){var i=+e.dataset.i;S.plotInfo[i]=S.plotInfo[i]||{id:"Зона "+(i+1)};S.plotInfo[i].bt=e.value;redo()}});
-  if($("bFit"))$("bFit").onclick=function(){T.forEach(function(t2){var rec=S.bE/S.bP*(t2.pcs.kw/1000)/t2.bat.mwh,nb=Math.max(1,Math.round(rec*t2.nPcs));t2.cols=Math.max(1,Math.ceil(nb/Math.max(1,t2.rows)));if(t2.grp>t2.cols)t2.grp=t2.cols});tplSaveGlobal();toast("Лейаутите са нагласени за "+nf(S.bE/S.bP,2)+" h",3500);redo()};
-  $("bP").onchange=function(){S.bP=Math.max(0,parseFloat(this.value)||0);var hh=parseFloat($("bH").value)||0;if(S.bP>0&&hh>0&&!(+S.bE>0))S.bE=S.bP*hh;redo()};
-  $("bE").onchange=function(){S.bE=Math.max(0,parseFloat(this.value)||0);delete S.bTarget;redo()};
-  $("bH").onchange=function(){var hh=Math.max(0,parseFloat(this.value)||0);if(+S.bP>0)S.bE=S.bP*hh;delete S.bTarget;redo()};
-  $("bBorder").onchange=function(){S.bBorder=Math.max(0,parseFloat(this.value)||0);redo()};
-  $("bToSS").onchange=function(){S.bToSS=Math.max(0,parseFloat(this.value)||0);redo()};
 }
 function bessLib(type,it){
   var T=btpls(),t=T[Math.min(tplCur,T.length-1)];
@@ -5663,20 +5675,21 @@ function calcInfra(final){
 }
 function ssRotPts(w,l,r){var a=(+r||0)*Math.PI/180,cs=Math.cos(a),sn=Math.sin(a);return[[-1,-1],[1,-1],[1,1],[-1,1]].map(function(d){var du=d[0]*w/2,dv=d[1]*l/2;return[du*cs+dv*sn,-du*sn+dv*cs]})}
 function ssBB(w,l,r){var a=(+r||0)*Math.PI/180,cs=Math.abs(Math.cos(a)),sn=Math.abs(Math.sin(a));return[w/2*cs+l/2*sn,w/2*sn+l/2*cs]}
-function ssRotSet(deg){deg=Math.round(deg)%360;if(deg<0)deg+=360;if(deg%180===0)deg=0;S.ss.rot=deg;save();try{buildForm("fSS",SPEC_SS)}catch(_){}try{infraForm()}catch(_){}if(S.noPV)calcInfra(true);else schedule(true)}
+function ssRotSet(deg){deg=Math.round(deg)%360;if(deg<0)deg+=360;if(deg%180===0)deg=0;S.ss.rot=deg;save();try{ssDefs(),buildForm("fSS",SPEC_SS)}catch(_){}try{infraForm()}catch(_){}if(S.noPV)calcInfra(true);else schedule(true)}
 function ssOff(){var v=parseFloat(S.ss&&S.ss.off);return isFinite(v)&&v>=0?v:35}
 function ssHit(x0,y0,x1,y1,pu,pv,hw,hl,rot){var a=(+rot||0)*Math.PI/180,cs=Math.cos(a),sn=Math.sin(a),ac=Math.abs(cs),as=Math.abs(sn),hx=(x1-x0)/2,hy=(y1-y0)/2,dx=(x0+x1)/2-pu,dy=(y0+y1)/2-pv;
   return Math.abs(dx)<=hx+hw*ac+hl*as&&Math.abs(dy)<=hy+hw*as+hl*ac&&Math.abs(dx*cs-dy*sn)<=hw+hx*ac+hy*as&&Math.abs(dx*sn+dy*cs)<=hl+hx*as+hy*ac}
 function ssRotate(){ssRotSet((+S.ss.rot||0)+90)}
 document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest(".ssRot");if(b)ssRotate()});
 function infraClear(){if(infraOnly){map.removeLayer(infraOnly);infraOnly=null}}
+function ssDefs(){if(!S.ss)return;if(S.ss.off==null)S.ss.off=ssOff();if(S.ss.rot==null)S.ss.rot=0}
 function infraForm(){
-  var box=$("infraForm");if(!box)return;
-  function f(id,lab,v,step){return'<label>'+lab+'<input type="number" step="'+(step||"any")+'" data-k="'+id+'" value="'+v+'"></label>'}
-  box.innerHTML='<label>Подстанция в подобект<select class="ssSel"></select></label>'+
-    (S.ss.on?'<div class="grid2">'+f("mva","MVA на трансформатор (0 = авто)",S.ss.mva||0,1)+f("nTr","Брой трансформатори (0 = авто)",S.ss.nTr||0,1)+f("w","Ширина ПС (m)",S.ss.w||SSI_DEF.w,1)+f("l","Дължина ПС (m)",S.ss.l||SSI_DEF.l,1)+f("rot","Ъгъл на ПС (°)",S.ss.rot||0,1)+f("off","Свободен отстъп около ПС (m)",ssOff(),1)+'</div><button type="button" class="ssRot" style="width:100%" title="Завърти двора на подстанцията с 90°. Може и с дръжката ⟳ на картата.">⟳ Завърти ПС +90°</button><p class="note">Влачи етикета „ПС“ на картата.</p>':'')+
+  var box=$("infraForm");if(!box)return;if(!S.noPV){box.innerHTML="";return}ssDefs();
+  /* същата подстанция като в PV: една карта – избор на подобект + SPEC_SS (основни полета, останалите под „Още настройки“) */
+  box.innerHTML='<h3 class="mini">Подстанция СН/ВН</h3><label>Подстанция в подобект<select class="ssSel"></select></label><div class="grid2" id="fSS2"></div>'+
+    (S.ss.on?'<button type="button" class="ssRot" style="width:100%;margin-top:6px" title="Завърти двора на подстанцията с 90°. Може и с дръжката ⟳ на картата.">⟳ Завърти ПС +90°</button><p class="note">Влачи етикета „ПС“ на картата.</p>':'')+
     (S.bessOn?'<button type="button" id="goBess" class="primary" style="width:100%;margin-top:8px">Настрой BESS ›</button>':'');
-  Array.prototype.forEach.call(box.querySelectorAll("input[data-k]"),function(e){e.onchange=function(){var v=parseFloat(e.value);if(!isFinite(v))return;S.ss[e.dataset.k]=Math.max(0,v);save();calcInfra(true)}});
+  buildForm("fSS2",SPEC_SS);
   if($("goBess"))$("goBess").onclick=function(){setTab("bess")};
   ssSelUI();
 }
@@ -7190,7 +7203,7 @@ function onPathEvent(e){
   if(path.indexOf("bOps.")===0){if(path==="bOps.mode")buildForm("fBops",SPEC_BOPS);bOpsRender();try{recalcFin()}catch(_){}return}
   if(path==="prm.dcCap"||path==="prm.dcMode"){schedule(true);return}
   if(path==="roads.dir")S.roads.manual={};
-  if(path.indexOf("ss.")===0){if(path==="ss.on")buildForm("fSS",SPEC_SS);schedule(true);return}
+  if(path.indexOf("ss.")===0){if(path==="ss.on"){ssDefs(),buildForm("fSS",SPEC_SS);if(S.noPV)infraForm()}schedule(true);return}
   if(path==="fin.mode"){buildForm("fFin",SPEC_FIN);applyVis()}
   if(path.indexOf("fin.")===0)setTimeout(finTplInfo,0);
   if(path==="elec.tmin"||path==="elec.tcmax"){renderStr();renderSLD();return}

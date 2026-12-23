@@ -1564,6 +1564,7 @@
 "Типичен инверторен блок (ТП)":"Typical inverter block (TS)",
 "Типичен стрингов блок":"Typical string block",
 "Типов лейаут":"Standard layout",
+"⚙ Типови лейаути и отстояния…":"⚙ Standard layouts and clearances…","Батерия и PCS, подредба на контейнерите, отстояния, пътеки и регионални изисквания се настройват в отделен прозорец.":"Battery and PCS, container arrangement, clearances, aisles and regional requirements are set in a separate window.","BESS – типови лейаути и отстояния":"BESS – standard layouts and clearances","⚠ под изискванията":"⚠ below requirements",
 "Типови лейаути":"Standard layouts",
 "Токът на MPPT (":"The MPPT current (",
 "Точка на присъединяване":"Point of connection",
