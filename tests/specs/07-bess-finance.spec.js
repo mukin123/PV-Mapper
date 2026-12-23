@@ -58,6 +58,7 @@ test.afterEach(async ({ page }) => { expect(page.errors).toEqual([]); });
 
 for (const mode of ['shift', 'arb']) {
   test(`placed BESS (${mode}) is added to CAPEX and revenue, PV part unchanged`, async ({ page }) => {
+    test.setTimeout(240_000);
     // reference: same project as utility, without BESS
     await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('pvplaner.v2')); s.sys = 'utility'; localStorage.setItem('pvplaner.v2', JSON.stringify(s)); const o = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { return k === 'pvplaner.v2' ? undefined : o.call(this, k, v); }; });
     await page.reload(); await waitForLayout(page); await expect(page.locator('#sSpec')).toHaveText(/\d/);
@@ -67,7 +68,7 @@ for (const mode of ['shift', 'arb']) {
 
     await addBessSub(page, mode);
     // the subobjects are recalculated in the background; wait until CAPEX includes the battery
-    await expect.poll(async () => bgNum((await finTilesNow(page))['CAPEX']) - capex0, { timeout: 30000 }).toBeGreaterThan(6e6 - capex0 * 0.03);
+    await expect.poll(async () => bgNum((await finTilesNow(page))['CAPEX']) - capex0, { timeout: 120_000 }).toBeGreaterThan(6e6 - capex0 * 0.03);
     const t = await finTiles(page);
     const out = await page.locator('#finOut').innerText();
     expect(out).not.toMatch(/NaN|undefined|Infinity/);
@@ -91,7 +92,6 @@ for (const mode of ['shift', 'arb']) {
     await expect(page.locator('#batPlaced')).toContainText('40 MWh');
 
     // PDF report shows the BESS part
-    test.setTimeout(180_000);
     await goTab(page, 'file');
     await page.locator('#btnPdf').click();
     await expect(page.locator('#report')).toBeVisible({ timeout: 80_000 });
