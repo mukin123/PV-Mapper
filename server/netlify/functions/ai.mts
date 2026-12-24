@@ -37,16 +37,22 @@ export default async (req: Request) => {
   let text = "", model = "";
   try {
     if (gKey) {
-      model = override || "gemini-2.5-flash";
-      const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent", {
-        method: "POST",
-        headers: { "x-goog-api-key": gKey, "content-type": "application/json" },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: SYSTEM }] },
-          contents: [{ role: "user", parts: [{ text: prompt }] }],
-          generationConfig: { maxOutputTokens: 2000, temperature: 0.3 },
-        }),
-      });
+      // Google retires models for new accounts, so fall back to the light one (also when the free limit is hit).
+      const models = override ? [override] : ["gemini-3.8-flash", "gemini-3.5-flash-lite"];
+      let r!: Response;
+      for (model of models) {
+        r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent", {
+          method: "POST",
+          headers: { "x-goog-api-key": gKey, "content-type": "application/json" },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: SYSTEM }] },
+            contents: [{ role: "user", parts: [{ text: prompt }] }],
+            // thinking tokens count towards the limit, so leave room for the answer
+            generationConfig: { maxOutputTokens: 8000 },
+          }),
+        });
+        if (![404, 429, 503].includes(r.status)) break;
+      }
       if (!r.ok) return json({ error: "AI услугата (Gemini) върна грешка (" + r.status + (r.status === 429 ? ", лимитът е изчерпан, опитай по-късно" : "") + ")" + (await why(r)) }, 502);
       const d: any = await r.json();
       text = ((d.candidates?.[0]?.content?.parts || []) as any[]).map((c) => c.text || "").join("\n").trim();
