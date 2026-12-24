@@ -1,6 +1,7 @@
 // AI analysis of a project: the page sends a compact summary of the results, this function asks Claude
 // for mistakes and optimisation tips (in Bulgarian) and returns plain text.
-// Needs env ANTHROPIC_API_KEY (the key stays on the server) and the write key (X-PV-Key), because every call costs money.
+// Needs the write key (X-PV-Key) and one provider key in env (the key stays on the server): GEMINI_API_KEY (Google, has a free tier)
+// or ANTHROPIC_API_KEY. Gemini is used when both are set. Optional AI_MODEL overrides the default model.
 import type { Config } from "@netlify/functions";
 import { checkKey, json, preflight } from "../shared/common.mts";
 
@@ -15,28 +16,43 @@ export default async (req: Request) => {
   if (req.method !== "POST") return json({ error: "Методът не се поддържа." }, 405);
   const bad = checkKey(req);
   if (bad) return bad;
-  const apiKey = Netlify.env.get("ANTHROPIC_API_KEY") || "";
-  if (!apiKey) return json({ error: "AI анализът не е включен (няма ANTHROPIC_API_KEY на сървъра)." }, 503);
+  const gKey = Netlify.env.get("GEMINI_API_KEY") || "", aKey = Netlify.env.get("ANTHROPIC_API_KEY") || "";
+  if (!gKey && !aKey) return json({ error: "AI анализът не е включен (няма ключ на сървъра)." }, 503);
   const raw = await req.text();
   if (raw.length > 30_000) return json({ error: "Обобщението е твърде голямо." }, 413);
   let body: any;
   try { body = JSON.parse(raw); } catch { return json({ error: "Невалиден JSON." }, 400); }
   if (!body || typeof body.summary !== "object" || !body.summary) return json({ error: "Липсва обобщение." }, 400);
-  const model = Netlify.env.get("AI_MODEL") || "claude-sonnet-5-6";
-  let r: Response;
+  const prompt = "Обобщение на проекта (JSON):\n" + JSON.stringify(body.summary);
+  const override = Netlify.env.get("AI_MODEL") || "";
+  let text = "", model = "";
   try {
-    r = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: { "x-api-key": apiKey, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-      body: JSON.stringify({
-        model, max_tokens: 1500, system: SYSTEM,
-        messages: [{ role: "user", content: "Обобщение на проекта (JSON):\n" + JSON.stringify(body.summary) }],
-      }),
-    });
+    if (gKey) {
+      model = override || "gemini-2.5-flash";
+      const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent", {
+        method: "POST",
+        headers: { "x-goog-api-key": gKey, "content-type": "application/json" },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: SYSTEM }] },
+          contents: [{ role: "user", parts: [{ text: prompt }] }],
+          generationConfig: { maxOutputTokens: 2000, temperature: 0.3 },
+        }),
+      });
+      if (!r.ok) return json({ error: "AI услугата върна грешка (" + r.status + (r.status === 429 ? ", лимитът е изчерпан, опитай по-късно" : "") + ")." }, 502);
+      const d: any = await r.json();
+      text = ((d.candidates?.[0]?.content?.parts || []) as any[]).map((c) => c.text || "").join("\n").trim();
+    } else {
+      model = override || "claude-sonnet-5-6";
+      const r = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: { "x-api-key": aKey, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+        body: JSON.stringify({ model, max_tokens: 1500, system: SYSTEM, messages: [{ role: "user", content: prompt }] }),
+      });
+      if (!r.ok) return json({ error: "AI услугата върна грешка (" + r.status + ")." }, 502);
+      const d: any = await r.json();
+      text = ((d.content || []) as any[]).filter((c) => c.type === "text").map((c) => c.text).join("\n").trim();
+    }
   } catch { return json({ error: "Няма връзка с AI услугата." }, 502); }
-  if (!r.ok) return json({ error: "AI услугата върна грешка (" + r.status + ")." }, 502);
-  const d: any = await r.json();
-  const text = ((d.content || []) as any[]).filter((c) => c.type === "text").map((c) => c.text).join("\n").trim();
   if (!text) return json({ error: "Празен отговор от AI." }, 502);
   return json({ text, model });
 };
