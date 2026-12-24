@@ -20,6 +20,22 @@ async function why(r: Response): Promise<string> {
   } catch { return ""; }
 }
 
+// Newest Flash models this key can use, asked from Google when the usual names stop working.
+async function listFlash(key: string): Promise<string[]> {
+  try {
+    const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000", { headers: { "x-goog-api-key": key } });
+    if (!r.ok) return [];
+    const d: any = await r.json();
+    const ver = (n: string) => Number(n.split("-")[1]) || 0;
+    return ((d.models || []) as any[])
+      .filter((m) => (m.supportedGenerationMethods || []).includes("generateContent"))
+      .map((m) => String(m.name || "").replace(/^models\//, ""))
+      .filter((n) => /^gemini-[0-9.]+-flash(-lite)?$/.test(n))
+      .sort((a, b) => ver(b) - ver(a) || a.length - b.length)
+      .slice(0, 4);
+  } catch { return []; }
+}
+
 export default async (req: Request) => {
   if (req.method === "OPTIONS") return preflight();
   if (req.method !== "POST") return json({ error: "Методът не се поддържа." }, 405);
@@ -37,10 +53,12 @@ export default async (req: Request) => {
   let text = "", model = "";
   try {
     if (gKey) {
-      // Google retires models for new accounts, so fall back to the light one (also when the free limit is hit).
-      const models = override ? [override] : ["gemini-3.8-flash", "gemini-3.5-flash-lite"];
-      let r!: Response;
-      for (model of models) {
+      // The "-latest" names follow Google's newest models. If they fail (retired, free limit, overload),
+      // try the light one and then whatever Flash models Google lists for this key.
+      const models = override ? [override] : ["gemini-flash-latest", "gemini-flash-lite-latest"];
+      let r!: Response, listed = !!override;
+      for (let i = 0; i < models.length; i++) {
+        model = models[i];
         r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent", {
           method: "POST",
           headers: { "x-goog-api-key": gKey, "content-type": "application/json" },
@@ -52,6 +70,10 @@ export default async (req: Request) => {
           }),
         });
         if (![404, 429, 503].includes(r.status)) break;
+        if (i === models.length - 1 && !listed) {
+          listed = true;
+          models.push(...(await listFlash(gKey)).filter((m) => !models.includes(m)));
+        }
       }
       if (!r.ok) return json({ error: "AI услугата (Gemini) върна грешка (" + r.status + (r.status === 429 ? ", лимитът е изчерпан, опитай по-късно" : "") + ")" + (await why(r)) }, 502);
       const d: any = await r.json();
