@@ -20,6 +20,22 @@ async function why(r: Response): Promise<string> {
   } catch { return ""; }
 }
 
+// Newest Flash models this key can use, asked from Google when the usual names stop working.
+async function listFlash(key: string): Promise<string[]> {
+  try {
+    const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000", { headers: { "x-goog-api-key": key } });
+    if (!r.ok) return [];
+    const d: any = await r.json();
+    const ver = (n: string) => Number(n.split("-")[1]) || 0;
+    return ((d.models || []) as any[])
+      .filter((m) => (m.supportedGenerationMethods || []).includes("generateContent"))
+      .map((m) => String(m.name || "").replace(/^models\//, ""))
+      .filter((n) => /^gemini-[0-9.]+-flash(-lite)?$/.test(n))
+      .sort((a, b) => ver(b) - ver(a) || a.length - b.length)
+      .slice(0, 4);
+  } catch { return []; }
+}
+
 export default async (req: Request) => {
   if (req.method === "OPTIONS") return preflight();
   if (req.method !== "POST") return json({ error: "Методът не се поддържа." }, 405);
@@ -37,16 +53,28 @@ export default async (req: Request) => {
   let text = "", model = "";
   try {
     if (gKey) {
-      model = override || "gemini-2.5-flash";
-      const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent", {
-        method: "POST",
-        headers: { "x-goog-api-key": gKey, "content-type": "application/json" },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: SYSTEM }] },
-          contents: [{ role: "user", parts: [{ text: prompt }] }],
-          generationConfig: { maxOutputTokens: 2000, temperature: 0.3 },
-        }),
-      });
+      // The "-latest" names follow Google's newest models. If they fail (retired, free limit, overload),
+      // try the light one and then whatever Flash models Google lists for this key.
+      const models = override ? [override] : ["gemini-flash-latest", "gemini-flash-lite-latest"];
+      let r!: Response, listed = !!override;
+      for (let i = 0; i < models.length; i++) {
+        model = models[i];
+        r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent", {
+          method: "POST",
+          headers: { "x-goog-api-key": gKey, "content-type": "application/json" },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: SYSTEM }] },
+            contents: [{ role: "user", parts: [{ text: prompt }] }],
+            // thinking tokens count towards the limit, so leave room for the answer
+            generationConfig: { maxOutputTokens: 8000 },
+          }),
+        });
+        if (![404, 429, 503].includes(r.status)) break;
+        if (i === models.length - 1 && !listed) {
+          listed = true;
+          models.push(...(await listFlash(gKey)).filter((m) => !models.includes(m)));
+        }
+      }
       if (!r.ok) return json({ error: "AI услугата (Gemini) върна грешка (" + r.status + (r.status === 429 ? ", лимитът е изчерпан, опитай по-късно" : "") + ")" + (await why(r)) }, 502);
       const d: any = await r.json();
       text = ((d.candidates?.[0]?.content?.parts || []) as any[]).map((c) => c.text || "").join("\n").trim();
