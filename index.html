@@ -27,6 +27,7 @@
     });
   };
 })();</script>
+<script src="errlog.js"></script>
 <script src="i18n.js"></script>
 <script src="sync.js"></script>
 <script>if(/netlify\.app$/.test(location.hostname))document.documentElement.className+=" nlb";try{var _u=JSON.parse(localStorage.getItem("pvplaner.v2")||"{}").ui;if(_u&&_u.theme==="light")document.documentElement.className+=" light";if(!_u||_u.look!=="classic")document.documentElement.className+=" ui2"}catch(e){document.documentElement.className+=" ui2"}</script>
@@ -6197,6 +6198,7 @@ function setPanel2(){var o=$("lossv"),A=appSet(),LY=Object.assign({},DEF_PRM,A.l
   FING_F.map(function(f){return'<label>'+f[1]+'<input type="number" step="0.1" data-fg="'+f[0]+'" value="'+FG[f[0]]+'"></label>'}).join("")+'</div>'+
   '<h2 style="margin-top:14px">Батерия (BESS)</h2><div class="grid2"><label>Цена (EUR/kWh)<input type="number" step="1" min="0" id="setBatCost" value="'+(A.batCost>0?A.batCost:150)+'"></label></div>'+
   '<p class="note">Разположението, загубите, финансите и батерията се прилагат при нов проект. Цените по тип система се прилагат и при смяна на вида система.</p>'+
+  '<h2 style="margin-top:14px">Лог на грешки</h2><p class="note">Приложението записва грешките си на това устройство (последните 100). При проблем ги копирайте или изтеглете и ги изпратете за анализ.</p><div class="row"><span id="errCnt" class="note"></span><button type="button" id="errCopy">Копирай</button><button type="button" id="errDl">Изтегли</button><button type="button" id="errClr">Изчисти</button></div>'+
   '<h2 style="margin-top:14px">Имоти</h2><label class="chk"><input type="checkbox" id="setAutoM"'+(A.autoMerge?" checked":"")+'> Сливай автоматично съседните имоти при добавяне от кадастъра</label><p class="note">Слетите имоти се виждат като една площ с описание от кои имоти е съставена и могат да се разделят обратно от „Площи и зони“.</p>'+
   '<div class="row" style="margin-top:8px"><button type="button" class="primary" id="setSave">Запази</button><button type="button" id="setNow">Запази и приложи към текущия подобект (DC/AC, сливане на имоти)</button><button type="button" id="setRst">Върни стандартните</button></div></div>'+
   '<p class="note">Оборудването по подразбиране (панел, конструкция, инвертор, ТП, батерия, PCS) се задава със ☆ в библиотеката.</p>';
@@ -6208,6 +6210,10 @@ function setPanel2(){var o=$("lossv"),A=appSet(),LY=Object.assign({},DEF_PRM,A.l
     a.finSys={};Array.prototype.forEach.call(q("[data-fs]"),function(e){var k=e.dataset.fs.split("."),v=nv(e);if(v!=null&&v>0){a.finSys[k[0]]=a.finSys[k[0]]||{};a.finSys[k[0]][k[1]]=v}});
     var bc=parseFloat($("setBatCost").value);if(bc>0)a.batCost=bc;
     localStorage.setItem("pvplaner.settings",JSON.stringify(a))}
+  (function(){var L=window.pvErrLog;if(!L)return;var c=function(){$("errCnt").textContent=L.get().length+" записа"};c();
+    $("errCopy").onclick=function(){var t=L.text();(navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(t):Promise.reject()).then(function(){toast("Логът е копиран.")},function(){var a=document.createElement("textarea");a.value=t;document.body.appendChild(a);a.select();try{document.execCommand("copy");toast("Логът е копиран.")}catch(_){}a.remove()})};
+    $("errDl").onclick=function(){var u=URL.createObjectURL(new Blob([L.text()],{type:"text/plain;charset=utf-8"})),a=document.createElement("a");a.href=u;a.download="pv-planer-errors-"+new Date().toISOString().slice(0,10)+".txt";document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u)},1000)};
+    $("errClr").onclick=function(){L.clear();c()}})();
   $("setSave").onclick=function(){read();toast("Настройките са запазени.");o.hidden=true;try{ssAuto()}catch(_){}};
   $("setNow").onclick=function(){read();if(appSet().autoMerge&&S.plots.length>1){if(autoMergeNew(0)){angCache={};renderPoly();renderShapeList()}}applyRatioDef();save();schedule(true);toast("DC/AC "+nf(S.elec.ratio,2)+" е приложено.");o.hidden=true};
   $("setRst").onclick=function(){var lg=appSet().lang;localStorage.removeItem("pvplaner.settings");if(lg)localStorage.setItem("pvplaner.settings",JSON.stringify({lang:lg}));setPanel2()};
