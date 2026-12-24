@@ -1087,6 +1087,7 @@ table.fs td.c{background:#e8f1fb;font-weight:700}
 table.rsm{font-size:12px;margin-top:8px}
 table.rsm th{text-align:left;padding:4px 6px;border-bottom:2px solid #0b5cad;color:#0b2a5b;font-weight:600}
 table.rsm td{padding:3px 6px}
+table.rcmp{font-size:11px}table.rcmp th,table.rcmp td{text-align:right;padding:3px 5px}table.rcmp th:first-child,table.rcmp td:first-child{text-align:left;width:auto}
 table.rmon td,table.rmon th{text-align:right;padding:3px 4px}
 table.rmon td:first-child,table.rmon th:first-child{text-align:left}
 table.rt tr.cur td{background:#eef4fb}
@@ -1770,7 +1771,7 @@ html.ui2 #mapwrap:not(:has(#map.drawing)) #btnDraw{display:none!important}
   <div id="finvBody"></div>
 </div>
 <div id="report" hidden>
-  <div class="rbar"><b>Отчет</b><span><button id="rPrint" class="primary" type="button">Печат / Запази като PDF</button> <button id="rClose" type="button">Затвори</button></span></div>
+  <div class="rbar"><b>Отчет</b><span><label id="rFullL" hidden style="font-size:13px;margin-right:10px"><input id="rFull" type="checkbox"> Пълен доклад</label><button id="rPrint" class="primary" type="button">Печат / Запази като PDF</button> <button id="rClose" type="button">Затвори</button></span></div>
   <div id="rbody"></div>
 </div>
 
@@ -3828,7 +3829,7 @@ function calcBar(){
   $("calcMsg").textContent=S.calcPause?(calcStale?"Има неизчислени промени":"Автоматичното изчисление е спряно"):(big?"Голям обект":"Автоматично изчисление");
 }
 function curPanel(){return S.lib.filter(function(p){return p.id===S.sel})[0]||S.lib[0]}
-function nf(v,d){return new Intl.NumberFormat("bg-BG",{maximumFractionDigits:d==null?0:d,minimumFractionDigits:0}).format(v)}
+function nf(v,d){if(typeof v==="number"&&!isFinite(v))return"—";return new Intl.NumberFormat("bg-BG",{maximumFractionDigits:d==null?0:d,minimumFractionDigits:0}).format(v)}
 
 function makeCtx(){
   var all=[].concat.apply([],S.plots),n0=all.length,lat0=0,lng0=0,i;
@@ -5753,30 +5754,63 @@ function drawShapesMap(list,cb){
 }
 function aroadsCanvas(g,P,lw){(S.aroads||[]).forEach(function(r){g.lineCap="round";g.lineJoin="round";g.strokeStyle="#5b4a2a";g.lineWidth=lw*5;g.beginPath();r.pts.forEach(function(q,i){var p=P(q);i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1])});g.stroke();g.strokeStyle="#d9b26f";g.lineWidth=lw*3.4;g.stroke()})}
 var rptSubs=null;
+var rptFull=false;
+function subsCmpHTML(data){
+  /* една таблица: колона за всеки подобект + „Общо“ */
+  var pv=data.filter(function(d){return d.res&&!d.res.infra});
+  var cols=data.map(function(d){return{n:d.name,r:d.res||{},infra:!!(d.res&&d.res.infra)}});
+  function sum(k){return pv.reduce(function(a,d){return a+((d.res&&d.res[k])||0)},0)}
+  var T={area:data.reduce(function(a,d){return a+((d.res&&d.res.area)||0)},0),kwp:sum("kwp"),ac:sum("acKW"),inv:sum("nInv"),tp:sum("nTP"),cnt:sum("count"),str:sum("nStr"),ann:sum("annual"),poaW:pv.reduce(function(a,d){return a+(d.res.poa?d.res.kwp*d.res.poa:0)},0)};
+  var rows=[
+    ["Монтаж",function(c){return c.infra?(c.r.bessMW?"BESS":"ПС"):(c.r.mode||"—")},""],
+    ["Площ, ха",function(c){return c.r.area?nf(c.r.area/1e4,1):"—"},nf(T.area/1e4,1)],
+    ["PV мощност DC, MWp",function(c){return c.infra?"—":nf((c.r.kwp||0)/1000,2)},nf(T.kwp/1000,2)],
+    ["Мощност AC, MW",function(c){return c.infra?"—":nf((c.r.acKW||0)/1000,2)},nf(T.ac/1000,2)],
+    ["DC/AC",function(c){return !c.infra&&c.r.acKW?nf(c.r.kwp/c.r.acKW,2):"—"},T.ac?nf(T.kwp/T.ac,2):"—"],
+    ["Панели, бр.",function(c){return c.infra?"—":nf(c.r.count||0)},nf(T.cnt)],
+    ["Инвертори, бр.",function(c){return c.infra?"—":nf(c.r.nInv||0)},nf(T.inv)],
+    T.str?["Стрингове, бр.",function(c){return c.infra?"—":nf(c.r.nStr||0)},nf(T.str)]:null,
+    ["Трафопостове, бр.",function(c){return c.infra?"—":nf(c.r.nTP||0)},nf(T.tp)],
+    ["Добив, MWh/г",function(c){return c.infra?"—":nf((c.r.annual||0)/1000,0)},nf(T.ann/1000,0)],
+    ["Специфичен добив, kWh/kWp",function(c){return c.infra||!c.r.spec?"—":nf(c.r.spec,0)},T.kwp?nf(T.ann/T.kwp,0):"—"],
+    ["Performance ratio, %",function(c){return !c.infra&&c.r.pr?nf(c.r.pr*100,1):"—"},T.poaW?nf(T.ann/T.poaW*100,1):"—"]
+  ].filter(Boolean);
+  var h='<table class="rt rsm rcmp"><thead><tr><th></th>'+cols.map(function(c){return"<th>"+esc(c.n)+"</th>"}).join("")+'<th>Общо</th></tr></thead><tbody>';
+  rows.forEach(function(r){h+="<tr><td>"+esc(r[0])+"</td>"+cols.map(function(c){return"<td>"+esc(r[1](c))+"</td>"}).join("")+"<td><b>"+esc(r[2])+"</b></td></tr>"});
+  return h+"</tbody></table>";
+}
 function subsReport(h,data){
-  /* заменя техническата част на текущия подобект с общ раздел + раздели за всеки подобект */
+  /* общ доклад: финанси, сравнителна таблица, 3D; подробностите по подобекти – само в „Пълен доклад“ */
   var a=h.indexOf("Обект и разположение</h2>"),b=h.indexOf("Финансов анализ</h2>");
   if(a<0||b<a)return h;
   a=h.lastIndexOf("<section",a);b=h.lastIndexOf("<section",b);
+  var c=h.indexOf("<section",b+10);if(c<0)c=h.length;
+  var fin=h.slice(b,c),rest=h.slice(c);
   var t=subTotals(),KN={fixed:"Фиксирана, юг",ew:"Изток–запад",track:"Тракер",bess:"BESS",empty:"Празен",roof:"Покрив"};
-  var mid='<section class="rpage"><h2 class="pb"><i>1</i>Обект и разположение – всички подобекти</h2>'+subTableHTML(true)+
+  var cmp='<section class="rpage"><h2 class="pb"><i>1</i>Подобекти – сравнение</h2>'+subsCmpHTML(data)+
     (t.bessMWh?'<p class="rn">BESS общо: '+nf(t.bessMW,1)+' MW / '+nf(t.bessMWh,0)+' MWh.</p>':'')+
     '<div id="rmap"></div><p class="rn">Цветни контури: подобекти с имената им. Сини/зелени/лилави: панели; оранжево: батерийни контейнери; синьо: PCS; сиво/жълто: пътища; червено: ПС и забранени зони.</p></section>';
-  data.forEach(function(d){
-    mid+='<section class="rpage"><h2 class="pb"><i>1</i>Подобект „'+esc(d.name)+'“</h2><p class="rn">Вид: '+esc(KN[d.kind]||d.kind)+
-      (d.res&&d.res.kwp?' · '+nf(d.res.kwp/1000,3)+' MWp · '+nf((d.res.annual||0)/1000,0)+' MWh/г · '+nf(d.res.spec||0,0)+' kWh/kWp':'')+'</p>';
-    if(d.html){
-      var x=d.html.replace(/<div id="rmap"><\/div>/,d.img?'<img src="'+d.img+'" style="width:100%" alt="Разположение">':'')
-        .replace(/<h3>\d+\.\d+ ([^<]*)<\/h3>/g,"<h4>$1</h4>").replace(/<h2 class="pb"><i>\d+<\/i>([^<]*)<\/h2>/g,"<h3>$1</h3>")
-        .replace(/<section class="rpage">/g,"").replace(/<\/section>/g,"").replace(/id="r[a-z0-9]+"/g,"");
-      mid+=x+'</section>';
-    }else{
-      mid+=(d.info?'<ul class="rn">'+d.info.split("\n").filter(Boolean).map(function(l){return"<li>"+esc(l)+"</li>"}).join("")+'</ul>':'')+
-        (d.tbl?'<h4>Обобщение на BESS</h4>'+d.tbl:'')+(d.img?'<img src="'+d.img+'" style="width:100%" alt="Разположение">':'')+'</section>';
-    }
-  });
-  h=h.slice(0,a)+mid+h.slice(b);
-  /* преномериране на разделите */
+  var mid="";
+  if(rptFull){
+    data.forEach(function(d){
+      mid+='<section class="rpage"><h2 class="pb"><i>1</i>Подобект „'+esc(d.name)+'“</h2><p class="rn">Вид: '+esc(KN[d.kind]||d.kind)+
+        (d.res&&d.res.kwp?' · '+nf(d.res.kwp/1000,3)+' MWp · '+nf((d.res.annual||0)/1000,0)+' MWh/г · '+nf(d.res.spec||0,0)+' kWh/kWp':'')+'</p>';
+      if(d.html){
+        var x=d.html.replace(/<h3>[^<]*Еднолинейна схема[^<]*<\/h3><div class="rsld">[\s\S]*?<\/section>/,"</section>")
+          .replace(/<div id="rmap"><\/div>/,d.img?'<img src="'+d.img+'" style="width:100%" alt="Разположение">':'')
+          .replace(/<h3>\d+\.\d+ ([^<]*)<\/h3>/g,"<h4>$1</h4>").replace(/<h2 class="pb"><i>\d+<\/i>([^<]*)<\/h2>/g,"<h3>$1</h3>")
+          .replace(/<section class="rpage">/g,"").replace(/<\/section>/g,"").replace(/id="r[a-z0-9]+"/g,"");
+        mid+=x+'</section>';
+      }else{
+        mid+=(d.info?'<ul class="rn">'+d.info.split("\n").filter(Boolean).map(function(l){return"<li>"+esc(l)+"</li>"}).join("")+'</ul>':'')+
+          (d.tbl?'<h4>Обобщение на BESS</h4>'+d.tbl:'')+(d.img?'<img src="'+d.img+'" style="width:100%" alt="Разположение">':'')+'</section>';
+      }
+    });
+    var sl="";try{sl=sldAllSVG(true)+sldTableHTML(true)}catch(e){}
+    if(sl)mid+='<section class="rpage"><h2 class="pb"><i>1</i>Еднолинейна схема и изводи – целият проект</h2><div class="rsld">'+sl+'</div></section>';
+  }
+  if(!rptFull)rest=rest.replace(/<section class="rpage"><h2 class="pb"><i>А<\/i>[\s\S]*?(<div class="rfoot">)/,"$1");
+  h=h.slice(0,a)+fin+cmp+mid+rest;
   var n=0;h=h.replace(/<h2 class="pb"><i>(\d+)<\/i>|<h3>(\d+)\.(\d+) /g,function(m,a1,b1,c1){if(a1!=null){n++;return'<h2 class="pb"><i>'+n+'</i>'}return"<h3>"+n+"."+c1+" "});
   return h;
 }
@@ -9208,7 +9242,7 @@ function openReport(){
     capture3D(function(imgs){
       rptStep("Сглобявам отчета…",(Date.now()-tF)*0.7);
       $("msg").textContent="";
-      R.hidden=false;
+      R.hidden=false;$("rFullL").hidden=!RS;$("rFull").checked=rptFull;
       $("rbody").innerHTML='<p>Подготвям отчета…</p>';
       (RS?function(cb){drawShapesMap(RS.map(function(d){return d.shapes}),function(cv,ok){if(!cv){cv=document.createElement("canvas");cv.width=10;cv.height=10}cb(cv,ok)})}:rptMap)(function(cv,ok){
         var hh=reportHTML(ok,RS);if(RS)hh=subsReport(hh,RS);
@@ -9276,6 +9310,7 @@ $("rlFin").onclick=function(){$("btnFinFull").click()};$("rlSld").onclick=functi
 $("finvClose").onclick=function(){$("finv").hidden=true};
 $("finvPrint").onclick=function(){document.body.classList.add("finp");window.print();setTimeout(function(){document.body.classList.remove("finp")},500)};
 $("rClose").onclick=function(){$("report").hidden=true};
+$("rFull").onchange=function(){rptFull=this.checked;openReport()};
 $("rPrint").onclick=function(){window.print()};
 
 /* ---------- панел ---------- */
