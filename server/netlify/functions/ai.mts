@@ -7,7 +7,11 @@ import { checkKey, json, preflight } from "../shared/common.mts";
 
 const SYSTEM = `Ти си опитен инженер по фотоволтаични и BESS проекти (предпроектно проучване, България, Румъния, Унгария).
 Получаваш обобщение на резултатите от PV Планер: режим на монтаж, мощност, добив, loss tree, автоматични проверки.
-Задача: на български, кратко и конкретно, подчертай (1) ГРЕШКИ И РИСКОВЕ – неща, които изглеждат неправилни или нереалистични, и (2) ПРЕПОРЪКИ ЗА ОПТИМИЗАЦИЯ – какво да се промени, с ориентировъчен ефект с числа, когато е възможно.
+Обобщението е за един подобект. modeName е видът монтаж; всички норми зависят от него.
+Всяка проверка в checks има status (ok / warn / bad) и norm – нормалния диапазон ЗА ТОЗИ монтаж, изчислен от приложението. Приемай тези диапазони за меродавни:
+- не наричай грешка или нереалистична стойност със status ok и не прилагай норми от друг вид монтаж (напр. GCR 0,35–0,45 и 1 MWp/ха са за южни редове, не за изток–запад, където GCR 0,45–0,85 и 0,7–1,8 MWp/ха са нормални);
+- при status warn стойността е до 10 % извън диапазона (или леко повишена) – опиши я като леко отклонение, не като невъзможна.
+Задача: кратко и конкретно, подчертай (1) ГРЕШКИ И РИСКОВЕ и (2) ПРЕПОРЪКИ ЗА ОПТИМИЗАЦИЯ – какво да се промени, с ориентировъчен ефект с числа, когато е възможно. Отчитай компромисите (напр. по-нисък DC/AC намалява клипинга, но може да оскъпи проекта). Ако няма съществени проблеми, кажи го, без да измисляш такива.
 Използвай само подадените данни, не измисляй липсващи стойности; ако нещо не може да се прецени, кажи го.
 Формат: два раздела с точно тези заглавия на отделен ред: "Грешки и рискове:" и "Препоръки:". Под всяко – списък, всеки ред започва с "- ". Без markdown, без други заглавия. Най-много 6 реда на раздел.`;
 
@@ -48,6 +52,8 @@ export default async (req: Request) => {
   let body: any;
   try { body = JSON.parse(raw); } catch { return json({ error: "Невалиден JSON." }, 400); }
   if (!body || typeof body.summary !== "object" || !body.summary) return json({ error: "Липсва обобщение." }, 400);
+  const en = body.summary.lang === "en";
+  const system = SYSTEM + (en ? "\nWrite the whole answer in English only. Use exactly these headings: \"Errors and risks:\" and \"Recommendations:\"." : "\nПиши изцяло на български, без английски думи.");
   const prompt = "Обобщение на проекта (JSON):\n" + JSON.stringify(body.summary);
   const override = Netlify.env.get("AI_MODEL") || "";
   let text = "", model = "";
@@ -63,7 +69,7 @@ export default async (req: Request) => {
           method: "POST",
           headers: { "x-goog-api-key": gKey, "content-type": "application/json" },
           body: JSON.stringify({
-            systemInstruction: { parts: [{ text: SYSTEM }] },
+            systemInstruction: { parts: [{ text: system }] },
             contents: [{ role: "user", parts: [{ text: prompt }] }],
             // thinking tokens count towards the limit, so leave room for the answer
             generationConfig: { maxOutputTokens: 8000 },
@@ -83,7 +89,7 @@ export default async (req: Request) => {
       const r = await fetch("https://api.anthropic.com/v1/messages", {
         method: "POST",
         headers: { "x-api-key": aKey, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-        body: JSON.stringify({ model, max_tokens: 1500, system: SYSTEM, messages: [{ role: "user", content: prompt }] }),
+        body: JSON.stringify({ model, max_tokens: 1500, system: system, messages: [{ role: "user", content: prompt }] }),
       });
       if (!r.ok) return json({ error: "AI услугата (Anthropic) върна грешка (" + r.status + (r.status === 402 ? ", няма кредит; провери дали е сложена променлива GEMINI_API_KEY" : "") + ")" + (await why(r)) }, 502);
       const d: any = await r.json();
