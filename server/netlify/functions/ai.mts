@@ -38,7 +38,7 @@ export default async (req: Request) => {
           generationConfig: { maxOutputTokens: 2000, temperature: 0.3 },
         }),
       });
-      if (!r.ok) return json({ error: "AI услугата върна грешка (" + r.status + (r.status === 429 ? ", лимитът е изчерпан, опитай по-късно" : "") + ")." }, 502);
+      if (!r.ok) return json({ error: "AI услугата (Gemini) върна грешка (" + r.status + (r.status === 429 ? ", лимитът е изчерпан, опитай по-късно" : "") + ")." }, 502);
       const d: any = await r.json();
       text = ((d.candidates?.[0]?.content?.parts || []) as any[]).map((c) => c.text || "").join("\n").trim();
     } else {
@@ -48,7 +48,7 @@ export default async (req: Request) => {
         headers: { "x-api-key": aKey, "anthropic-version": "2023-06-01", "content-type": "application/json" },
         body: JSON.stringify({ model, max_tokens: 1500, system: SYSTEM, messages: [{ role: "user", content: prompt }] }),
       });
-      if (!r.ok) return json({ error: "AI услугата върна грешка (" + r.status + ")." }, 502);
+      if (!r.ok) return json({ error: "AI услугата (Anthropic) върна грешка (" + r.status + (r.status === 402 ? ", няма кредит; провери дали е сложена променлива GEMINI_API_KEY" : "") + ")." }, 502);
       const d: any = await r.json();
       text = ((d.content || []) as any[]).filter((c) => c.type === "text").map((c) => c.text).join("\n").trim();
     }
