@@ -4,6 +4,7 @@ const { openApp, importFile, waitForLayout } = require('../helpers/app');
 const { FIELD } = require('../helpers/field');
 
 test('3D shows one chosen sub-site and the menu can be hidden', async ({ page }) => {
+  test.setTimeout(240000); // software WebGL on the CI runner draws this scene slowly
   const errors = await openApp(page);
   await importFile(page, 'field.geojson', FIELD);
   await waitForLayout(page);
