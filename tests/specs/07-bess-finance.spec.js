@@ -100,6 +100,13 @@ for (const mode of ['shift', 'arb']) {
     expect(rep).toMatch(/PV и батерия поотделно/);
     expect(rep).toMatch(/BESS [\d,]+ MW \/ [\d ]+ MWh/);
     expect(rep).not.toMatch(/NaN|undefined|Infinity/);
+    // short report by default: one comparison table, no per-sub-site detail pages
+    expect(rep).toMatch(/подобекти – сравнение/i);
+    expect(rep).not.toMatch(/подобект „/i);
+    await expect(page.locator('#rFull')).toBeVisible();
+    await page.locator('#rFull').check();
+    await expect(page.locator('#rbody')).toContainText(/подобект „/i, { timeout: 120_000 });
+    expect(await page.locator('#rbody').innerText()).not.toMatch(/NaN|undefined|Infinity/);
   });
 }
 
